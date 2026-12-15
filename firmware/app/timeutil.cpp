@@ -61,14 +61,14 @@ static const char* kMo[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 
 std::string iso(WallTime t) {
   Civil c = to_civil(t);
-  char b[24];
+  char b[48];
   snprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d:%02d", c.year, c.month, c.day, c.hour, c.minute, c.second);
   return b;
 }
 
 std::string date_ymd(WallTime t) {
   Civil c = to_civil(t);
-  char b[16];
+  char b[32];
   snprintf(b, sizeof b, "%04d-%02d-%02d", c.year, c.month, c.day);
   return b;
 }
@@ -79,7 +79,7 @@ std::string hm12(int m) {
   const char* ap = h < 12 ? "AM" : "PM";
   h = h % 12;
   if (h == 0) h = 12;
-  char b[16];
+  char b[32];
   snprintf(b, sizeof b, "%d:%02d %s", h, m % 60, ap);
   return b;
 }
@@ -88,7 +88,7 @@ std::string time12(WallTime t) { return hm12(minute_of_day(t)); }
 
 std::string date_short(WallTime t) {
   Civil c = to_civil(t);
-  char b[24];
+  char b[48];
   snprintf(b, sizeof b, "%s %d %s", kWd[weekday(t)], c.day, kMo[c.month - 1]);
   return b;
 }

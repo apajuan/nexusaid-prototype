@@ -1,0 +1,5 @@
+## Pinned versions (R2.3). Do not use ranges.
+dependencies:
+  idf: "6.1.1"
+  lvgl/lvgl: "9.5.0"
+  joltwallet/littlefs: "1.23.4"

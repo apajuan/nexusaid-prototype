@@ -304,7 +304,11 @@ void Hub::on_meter_sync_done(int count, bool ok, const std::string& detail) {
 }
 
 void Hub::on_meter_bonded(bool bonded) {
-  if (bonded && !meter_bonded_) {
+  // At boot the link only reports the stored bond; a new pairing happens
+  // while the pairing dialog is in use.
+  const bool pairing = meter_state_ == MeterState::Scanning || meter_state_ == MeterState::Connecting ||
+                       meter_state_ == MeterState::NeedPasskey;
+  if (bonded && !meter_bonded_ && pairing) {
     log("METER", {"paired"});
     show_toast("Meter paired", false, 4);
   }
