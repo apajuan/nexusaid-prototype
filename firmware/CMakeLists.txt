@@ -13,6 +13,10 @@ endif()
 if(NEXUS_APP STREQUAL "fake_meter")
   set(SDKCONFIG_DEFAULTS ${CMAKE_CURRENT_LIST_DIR}/../fake-meter/sdkconfig.defaults)
   set(COMPONENTS main)  # only what main needs: no LVGL, no LittleFS
+  # PlatformIO puts its own component (__pio_env) in the IDF folder; keep it.
+  if(EXISTS "$ENV{IDF_PATH}/components/__pio_env")
+    list(APPEND COMPONENTS __pio_env)
+  endif()
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)

@@ -1,0 +1,149 @@
+# Bench day
+
+The order of work on the day the parts arrive. Do the steps in order; each
+one only adds one new thing, so a fault is easy to find. Write the result on
+the line under each step.
+
+Everything here was already tested without the hardware (unit tests,
+simulator, wiring checks, circuit simulations; see `README.md`). These steps
+check only what needs the real parts. Values marked [est] in
+`hardware/design.toml` and `hardware/spice/RESULTS.md` are the ones to
+measure.
+
+You need: the hub, a USB-C cable to the PC, a multimeter, the sensor
+modules, the hinge cable, the battery pack with the IP5306 board, a phone
+with a sound meter app, and the Contour Next One with control solution.
+
+## Before you start
+
+- Remove the 200 ohm resistor on the DS3231 module (next to the small diode,
+  usually marked 201). It charges the CR2032, which is unsafe. See
+  `docs/GAPS.md`.
+- Check that the buzzer base pull-down is 10k, not 100k.
+
+## 1. Bare board on USB only
+
+Plug only the PC cable into the hub. No sensors. Flash (`docs/FLASHING.md`).
+Hold a finger on the screen while it starts to enter the self-test, or type
+`selftest` on the serial port.
+
+- Port name: `/dev/ttyACM0` (native USB) or `/dev/ttyUSB0` (USB-serial chip)? ______
+  If ttyUSB0, GPIO19 and 20 are free too. Set `kNativeUsb = false` in
+  `firmware/hal/board_zx7d00ce01.h`.
+- Screen shows colour bars with the right colours and a sharp 1-pixel grid? ______
+  If colours are swapped or the picture shifts, the panel timings in the
+  board file are estimates [est]; try `kLcdPclkActiveNeg` the other way first.
+- I2C scan on the touch bus finds GT911 (0x5D or 0x14) and AW9523 (0x58 to 0x5B)? ______
+- Does the board have its own microSD slot? If yes, which pins (from the
+  vendor demo or by checking with the multimeter)? ______
+  If it has one, the external breakout is not needed; change `kSd*` pins
+  in the board file and `hardware/design.toml`, then run
+  `python3 hardware/check_design.py`.
+- Power-up with nothing on GPIO4 except the driver: does the buzzer click? ______
+
+## 2. Sensors one at a time
+
+Turn off before each change. After each one, run `i2cscan`.
+
+| Add | Expect on the sensor bus | Seen |
+| --- | --- | --- |
+| DS3231 module (lid) | 0x68 and 0x57 | ______ |
+| Hinge cable, then SHT31 (base) | 0x44 | ______ |
+| INA219 (base) | 0x40 | ______ |
+| microSD breakout and card | self-test SD step PASS | ______ |
+
+- Set the clock: `time set YYYY-MM-DD HH:MM:SS`. Turn off for a minute, turn
+  on: time kept? ______
+- Self-test SHT31 reading close to a room thermometer? ______
+- Self-test INA219 voltage close to the multimeter on the pack? ______
+
+## 3. Current from the battery
+
+Run from the pack and IP5306 through the switch. Read the current with
+`status` on the serial port (INA219), or a multimeter in the 5 V lead.
+
+| State | Pack current (mA) | 5 V current (mA) [est 5 V] |
+| --- | --- | --- |
+| Screen on | ______ | ______ [520] |
+| Screen dim | ______ | ______ [260] |
+| Screen off | ______ | ______ [170] |
+| Alarm sounding | ______ | ______ |
+
+- Screen off draw must stay well above the IP5306 cut-off of 45 mA (at 5 V).
+  Margin: ______ mA. If it is below about 90 mA, stop: the IP5306 may turn
+  the 5 V off. Talk to Apa before going on.
+- Put the measured values into `current_5v_ma` in `hardware/design.toml` and
+  run `python3 hardware/spice/sim.py` for a new runtime estimate.
+
+## 4. Pair the Contour Next One
+
+Settings > Glucose meter > Pair meter. On the meter: turn it off, then hold OK until the
+blue light flashes (check the meter's manual). Type the 6-digit PIN shown on
+the meter.
+
+- Paired? ______
+- A blood test (finger prick, with consent) arrives on the hub? Time from
+  result to hub: ______ s
+- A control solution test arrives and is marked Control? ______
+  If control results do not arrive over Bluetooth, testing plan 1.1 needs
+  finger-prick tests. Tell Apa.
+- Turn Test mode on, do a control test: alarm and "test mode" in the log? ______
+
+## 5. Touch corners
+
+Self-test step 6: tap the four corners and the centre.
+
+- Raw and mapped points within about 10 px of each target? ______
+  If not, change `kTouchSwapXY`, `kTouchMirrorX` or `kTouchMirrorY` in the
+  board file.
+
+## 6. Alarm loudness
+
+Self-test step 8 plays each level. Measure with a phone sound meter at 2 m.
+
+| Level | Lid open (dB) | Lid shut (dB) | Heard it? |
+| --- | --- | --- | --- |
+| High (3100 Hz) | ______ | ______ | ______ |
+| Medium (2700 Hz) | ______ | ______ | ______ |
+| Low (2200 Hz) | ______ | ______ | ______ |
+
+The piezo runs from 3.3 V (no 5 V in the lid). If it is too quiet, try the
+other tones in `firmware/app/sound_patterns.h` near the piezo's printed
+resonance.
+
+## 7. I2C pull-ups and bus speed
+
+Power off. Measure resistance from SDA to 3V3, then SCL to 3V3, at the hub end
+with the hinge cable and all modules plugged in.
+
+- SDA to 3V3: ______ ohm. SCL to 3V3: ______ ohm. Expect about 2.4k
+  (1.5k to 4.7k is fine).
+- In the hinge cable, is GND (pin 4) between SDA (pin 3) and SCL (pin 5)? ______
+- `i2cscan` 20 times in a row, all parts found each time? ______
+
+## 8. Charger plug and unplug
+
+With the hub running from the pack, plug the charger into the IP5306 board,
+wait 10 s, unplug it. Do this 5 times.
+
+- Did the hub restart? ______ (A restart is acceptable; check that it comes
+  back on its own with the right time and no lost records.)
+- Charging shown when plugged in? ______
+- INA219 current while charging (negative): ______ mA
+
+## 9. 24 hour run
+
+Set a real schedule, leave the kit running for 24 h with the SD card in. Do
+some taps, readings and an alarm.
+
+- Copy `events.csv` from the card and run
+  `python3 tools/nexus_log.py events.csv --out results/`.
+- Any missing record numbers? ______
+- Battery left after 24 h: ______ %
+- Anything odd in `summary.txt`: ______
+
+## After bench day
+
+- Mark pins and values "confirmed on board" in `firmware/hal/board_zx7d00ce01.h`
+  and `hardware/design.toml`, then `python3 hardware/check_design.py --docs docs`.
+- Run `scripts/check.sh` and flash the final build.

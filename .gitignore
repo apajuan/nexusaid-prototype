@@ -19,3 +19,4 @@ hardware/spice/out/
 firmware/.local_components/
 firmware/sdkconfig.*
 !firmware/sdkconfig.defaults
+firmware/dependencies.lock

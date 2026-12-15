@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flash NexusAid</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  section { border: 1px solid #ccc; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  code { background: #f2f2f2; padding: 0 0.25rem; }
+</style>
+</head>
+<body>
+<h1>Flash NexusAid</h1>
+<p>Use Chromium or Chrome. Firefox cannot talk to serial ports.</p>
+<p>Open this page from a local web server, not by double-clicking it:
+<code>cd release &amp;&amp; python3 -m http.server 8000</code>, then go to
+<code>http://localhost:8000/flash.html</code>.</p>
+
+<section>
+<h2>Hub (7 inch ESP32-S3 board)</h2>
+<p>Unplug the power lead from the hub and plug in the PC cable. Press Connect and pick the port
+(usually <code>ttyACM0</code>).</p>
+<p>Do not tick "Erase device" when updating. Erasing deletes the log stored in the board's flash.</p>
+<esp-web-install-button manifest="manifest_hub.json"></esp-web-install-button>
+</section>
+
+<section>
+<h2>Fake glucose meter (spare ESP32 board)</h2>
+<p>For testing without the real meter. The PIN is printed on the serial port.</p>
+<esp-web-install-button manifest="manifest_fake_meter.json"></esp-web-install-button>
+</section>
+
+<p>If Connect finds the board but flashing does not start: hold BOOT, press and release RESET,
+then let go of BOOT, and try again.</p>
+</body>
+</html>
