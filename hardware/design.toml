@@ -43,7 +43,7 @@ vrange = [2.3, 5.5]                # ds
 i2c = [0x68, 0x57]
 pullup_ohm = 4700                  # ds, on SDA and SCL, to VCC
 current_ma = 0.2                   # ds, typical
-coin_charge_path = true            # 200 ohm + 1N4148 from VCC to the cell: see spice/ds3231_coin.cir
+coin_charge_path = false           # ours: desolder the 200 ohm resistor (marked 201) next to the diode; spice shows it charges a CR2032
 [parts.RTC.pins]
 VCC = { net = "+3V3", kind = "power_in", vmax = 6.0 }
 GND = { net = "GND", kind = "ground" }
@@ -143,8 +143,8 @@ value_ohm = 1000
 "2" = { net = "BUZ_B", kind = "passive" }
 
 [parts.R_BPD]
-what = "100k base pull-down: keeps the buzzer silent while the ESP32 boots"
-value_ohm = 100000
+what = "10k base pull-down: keeps the buzzer silent while the ESP32 boots (spice: 100k is not enough if the pin's weak pull-up is on)"
+value_ohm = 10000
 [parts.R_BPD.pins]
 "1" = { net = "BUZ_B", kind = "passive" }
 "2" = { net = "GND", kind = "passive" }
@@ -172,6 +172,20 @@ value_ohm = 1000
 [parts.R_BZ.pins]
 "1" = { net = "+3V3", kind = "passive" }
 "2" = { net = "BUZ_C", kind = "passive" }
+
+[parts.C_BZ1]
+what = "10 uF ceramic or electrolytic, 3V3 to GND at the buzzer driver (spice: rail dips to 2.95 V without it)"
+value_uf = 10
+[parts.C_BZ1.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "GND", kind = "passive" }
+
+[parts.C_BZ2]
+what = "100 nF ceramic, 3V3 to GND at the buzzer driver"
+value_uf = 0.1
+[parts.C_BZ2.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "GND", kind = "passive" }
 
 # ------------------------------------------------------------------ power (base)
 

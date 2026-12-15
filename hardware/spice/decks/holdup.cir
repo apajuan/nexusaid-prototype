@@ -1,0 +1,19 @@
+* Hub supply when the 5 V lead is pulled or the switch is turned off
+Vs src 0 5.05
+.model SWM SW(Ron=0.15 Roff=1G Vt=0.5 Vh=0.1)
+Vc ctl 0 PWL(0 1 1m 1 1.0001m 0)
+S1 src vbus ctl 0 SWM
+Cin vbus 0 47.0u
+R5 vbus 0 21.368
+Breg v33 0 I = -min(5.720000000000001, max(0, (v(vbus) - 1.1 - v(v33)) * 20))
+C33 v33 0 22.0u
+R33 v33 0 11.538
+.ic v(v33)=3.3 v(vbus)=5.05
+.tran 1u 3m
+.meas tran t_bod WHEN v(v33)=2.9 FALL=1
+.meas tran v33_before FIND v(v33) AT=0.9m
+.control
+run
+wrdata holdup v(vbus) v(v33)
+.endc
+.end

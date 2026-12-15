@@ -297,6 +297,10 @@ def run_checks(d, fw=None):
     r.check("buzzer", resistor_between(d, nets.net_of("Q1", "B"), "GND") is not None,
             "base pull-down keeps the buzzer off while the ESP32 starts")
     r.check("buzzer", nets.net_of("Q1", "E") == "GND", "Q1 emitter to ground")
+    caps = [part.get("value_uf", 0) for p, part in parts.items() if p.startswith("C_")
+            and {part["pins"]["1"]["net"], part["pins"]["2"]["net"]} == {nets.net_of("BZ1", "+"), "GND"}]
+    r.check("buzzer", any(c >= 10 for c in caps) and any(c <= 0.1 for c in caps),
+            f"10 uF and 100 nF across the buzzer supply at the driver ({', '.join(f'{c:g} uF' for c in caps) or 'none'})")
     r.check("buzzer", nets.net_of("BZ1", "-") == nets.net_of("Q1", "C"), "buzzer between supply and Q1 collector")
     if parts["BZ1"].get("type") == "piezo":
         r.check("buzzer", resistor_between(d, nets.net_of("BZ1", "+"), nets.net_of("BZ1", "-")) is not None,
@@ -342,7 +346,9 @@ def run_checks(d, fw=None):
     load_ma += sum(3.3 / parts[p]["value_ohm"] * 1000 for p in parts if p.startswith("R_SDD") or p == "R_SDCMD")
     r.check("power", load_ma <= hub["pins"]["3V3"]["max_ma"], f"3V3 load at most {load_ma:.0f} mA of the {hub['pins']['3V3']['max_ma']} mA spare (estimate)")
     vcc = v.get(nets.net_of("RTC", "VCC"), 0)
-    r.check("power", vcc <= 3.6, f"DS3231 module at {vcc:.1f} V: its charging diode cannot push current into the CR2032 (see spice)")
+    r.check("power", vcc <= 3.6, f"DS3231 module at {vcc:.1f} V (at 5 V its charge path pushes about 6 mA into the coin cell)")
+    r.check("power", not parts["RTC"].get("coin_charge_path", True),
+            "DS3231 module charge resistor removed (even at 3.3 V it charges a CR2032 that has dropped below 3 V; see spice)")
     return r
 
 

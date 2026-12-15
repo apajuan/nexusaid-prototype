@@ -19,10 +19,12 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 | R_SDD2 | 10k pull-up, SD D2 (unused in 1-bit mode, must not float) | lid protoboard |
 | R_SDD3 | 10k pull-up, SD D3 (high at power-up selects SD mode, not SPI) | lid protoboard |
 | R_BASE | 1k base resistor, piezo driver | lid protoboard |
-| R_BPD | 100k base pull-down: keeps the buzzer silent while the ESP32 boots | lid protoboard |
+| R_BPD | 10k base pull-down: keeps the buzzer silent while the ESP32 boots (spice: 100k is not enough if the pin's weak pull-up is on) | lid protoboard |
 | Q1 | 2N5551 NPN transistor | lid protoboard |
 | BZ1 | Passive piezo buzzer, 12 mm, 3-24 V, about 2.7-4 kHz resonance | lid protoboard |
 | R_BZ | 1k across the piezo: empties its charge when the transistor turns off | lid protoboard |
+| C_BZ1 | 10 uF ceramic or electrolytic, 3V3 to GND at the buzzer driver (spice: rail dips to 2.95 V without it) |  |
+| C_BZ2 | 100 nF ceramic, 3V3 to GND at the buzzer driver |  |
 | BAT | 3 x 18650 protected cells in parallel (holder) | base floor |
 | F1 | T4A slow-blow fuse in an inline holder | base, on the battery lead |
 | SHUNT | INA219 module shunt (0.1 ohm, on the INA219 board) | base, on the INA219 board |
@@ -33,7 +35,7 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 
 | Net | Pins on it |
 | --- | --- |
-| +3V3 | HUB.3V3, RTC.VCC, SD.VCC, R_SDCMD.1, R_SDD0.1, R_SDD1.1, R_SDD2.1, R_SDD3.1, BZ1.+, R_BZ.1 |
+| +3V3 | HUB.3V3, RTC.VCC, SD.VCC, R_SDCMD.1, R_SDD0.1, R_SDD1.1, R_SDD2.1, R_SDD3.1, BZ1.+, R_BZ.1, C_BZ1.1, C_BZ2.1 |
 | +3V3_BASE | SHT31.VIN, INA219.VCC |
 | +5V_BASE | SW1.2 |
 | +5V_HUB | HUB.VBUS |
@@ -41,7 +43,7 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 | BUZ_B | R_BASE.2, R_BPD.1, Q1.B |
 | BUZ_C | Q1.C, BZ1.-, R_BZ.2 |
 | BUZ_DRV | HUB.GPIO4, R_BASE.1 |
-| GND | HUB.GND, RTC.GND, SHT31.GND, SHT31.ADR, INA219.GND, SD.GND, R_BPD.2, Q1.E, BAT.-, PWR.BAT-, PWR.GND |
+| GND | HUB.GND, RTC.GND, SHT31.GND, SHT31.ADR, INA219.GND, SD.GND, R_BPD.2, Q1.E, C_BZ1.2, C_BZ2.2, BAT.-, PWR.BAT-, PWR.GND |
 | SCL_B | SHT31.SCL, INA219.SCL |
 | SCL_S | HUB.GPIO41, RTC.SCL |
 | SDA_B | SHT31.SDA, INA219.SDA |

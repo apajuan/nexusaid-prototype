@@ -166,6 +166,16 @@ class PlantedMistakes(unittest.TestCase):
         f = failures(d)
         self.assertCaught(f, "DS3231 module at 5.1 V")
 
+    def test_coin_charge_resistor_left_in(self):
+        d = mutate()
+        d["parts"]["RTC"]["coin_charge_path"] = True
+        self.assertCaught(failures(d), "charge resistor removed")
+
+    def test_no_buzzer_decoupling(self):
+        d = mutate()
+        del d["parts"]["C_BZ1"]
+        self.assertCaught(failures(d), "10 uF and 100 nF")
+
 
 if __name__ == "__main__":
     unittest.main()
