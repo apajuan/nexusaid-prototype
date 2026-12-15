@@ -16,3 +16,6 @@ firmware/sim_out/
 __pycache__/
 *.pyc
 hardware/spice/out/*.raw
+firmware/.local_components/
+firmware/sdkconfig.*
+!firmware/sdkconfig.defaults

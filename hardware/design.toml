@@ -1,0 +1,264 @@
+# NexusAid kit: every part, pin and wire in one file.
+#
+# hardware/check_design.py reads this file to
+#   - run the wiring rule checks (ERC),
+#   - cross-check it against the firmware pin file (hal/board_zx7d00ce01.h),
+#   - write docs/PINMAP.md and docs/WIRING.md.
+# The ngspice decks in hardware/spice/ use the values marked here.
+#
+# Source tags on values:
+#   ds    datasheet or module listing (not yet measured)
+#   est   our estimate, to measure on bench day
+#   ours  our design choice
+
+[meta]
+title = "NexusAid kit, 7 inch hub (ZX7D00CE01)"
+revision = "B1 (15 Dec 2026)"
+
+# ------------------------------------------------------------------ boards
+
+[parts.HUB]
+what = "ZX7D00CE01 7 inch ESP32-S3 display board (WT32-S3-WROVER-N16R8)"
+where = "lid"
+gpio_max_v = 3.6                   # ds, ESP32-S3 absolute maximum on any GPIO
+free_gpio = [1, 2, 4, 40, 41, 42, 19, 20]   # ds, header pins not used by the board
+strapping_gpio = [0, 3, 45, 46]    # ds, ESP32-S3 strapping pins
+native_usb_gpio = [19, 20]         # ds, used by the USB port if it is native USB
+current_5v_ma = { screen_on = 520, screen_dim = 260, screen_off = 170 }  # est, no published figure
+[parts.HUB.pins]
+VBUS = { net = "+5V_HUB", kind = "power_in", vmax = 5.5 }
+GND = { net = "GND", kind = "ground" }
+"3V3" = { net = "+3V3", kind = "power_out", v = 3.3, max_ma = 300 }   # est, spare current from the board LDO
+GPIO4 = { net = "BUZ_DRV", kind = "gpio" }
+GPIO40 = { net = "SDA_S", kind = "gpio" }
+GPIO41 = { net = "SCL_S", kind = "gpio" }
+GPIO1 = { net = "SD_CLK", kind = "gpio" }
+GPIO2 = { net = "SD_CMD", kind = "gpio" }
+GPIO42 = { net = "SD_D0", kind = "gpio" }
+
+[parts.RTC]
+what = "DS3231 clock module (ZS-042) with AT24C32 EEPROM and CR2032 holder"
+where = "lid"
+vrange = [2.3, 5.5]                # ds
+i2c = [0x68, 0x57]
+pullup_ohm = 4700                  # ds, on SDA and SCL, to VCC
+current_ma = 0.2                   # ds, typical
+coin_charge_path = true            # 200 ohm + 1N4148 from VCC to the cell: see spice/ds3231_coin.cir
+[parts.RTC.pins]
+VCC = { net = "+3V3", kind = "power_in", vmax = 6.0 }
+GND = { net = "GND", kind = "ground" }
+SDA = { net = "SDA_S", kind = "i2c_sda" }
+SCL = { net = "SCL_S", kind = "i2c_scl" }
+SQW = { net = "NC", kind = "nc" }
+"32K" = { net = "NC", kind = "nc" }
+
+[parts.SHT31]
+what = "SHT31-D temperature and humidity module (GY-SHT31-D)"
+where = "base, on the pen holder"
+vrange = [2.4, 5.5]                # ds
+i2c = [0x44]
+pullup_ohm = 10000                 # ds
+current_ma = 0.8                   # ds, while measuring
+[parts.SHT31.pins]
+VIN = { net = "+3V3_BASE", kind = "power_in", vmax = 6.0 }
+GND = { net = "GND", kind = "ground" }
+SDA = { net = "SDA_B", kind = "i2c_sda" }
+SCL = { net = "SCL_B", kind = "i2c_scl" }
+ADR = { net = "GND", kind = "strap" }      # address 0x44
+ALR = { net = "NC", kind = "nc" }
+
+[parts.INA219]
+what = "INA219 current and voltage module (GY-INA219), 0.1 ohm shunt"
+where = "base, in the power path"
+vrange = [3.0, 5.5]                # ds
+i2c = [0x40]
+pullup_ohm = 10000                 # ds
+shunt_ohm = 0.1                    # ds of the module
+current_ma = 1.0                   # ds
+[parts.INA219.pins]
+VCC = { net = "+3V3_BASE", kind = "power_in", vmax = 6.0 }
+GND = { net = "GND", kind = "ground" }
+SDA = { net = "SDA_B", kind = "i2c_sda" }
+SCL = { net = "SCL_B", kind = "i2c_scl" }
+"VIN+" = { net = "VBAT_FUSED", kind = "sense", vmax = 26 }
+"VIN-" = { net = "VBAT_SENSED", kind = "sense", vmax = 26 }
+
+[parts.SD]
+what = "microSD breakout, 3.3 V, no level shifter, all lines brought out"
+where = "lid"
+vrange = [2.7, 3.6]                # ds, SD card
+current_ma = 100                   # ds, peak while writing
+[parts.SD.pins]
+VCC = { net = "+3V3", kind = "power_in", vmax = 3.6 }
+GND = { net = "GND", kind = "ground" }
+CLK = { net = "SD_CLK", kind = "sd" }
+CMD = { net = "SD_CMD", kind = "sd" }
+D0 = { net = "SD_D0", kind = "sd" }
+D1 = { net = "SD_D1", kind = "sd" }
+D2 = { net = "SD_D2", kind = "sd" }
+D3 = { net = "SD_D3", kind = "sd" }
+
+# ------------------------------------------------------------------ small parts (lid protoboard)
+
+[parts.R_SDCMD]
+what = "10k pull-up, SD CMD"
+value_ohm = 10000
+[parts.R_SDCMD.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "SD_CMD", kind = "passive" }
+
+[parts.R_SDD0]
+what = "10k pull-up, SD D0"
+value_ohm = 10000
+[parts.R_SDD0.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "SD_D0", kind = "passive" }
+
+[parts.R_SDD1]
+what = "10k pull-up, SD D1 (unused in 1-bit mode, must not float)"
+value_ohm = 10000
+[parts.R_SDD1.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "SD_D1", kind = "passive" }
+
+[parts.R_SDD2]
+what = "10k pull-up, SD D2 (unused in 1-bit mode, must not float)"
+value_ohm = 10000
+[parts.R_SDD2.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "SD_D2", kind = "passive" }
+
+[parts.R_SDD3]
+what = "10k pull-up, SD D3 (high at power-up selects SD mode, not SPI)"
+value_ohm = 10000
+[parts.R_SDD3.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "SD_D3", kind = "passive" }
+
+[parts.R_BASE]
+what = "1k base resistor, piezo driver"
+value_ohm = 1000
+[parts.R_BASE.pins]
+"1" = { net = "BUZ_DRV", kind = "passive" }
+"2" = { net = "BUZ_B", kind = "passive" }
+
+[parts.R_BPD]
+what = "100k base pull-down: keeps the buzzer silent while the ESP32 boots"
+value_ohm = 100000
+[parts.R_BPD.pins]
+"1" = { net = "BUZ_B", kind = "passive" }
+"2" = { net = "GND", kind = "passive" }
+
+[parts.Q1]
+what = "2N5551 NPN transistor"
+vceo = 160
+ic_max_ma = 600
+[parts.Q1.pins]
+B = { net = "BUZ_B", kind = "bjt_base" }
+C = { net = "BUZ_C", kind = "bjt_collector" }
+E = { net = "GND", kind = "bjt_emitter" }
+
+[parts.BZ1]
+what = "Passive piezo buzzer, 12 mm, 3-24 V, about 2.7-4 kHz resonance"
+type = "piezo"                      # piezo: needs R_BZ; magnetic: needs a 1N4148 instead
+capacitance_nf = 20                 # est, typical 12 mm piezo
+[parts.BZ1.pins]
+"+" = { net = "+3V3", kind = "passive" }   # no 5 V on the hinge cable or known header pin (decision 3)
+"-" = { net = "BUZ_C", kind = "passive" }
+
+[parts.R_BZ]
+what = "1k across the piezo: empties its charge when the transistor turns off"
+value_ohm = 1000
+[parts.R_BZ.pins]
+"1" = { net = "+3V3", kind = "passive" }
+"2" = { net = "BUZ_C", kind = "passive" }
+
+# ------------------------------------------------------------------ power (base)
+
+[parts.BAT]
+what = "3 x 18650 protected cells in parallel (holder)"
+where = "base floor"
+cells = 3
+cell_mah = 2600                    # ds of the cells to buy (3000 also fine)
+cell_ir_ohm = 0.07                 # est, including the protection board
+v_range = [3.0, 4.2]
+[parts.BAT.pins]
+"+" = { net = "VBAT", kind = "power_out", v = 4.2 }
+"-" = { net = "GND", kind = "ground" }
+
+[parts.F1]
+what = "T4A slow-blow fuse in an inline holder"
+where = "base, on the battery lead"
+rating_a = 4
+resistance_ohm = 0.025             # ds, typical cold resistance of a 4 A 5x20 fuse
+[parts.F1.pins]
+"1" = { net = "VBAT", kind = "passive" }
+"2" = { net = "VBAT_FUSED", kind = "passive" }
+
+[parts.SHUNT]
+what = "INA219 module shunt (0.1 ohm, on the INA219 board)"
+where = "base, on the INA219 board"
+value_ohm = 0.1
+[parts.SHUNT.pins]
+"1" = { net = "VBAT_FUSED", kind = "passive" }
+"2" = { net = "VBAT_SENSED", kind = "passive" }
+
+[parts.PWR]
+what = "IP5306 charge and boost module (USB-C in, 5 V out)"
+where = "base floor"
+cutoff_ma = 45                     # ds, turns 5 V off below this load for about 32 s
+cutoff_s = 32
+uvlo_v = 3.0                        # est, battery cut-off
+charge_a = 2.1                      # ds, maximum charge current
+boost_eff = 0.88                    # ds curve at 0.5 A, est
+[parts.PWR.pins]
+"BAT+" = { net = "VBAT_SENSED", kind = "power_in", vmax = 4.4 }
+"BAT-" = { net = "GND", kind = "ground" }
+VOUT = { net = "+5V_SW_IN", kind = "power_out", v = 5.1 }
+GND = { net = "GND", kind = "ground" }
+
+[parts.SW1]
+what = "KCD11 rocker switch on the 5 V line (pack still charges when off)"
+where = "base, side wall"
+contact_ohm = 0.02                  # ds
+[parts.SW1.pins]
+"1" = { net = "+5V_SW_IN", kind = "passive" }
+"2" = { net = "+5V_BASE", kind = "passive" }
+
+# ------------------------------------------------------------------ cables
+
+[cables.USBC_LEAD]
+what = "USB-C to USB-C power lead through the hinge, 30 cm"
+from = "base"
+to = "lid"
+length_m = 0.30
+ohm_per_m_each = 0.21               # ds, 28 AWG power pair in a cheap lead (est)
+wires = [
+  { a = "+5V_BASE", b = "+5V_HUB", signal = "5 V" },
+  { a = "GND", b = "GND", signal = "ground" },
+]
+
+[cables.HINGE]
+what = "JST-XH 6-pin, 50 cm, 6-core cable, lid to base"
+from = "lid"
+to = "base"
+length_m = 0.50
+pf_per_m = 70                       # est, unshielded multi-core, signal to neighbours
+ohm_per_m_each = 0.09               # ds, 24 AWG
+pinout = ["3V3", "GND", "SDA", "GND", "SCL", "spare"]   # decision 3, 15 Dec 2026
+wires = [
+  { pin = 1, a = "+3V3", b = "+3V3_BASE", signal = "3V3" },
+  { pin = 2, a = "GND", b = "GND", signal = "GND" },
+  { pin = 3, a = "SDA_S", b = "SDA_B", signal = "SDA" },
+  { pin = 4, a = "GND", b = "GND", signal = "GND" },
+  { pin = 5, a = "SCL_S", b = "SCL_B", signal = "SCL" },
+  { pin = 6, a = "NC", b = "NC", signal = "spare" },
+]
+
+# ------------------------------------------------------------------ buses
+
+[buses.sensor_i2c]
+sda = ["SDA_S", "SDA_B"]
+scl = ["SCL_S", "SCL_B"]
+hz = 100000                        # ours, matches kSensorI2cHz
+pin_pf = { HUB = 10, RTC = 10, SHT31 = 10, INA219 = 10 }   # ds, input capacitance incl. module traces (est)

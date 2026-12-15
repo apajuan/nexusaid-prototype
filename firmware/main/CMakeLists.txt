@@ -18,7 +18,5 @@ else()
     INCLUDE_DIRS . ${FW}/app ${FW}/hal ${FW}/hal/common ${FW}/hal/esp ${FW}/ui
     REQUIRES lvgl littlefs bt nvs_flash fatfs sdmmc esp_driver_sdmmc esp_driver_sdspi esp_driver_i2c
              esp_driver_ledc esp_driver_uart esp_driver_usb_serial_jtag esp_lcd esp_timer esp_psram)
-  string(TIMESTAMP NX_BUILD "%Y-%m-%d %H:%M" UTC)
-  target_compile_definitions(${COMPONENT_LIB} PRIVATE NEXUSAID_BUILD_DATE="${NX_BUILD}")
 endif()
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-missing-field-initializers)
