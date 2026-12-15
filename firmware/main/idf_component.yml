@@ -1,5 +1,12 @@
-## Pinned versions (R2.3). Do not use ranges.
+## Pinned versions (R2.3). No ranges. The hub (ESP32-S3) needs LVGL and
+## LittleFS; the fake meter (plain ESP32) needs neither.
 dependencies:
   idf: "6.1.1"
-  lvgl/lvgl: "9.5.0"
-  joltwallet/littlefs: "1.23.4"
+  lvgl/lvgl:
+    version: "9.5.0"
+    rules:
+      - if: "target == esp32s3"
+  joltwallet/littlefs:
+    version: "1.23.4"
+    rules:
+      - if: "target == esp32s3"

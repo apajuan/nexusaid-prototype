@@ -9,8 +9,24 @@ if(DEFINED NEXUS_LOCAL_COMPONENTS)
   list(APPEND EXTRA_COMPONENT_DIRS ${NEXUS_LOCAL_COMPONENTS})
 endif()
 
+# The fake meter has its own settings (plain ESP32, 4 MB flash, NimBLE peripheral).
+if(NEXUS_APP STREQUAL "fake_meter")
+  set(SDKCONFIG_DEFAULTS ${CMAKE_CURRENT_LIST_DIR}/../fake-meter/sdkconfig.defaults)
+  set(COMPONENTS main)  # only what main needs: no LVGL, no LittleFS
+endif()
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# main/CMakeLists.txt reads this (plain variables are not visible there
+# while ESP-IDF works out component requirements).
+if(NOT DEFINED NEXUS_APP)
+  set(NEXUS_APP hub)
+endif()
+idf_build_set_property(NEXUS_APP ${NEXUS_APP})
 # LVGL reads our ui/lv_conf.h (one config for the board and the simulator).
 idf_build_set_property(COMPILE_OPTIONS "-I${CMAKE_CURRENT_LIST_DIR}/ui" APPEND)
 idf_build_set_property(COMPILE_OPTIONS "-DLV_LVGL_H_INCLUDE_SIMPLE" APPEND)
-project(nexusaid_hub)
+if(NEXUS_APP STREQUAL "fake_meter")
+  project(nexusaid_fake_meter)
+else()
+  project(nexusaid_hub)
+endif()
