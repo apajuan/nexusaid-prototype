@@ -1,0 +1,41 @@
+# Testing plan 1.1: every meter reading arrives once, with its value and time.
+say 1.1 Glucose transfer
+start 2026-12-15 06:50:00
+advance 30
+meter add 112 control
+advance 10
+expect readings 1
+expect text home.glucose --
+say Control readings are saved but not shown as the latest blood reading
+meter add 104
+advance 10
+expect readings 2
+expect text home.glucose 104
+expect log GLUCOSE 2
+say 5 tests with the hub switched off, then switch on
+power off
+advance 5m
+meter add 96
+advance 5m
+meter add 131
+advance 5m
+meter add 88
+advance 5m
+meter add 142
+advance 5m
+meter add 120
+advance 1m
+power on
+advance 15
+expect readings 7
+expect text home.glucose 120
+expect log GLUCOSE 7
+say Repeated sync does not double anything
+meter off
+advance 1m
+meter on
+advance 30
+expect readings 7
+expect log GLUCOSE 7
+show glucose
+screenshot t11_glucose_list

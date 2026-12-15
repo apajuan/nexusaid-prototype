@@ -1,4 +1,5 @@
 // Schedule and Settings screens (R4.1.6, R4.1.7).
+#include <algorithm>
 #include <cstdio>
 
 #include "config_defaults.h"
@@ -45,6 +46,7 @@ struct ScheduleScreen : ScreenView {
       lv_obj_set_style_radius(opt[i], 14, 0);
       lv_obj_set_style_shadow_width(opt[i], 0, 0);
       lv_obj_set_style_border_color(opt[i], lv_color_hex(col::kAccent), 0);
+      lv_obj_set_style_border_width(opt[i], 3, 0);  // always 3 so the text does not jump
       lv_obj_t* a = label(opt[i], f_b30(), col::kText, on[i]);
       lv_obj_set_pos(a, 4, -6);
       lv_obj_t* b = label(opt[i], f_20(), col::kMuted, option_name(static_cast<DoseOption>(i)));
@@ -108,7 +110,7 @@ struct ScheduleScreen : ScreenView {
     for (int i = 0; i < 3; ++i) {
       bool sel = static_cast<int>(ed.option) == i;
       lv_obj_set_style_bg_color(opt[i], lv_color_hex(sel ? 0x113A28 : col::kCard), 0);
-      lv_obj_set_style_border_width(opt[i], sel ? 3 : 0, 0);
+      lv_obj_set_style_border_opa(opt[i], sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
     for (int r = 0; r < 3; ++r) {
       bool on = std::find(act.begin(), act.end(), r) != act.end();
@@ -196,21 +198,21 @@ struct SettingsScreen : ScreenView {
     name(root, "settings.scroll");
 
     // Clock (R4.8.3)
-    lv_obj_t* c = section(root, "Date and time", 150);
+    lv_obj_t* c = section(root, "Date and time", 172);
     small_btn(c, "-day", 0, 30, 90, [](lv_event_t* e) { self(e)->clk -= kDay; self(e)->refresh(); }, "clock.-day");
     clk_date = label(c, f_b22(), col::kText, "");
     lv_obj_set_pos(clk_date, 104, 46);
     small_btn(c, "+day", 300, 30, 90, [](lv_event_t* e) { self(e)->clk += kDay; self(e)->refresh(); }, "clock.+day");
-    small_btn(c, "-1h", 0, 90 - 6, 80, [](lv_event_t* e) { self(e)->clk -= kHour; self(e)->refresh(); }, "clock.-1h");
-    small_btn(c, "-5", 88, 90 - 6, 70, [](lv_event_t* e) { self(e)->clk -= 5 * kMinute; self(e)->refresh(); }, "clock.-5");
-    small_btn(c, "-1", 166, 90 - 6, 60, [](lv_event_t* e) { self(e)->clk -= kMinute; self(e)->refresh(); }, "clock.-1");
+    small_btn(c, "-1h", 0, 92, 80, [](lv_event_t* e) { self(e)->clk -= kHour; self(e)->refresh(); }, "clock.-1h");
+    small_btn(c, "-5", 88, 92, 70, [](lv_event_t* e) { self(e)->clk -= 5 * kMinute; self(e)->refresh(); }, "clock.-5");
+    small_btn(c, "-1", 166, 92, 60, [](lv_event_t* e) { self(e)->clk -= kMinute; self(e)->refresh(); }, "clock.-1");
     clk_time = label(c, f_b30(), col::kText, "");
-    lv_obj_set_pos(clk_time, 240, 94);
-    small_btn(c, "+1", 400, 90 - 6, 60, [](lv_event_t* e) { self(e)->clk += kMinute; self(e)->refresh(); }, "clock.+1");
-    small_btn(c, "+5", 468, 90 - 6, 70, [](lv_event_t* e) { self(e)->clk += 5 * kMinute; self(e)->refresh(); }, "clock.+5");
-    small_btn(c, "+1h", 546, 90 - 6, 80, [](lv_event_t* e) { self(e)->clk += kHour; self(e)->refresh(); }, "clock.+1h");
+    lv_obj_set_pos(clk_time, 240, 102);
+    small_btn(c, "+1", 400, 92, 60, [](lv_event_t* e) { self(e)->clk += kMinute; self(e)->refresh(); }, "clock.+1");
+    small_btn(c, "+5", 468, 92, 70, [](lv_event_t* e) { self(e)->clk += 5 * kMinute; self(e)->refresh(); }, "clock.+5");
+    small_btn(c, "+1h", 546, 92, 80, [](lv_event_t* e) { self(e)->clk += kHour; self(e)->refresh(); }, "clock.+1h");
     lv_obj_t* set = button(c, "Set", 110, 56, true);
-    lv_obj_set_pos(set, 636, 84);
+    lv_obj_set_pos(set, 636, 92);
     lv_obj_add_event_cb(set, [](lv_event_t* e) {
       Civil cv = timeutil::to_civil(self(e)->clk);
       cv.second = 0;
@@ -219,7 +221,7 @@ struct SettingsScreen : ScreenView {
     name(set, "clock.set");
 
     // Glucose alarm limits (gap 4)
-    c = section(root, "Glucose alarms (mg/dL)", 100);
+    c = section(root, "Glucose alarms (mg/dL)", 112);
     label(c, f_20(), col::kText, "Low below");
     lv_obj_set_pos(lv_obj_get_child(c, -1), 0, 46);
     small_btn(c, "-", 120, 30, 64, [](lv_event_t*) {
@@ -227,6 +229,7 @@ struct SettingsScreen : ScreenView {
       ctx().hub->set_glucose_limits(s.glucose_low - cfg::kGlucoseLowStep, s.glucose_high);
     }, "glow.-");
     glo = label(c, f_b30(), col::kText, "");
+    name(glo, "glow.value");
     lv_obj_set_pos(glo, 196, 42);
     small_btn(c, "+", 260, 30, 64, [](lv_event_t*) {
       const Settings& s = ctx().hub->settings();
@@ -239,6 +242,7 @@ struct SettingsScreen : ScreenView {
       ctx().hub->set_glucose_limits(s.glucose_low, s.glucose_high - cfg::kGlucoseHighStep);
     }, "ghigh.-");
     ghi = label(c, f_b30(), col::kText, "");
+    name(ghi, "ghigh.value");
     lv_obj_set_pos(ghi, 586, 42);
     small_btn(c, "+", 666, 30, 64, [](lv_event_t*) {
       const Settings& s = ctx().hub->settings();
@@ -246,14 +250,14 @@ struct SettingsScreen : ScreenView {
     }, "ghigh.+");
 
     // Alarm sound test (R4.1.7)
-    c = section(root, "Alarm sound (piezo: one loudness)", 100);
+    c = section(root, "Alarm sound (piezo: one loudness)", 112);
     small_btn(c, "Test high", 0, 30, 170, [](lv_event_t*) { ctx().hub->play_test_sound(AlarmLevel::High); }, "sound.high");
     small_btn(c, "Test medium", 180, 30, 190, [](lv_event_t*) { ctx().hub->play_test_sound(AlarmLevel::Medium); },
               "sound.medium");
     small_btn(c, "Test low", 380, 30, 160, [](lv_event_t*) { ctx().hub->play_test_sound(AlarmLevel::Low); }, "sound.low");
 
     // Screen timeout (R4.7.1)
-    c = section(root, "Screen turns off after", 100);
+    c = section(root, "Screen turns off after", 112);
     const char* tl[5] = {"30 s", "1 min", "2 min", "5 min", "Never"};
     for (int i = 0; i < 5; ++i) {
       tout_btn[i] = button(c, tl[i], 130, 56, false);
@@ -266,11 +270,15 @@ struct SettingsScreen : ScreenView {
     }
 
     // Meter (R4.4.3)
-    c = section(root, "Glucose meter (Contour Next One)", 130);
+    c = section(root, "Glucose meter (Contour Next One)", 124);
     meter_state = label(c, f_b22(), col::kText, "");
     lv_obj_set_pos(meter_state, 0, 34);
+    lv_obj_set_size(meter_state, 456, 28);
+    lv_label_set_long_mode(meter_state, LV_LABEL_LONG_MODE_DOTS);
     meter_last = label(c, f_20(), col::kMuted, "");
     lv_obj_set_pos(meter_last, 0, 66);
+    lv_obj_set_size(meter_last, 456, 26);
+    lv_label_set_long_mode(meter_last, LV_LABEL_LONG_MODE_DOTS);
     pair_btn = small_btn(c, "Pair meter", 470, 30, 140, [](lv_event_t*) {
       ctx().hub->pair_start();
       open_pair_list();
@@ -303,7 +311,7 @@ struct SettingsScreen : ScreenView {
     }, "opt.keepalive");
 
     // Records (R5.6)
-    c = section(root, "Records", 100);
+    c = section(root, "Records", 112);
     sd_state = label(c, f_20(), col::kText, "");
     lv_obj_set_pos(sd_state, 0, 46);
     small_btn(c, "Export log", 560, 30, 186, [](lv_event_t*) {
@@ -335,11 +343,13 @@ struct SettingsScreen : ScreenView {
     set_text(glo, std::to_string(s.glucose_low));
     set_text(ghi, std::to_string(s.glucose_high));
     for (int i = 0; i < 5; ++i) button_set_primary(tout_btn[i], s.screen_timeout_s == kScreenTimeouts[i]);
-    set_text(meter_state, h.meter_bonded() ? std::string("Paired. ") + meter_state_text(h.meter_state())
-                                           : std::string(meter_state_text(h.meter_state())));
+    MeterState ms = h.meter_state();
+    std::string mst = meter_state_text(ms);
+    if (h.meter_bonded() && ms != MeterState::Waiting && ms != MeterState::NotPaired) mst = "Paired. " + mst;
+    set_text(meter_state, mst);
     std::string last = "Last data: ";
     last += h.last_meter_data() ? timeutil::when(h.last_meter_data(), h.now()) : std::string("none");
-    last += ". Last record number " + std::to_string(h.last_seq()) + ".";
+    last += ". Record no. " + std::to_string(h.last_seq()) + ".";
     set_text(meter_last, last);
     auto sw = [](lv_obj_t* o, bool on) {
       if (lv_obj_has_state(o, LV_STATE_CHECKED) != on) {

@@ -191,7 +191,9 @@ const GlucoseReading* alarm_reading(const std::vector<GlucoseReading>& v, WallTi
                                     MonoMs now_mono, bool test_mode) {
   const int64_t max_s = cfg::kGlucoseMaxAgeMin * kMinute;
   for (auto it = v.rbegin(); it != v.rend(); ++it) {
-    if (it->control && !test_mode) continue;
+    // A control reading only counts if it came in while test mode was on and
+    // test mode is still on. One taken before test mode never alarms later.
+    if (it->control && !(test_mode && it->test_mode)) continue;
     // Newest eligible-type reading decides. An older one never stands in for it.
     int64_t age_s;
     if (it->rx_mono >= 0)

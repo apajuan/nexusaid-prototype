@@ -139,7 +139,7 @@ void set_text(lv_obj_t* l, const std::string& s) {
 }
 
 void set_color(lv_obj_t* l, uint32_t c) {
-  if (lv_color_to_u32(lv_obj_get_style_text_color(l, 0)) == lv_color_to_u32(lv_color_hex(c))) return;
+  if (lv_color_to_u32(lv_obj_get_style_text_color(l, LV_PART_MAIN)) == lv_color_to_u32(lv_color_hex(c))) return;
   lv_obj_set_style_text_color(l, lv_color_hex(c), 0);
 }
 

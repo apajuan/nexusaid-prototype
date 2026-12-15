@@ -1,4 +1,5 @@
 // Home, Glucose and Insulin screens (R4.1.3 to R4.1.5).
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -158,7 +159,7 @@ struct Home : ScreenView {
     lv_obj_set_pos(ls, (xs(2) + xs(30)) / 2 - 16, 206);
     lv_obj_t* l30 = label(tcard, f_16(), col::kMuted, "30\xC2\xB0");
     lv_obj_set_pos(l30, xs(30) - 14, 206);
-    t_foot = label(tcard, f_16(), col::kMuted, "Sensor under the pen holder");
+    t_foot = label(tcard, f_16(), col::kMuted, "Sensor at the pen holder");
     lv_obj_align(t_foot, LV_ALIGN_BOTTOM_LEFT, 0, 0);
     name(t_num, "home.temp");
     name(t_chip, "home.temp_status");
@@ -171,18 +172,18 @@ struct Home : ScreenView {
     for (int i = 0; i < 3; ++i) {
       d_lamp[i] = lamp(dcard, 22);
       lv_obj_set_pos(d_lamp[i], 0, 42 + i * 40);
-      d_time[i] = label(dcard, f_b22(), col::kText, "");
-      lv_obj_set_pos(d_time[i], 32, 40 + i * 40);
-      d_state[i] = label(dcard, f_20(), col::kMuted, "");
-      lv_obj_set_pos(d_state[i], 146, 42 + i * 40);
-      lv_obj_set_width(d_state[i], 110);
+      d_time[i] = label(dcard, f_20(), col::kText, "");
+      lv_obj_set_pos(d_time[i], 30, 41 + i * 40);
+      d_state[i] = label(dcard, f_16(), col::kMuted, "");
+      lv_obj_set_pos(d_state[i], 126, 44 + i * 40);
+      lv_obj_set_size(d_state[i], 130, 22);
       lv_label_set_long_mode(d_state[i], LV_LABEL_LONG_MODE_DOTS);
     }
     d_last1 = label(dcard, f_16(), col::kMuted, "");
     lv_obj_set_pos(d_last1, 0, 166);
     d_last2 = label(dcard, f_b22(), col::kText, "");
     lv_obj_set_pos(d_last2, 0, 188);
-    d_btn = button(dcard, "Record injection", 256, 64, true, f_b30());
+    d_btn = button(dcard, "Record injection", 256, 64, true, f_b22());
     lv_obj_align(d_btn, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_add_event_cb(d_btn, [](lv_event_t*) { open_record_dialog(); }, LV_EVENT_CLICKED, nullptr);
     name(d_btn, "home.record");
@@ -202,6 +203,10 @@ struct Home : ScreenView {
       lv_obj_set_height(dcard, ch);
       set_hidden(g_plot_box, ch < 330);
       set_hidden(t_foot, ch < 300);
+      // With an alarm banner up there is no room for the last-injection lines;
+      // the dose rows and the Record button matter more then.
+      set_hidden(d_last1, ch < 300);
+      set_hidden(d_last2, ch < 300);
     }
 
     // Glucose (R4.1.3)

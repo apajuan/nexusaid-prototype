@@ -1,0 +1,32 @@
+# Testing plan 2.2, TD2 to TD6 (TD1 touch corners is in the on-device self-test).
+say TD2 every screen opens and returns
+start 2026-12-15 09:00:00
+press nav.glucose
+expect page glucose
+press nav.insulin
+expect page insulin
+press nav.schedule
+expect page schedule
+press nav.settings
+expect page settings
+press nav.home
+expect page home
+say TD3 a glucose test shows on the main screen
+meter add 163
+advance 10
+expect text home.glucose 163
+say TD5 battery shows and drops on battery
+charger off
+advance 2m
+expect text status.battery %
+battery 60
+advance 2h
+expect text status.battery 55%
+say TD6 screen turns off after 1 minute, wakes on touch
+advance 61
+expect screen off
+press nav.settings
+expect screen on
+expect page home
+press nav.settings
+expect page settings

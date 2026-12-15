@@ -172,10 +172,11 @@ void build_nav(lv_obj_t* scr) {
     lv_obj_set_style_bg_color(b, lv_color_hex(col::kAccent), LV_STATE_PRESSED);
     lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_radius(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
     lv_obj_t* ic = label(b, f_24(), col::kText, kNavIcon[i]);
-    lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 6);
+    lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 8);
     lv_obj_t* tx = label(b, f_20(), col::kText, kNavText[i]);
-    lv_obj_align(tx, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_align(tx, LV_ALIGN_BOTTOM_MID, 0, -5);
     lv_obj_add_event_cb(b, nav_cb, LV_EVENT_CLICKED, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
     f.nav_btn[i] = b;
     name(b, kNavId[i]);

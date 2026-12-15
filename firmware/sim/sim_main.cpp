@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <zlib.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -55,6 +56,7 @@ struct Sim {
   // script
   int checks = 0, failures = 0;
   MonoMs next_ui = 0;
+  MonoMs ui_every = 250;
 };
 Sim S;
 
@@ -178,17 +180,19 @@ void power_cycle(const char* why) {
   S.rt.reset();
   S.meter = sim::Meter();
   sim::world().mono += 2000;  // the hub is off for 2 s
+  sim::world().boot_mono = sim::world().mono;
   build_runtime(why);
 }
 
 // One simulated step of `ms` milliseconds.
 void step_sim(MonoMs ms) {
   sim::world().advance(ms);
+  if (!S.rt) return;  // hub switched off: only the world moves on
   S.rt->step();
   if (S.rt->reboot_requested()) power_cycle("software");
   if (sim::world().mono >= S.next_ui) {
     ui::refresh();
-    S.next_ui = sim::world().mono + 250;
+    S.next_ui = sim::world().mono + S.ui_every;
   }
 }
 
@@ -211,16 +215,21 @@ bool screenshot(const std::string& name) {
 // ---------------------------------------------------------------- scenario scripts
 
 MonoMs parse_dur(const std::string& s) {
+  // 90 or 90s = seconds, 5m = minutes, 2h = hours, 250ms = milliseconds.
   double v = atof(s.c_str());
+  if (s.size() > 2 && s.compare(s.size() - 2, 2, "ms") == 0) return static_cast<MonoMs>(v);
   char u = s.empty() ? 's' : s.back();
   if (u == 'h') return static_cast<MonoMs>(v * 3600000);
   if (u == 'm') return static_cast<MonoMs>(v * 60000);
-  if (u == 's') return static_cast<MonoMs>(v * 1000);
-  return static_cast<MonoMs>(v);
+  return static_cast<MonoMs>(v * 1000);
 }
 
 void advance(MonoMs ms) {
-  const MonoMs step = 100;
+  // Long jumps (hours) use coarser steps so a scripted day runs in seconds.
+  // Alarm timing is in whole seconds, so 500 ms steps lose nothing.
+  const bool longjump = ms > 120000;
+  const MonoMs step = longjump ? 500 : 100;
+  S.ui_every = longjump ? 5000 : 250;
   for (MonoMs t = 0; t < ms; t += step) {
     step_sim(std::min(step, ms - t));
     if (!S.headless && (t % 1000) == 0) lv_timer_handler();
@@ -237,7 +246,10 @@ void check(bool ok, const std::string& what, const std::string& got) {
 bool click(const std::string& id) {
   lv_obj_t* o = ui::find(id);
   if (!o || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return false;
-  // Press like a finger: through the touch gate, at the object's centre.
+  // Scroll it into view the way a user would, then press like a finger:
+  // through the touch gate, at the object's centre.
+  lv_obj_scroll_to_view_recursive(o, LV_ANIM_OFF);
+  lv_obj_update_layout(o);
   lv_area_t a;
   lv_obj_get_coords(o, &a);
   S.mx = (a.x1 + a.x2) / 2;
@@ -297,6 +309,12 @@ int run_script(const std::string& path) {
     std::string cmd, a, b, c;
     is >> cmd;
     sim::World& w = sim::world();
+    static const char* kWhileOff[] = {"say", "start", "advance", "meter", "temp", "battery", "charger", "card", "sensor", "power"};
+    if (!S.rt && std::find(std::begin(kWhileOff), std::end(kWhileOff), cmd) == std::end(kWhileOff)) {
+      printf("line %d: the hub is off; '%s' needs it on (use power on)\n", ln, cmd.c_str());
+      ++S.failures;
+      continue;
+    }
     if (cmd == "say") {
       printf("\n== %s\n", line.substr(4).c_str());
     } else if (cmd == "start") {  // start YYYY-MM-DD HH:MM:SS [option X]
@@ -384,13 +402,38 @@ int run_script(const std::string& path) {
       timeutil::parse_iso(b + " " + c, t);
       S.rt->hub().set_clock(timeutil::to_civil(t), "script");
       advance(200);
-    } else if (cmd == "power") {
+    } else if (cmd == "power") {  // power cycle | power off | power on
       is >> a;
-      power_cycle("poweron");
-      S.next_ui = 0;
-      advance(500);
+      if (a == "off") {
+        if (S.rt) {
+          ui::close_dialogs();
+          lv_obj_clean(lv_layer_top());
+          lv_obj_clean(lv_screen_active());
+          S.rt.reset();
+          S.meter = sim::Meter();
+        }
+      } else {
+        if (S.rt) {
+          power_cycle("poweron");
+        } else {
+          w.boot_mono = w.mono;
+          build_runtime("poweron");
+        }
+        S.next_ui = 0;
+        advance(500);
+      }
     } else if (cmd == "console") {
       S.rt->console_line(line.substr(8));
+    } else if (cmd == "scroll") {  // scroll <object> <y pixels from top>
+      int y = 0;
+      is >> a >> y;
+      lv_obj_t* o = ui::find(a);
+      check(o != nullptr, "scroll " + a, "no object with that name");
+      if (o) lv_obj_scroll_to_y(o, y, LV_ANIM_OFF);
+      render_now();
+    } else if (cmd == "wake") {  // a tap on the status bar, as a user wakes a dark screen
+      if (!S.rt->hub().screen_on()) click("status.time");
+      render_now();
     } else if (cmd == "screenshot") {
       is >> a;
       screenshot(a);
@@ -466,6 +509,10 @@ int run_script(const std::string& path) {
       } else if (a == "page") {
         is >> b;
         check(b == ui::screen_name(ui::current()), "showing " + b, ui::screen_name(ui::current()));
+      } else if (a == "doses") {  // expect doses N: saved schedule has N active times
+        is >> b;
+        int n = static_cast<int>(h.settings().schedule.active_slots().size());
+        check(n == atoi(b.c_str()), "doses a day = " + b, std::to_string(n));
       } else if (a == "clock_valid") {
         check(h.clock_valid(), "clock is set", "not set");
       } else {
@@ -606,7 +653,8 @@ int main(int argc, char** argv) {
     // A sample morning: two readings, one injection, a cool pocket.
     meter_test(118, false);
     advance(5000);
-    S.rt->hub().record_injection(*new std::string);
+    std::string note;
+    S.rt->hub().record_injection(note);
     advance(12000);
     shots();
     return 0;

@@ -245,6 +245,7 @@ bool Hub::on_glucose(const GlucoseMeasurement& m) {
   }
   if (seen_seq_.count(m.seq)) return false;  // R4.4.4: never doubled
   GlucoseReading r = reading_from_measurement(m, wall_, wall_valid_, mono_);
+  r.test_mode = r.control && test_mode_;
   seen_seq_.insert(m.seq);
   readings_.push_back(r);
   if (readings_.size() > static_cast<size_t>(cfg::kMaxReadingsKept)) readings_.erase(readings_.begin());
@@ -256,6 +257,7 @@ bool Hub::on_glucose(const GlucoseMeasurement& m) {
                                 "seq=" + std::to_string(r.seq), "meter_time=" + timeutil::iso(r.meter_time)};
   if (!r.src.empty()) f.push_back("src=" + r.src);
   if (r.stale_on_arrival) f.push_back("stale=1");
+  if (r.test_mode) f.push_back("test_mode");
   if (m.has_status && m.status) {
     char b[16];
     snprintf(b, sizeof b, "status=0x%04x", m.status);

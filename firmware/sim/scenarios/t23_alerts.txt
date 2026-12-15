@@ -1,0 +1,55 @@
+# Testing plan 2.3, AS1 to AS6. No SMS (decision 6): the hub's piezo buzzer
+# sounds and the screen shows the alert.
+say AS1 low glucose from control solution needs test mode
+start 2026-12-15 09:00:00
+meter add 45 control
+advance 10
+expect no-alarm GLUCOSE_LOW
+console testmode on
+meter add 45 control
+advance 10
+expect alarm GLUCOSE_LOW
+expect top GLUCOSE_LOW
+expect sounds high >= 1
+expect log test_mode 3
+expect log ALARM_ON,GLUCOSE_LOW:seq=52 1
+expect no-alarm GLUCOSE_LOW:seq=51
+screenshot t23_low_alarm
+press banner.silence
+expect silent
+console testmode off
+say AS2 insulin above 30 C for over a minute
+start 2026-12-15 09:00:00
+temp 31 now
+advance 20
+expect no-alarm TEMP_WARM
+advance 20
+expect alarm TEMP_WARM
+expect sounding
+say AS3 insulin below 2 C
+start 2026-12-15 09:00:00
+temp 1.5 now
+advance 40
+expect alarm TEMP_FREEZING
+say AS4 a dose passes with no tap
+start 2026-12-15 06:50:00
+advance_to 07:29
+expect no-alarm MISSED_DOSE
+advance 2m
+expect alarm MISSED_DOSE
+expect sounds medium >= 1
+say AS5 battery below 20 %
+start 2026-12-15 09:00:00
+charger off
+battery 21
+advance 3m
+expect no-alarm BATTERY_LOW
+battery 19
+advance 3m
+expect alarm BATTERY_LOW
+say AS6 one fault for 10 minutes: one alert, not one every few seconds
+start 2026-12-15 09:00:00
+temp 33 now
+advance 10m
+expect log ALARM_ON,TEMP_WARM 1
+expect alarm TEMP_WARM

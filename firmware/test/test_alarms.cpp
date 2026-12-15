@@ -72,6 +72,18 @@ TEST_CASE("U8d decision 1: test mode lets control readings alarm, logged as test
   CHECK_FALSE(r.has_alarm("GLUCOSE_LOW"));
 }
 
+TEST_CASE("U8e a control reading taken before test mode was on never alarms") {
+  Rig r("2026-12-15 09:00:00");
+  r.glucose(9, 40, true);
+  CHECK_FALSE(r.has_alarm("GLUCOSE_LOW"));
+  r.hub.set_test_mode(true);
+  r.advance_min(1);
+  CHECK_FALSE(r.has_alarm("GLUCOSE_LOW"));
+  r.glucose(10, 42, true);
+  CHECK(r.has_alarm("GLUCOSE_LOW:seq=10"));
+  CHECK(r.log_count("GLUCOSE,control,42,mg/dL,seq=10") == 1);
+}
+
 TEST_CASE("U9 temperature hysteresis at 30 / 29.5 and 2 / 2.5, and the 4 C caution") {
   Rig r("2026-12-15 09:00:00");
   r.temp(30.0f);

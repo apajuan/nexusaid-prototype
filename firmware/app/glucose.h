@@ -73,6 +73,7 @@ struct GlucoseReading {
   bool rx_time_valid = true;  // false if the hub clock was not set yet
   MonoMs rx_mono = -1;        // monotonic time it arrived, this boot only (-1 = earlier boot)
   bool stale_on_arrival = false;  // meter time was already > 2 h before rx_time
+  bool test_mode = false;     // a control reading that arrived while test mode was on [decision 1]
   std::string src;            // e.g. "6.5 mmol/L" when the meter sent mol/L
 };
 

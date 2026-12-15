@@ -26,6 +26,7 @@ struct State {
   // passkey
   std::string pin;
   lv_obj_t* pin_lab = nullptr;
+  uint32_t opened = 0;
 };
 State S;
 
@@ -34,6 +35,7 @@ void close_cb(lv_event_t*) { close_dialogs(); }
 lv_obj_t* open_box(Dlg kind, int w, int h) {
   close_dialogs();
   S.kind = kind;
+  S.opened = lv_tick_get();
   S.mask = lv_obj_create(lv_layer_top());
   lv_obj_set_size(S.mask, kW, kH);
   lv_obj_set_pos(S.mask, 0, 0);
@@ -59,6 +61,12 @@ lv_obj_t* dlg_button(lv_obj_t* box, const char* t, bool primary, int w, lv_align
                      const char* id, void* ud = nullptr) {
   lv_obj_t* b = button(box, t, w, 64, primary, f_b30());
   lv_obj_align(b, al, x, 0);
+  // A quick double tap on "Record injection" must not also press the dialog's
+  // own Record button, which sits under the same finger. Taps in the first
+  // 400 ms after a dialog opens are ignored.
+  lv_obj_add_event_cb(b, [](lv_event_t* e) {
+    if (lv_tick_elaps(S.opened) < 400) lv_event_stop_processing(e);
+  }, LV_EVENT_CLICKED, nullptr);
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
   name(b, id);
   return b;

@@ -12,7 +12,8 @@
 namespace sim {
 
 struct World {
-  MonoMs mono = 0;               // simulated milliseconds since power on
+  MonoMs mono = 0;               // simulated milliseconds since the world began
+  MonoMs boot_mono = 0;          // world time of the last hub power-on
   WallTime rtc_base = 0;         // RTC time at rtc_base_mono
   MonoMs rtc_base_mono = 0;
   bool rtc_present = true;
@@ -106,7 +107,8 @@ class Board : public hal::Board {
   std::string reset_reason() override { return reset_reason_; }
   std::string chip_info() override { return "PC simulator"; }
   void reboot() override {}
-  MonoMs mono_ms() override { return world().mono; }
+  // Like esp_timer: counts from this power-on, not from the start of the world.
+  MonoMs mono_ms() override { return world().mono - world().boot_mono; }
   std::string reset_reason_ = "poweron";
   std::string sd_root;
 };
