@@ -467,8 +467,16 @@ void Hub::set_keep_alive(bool on) {
 void Hub::play_test_sound(AlarmLevel l) { request({Request::PlaySound, static_cast<int>(l)}); }
 void Hub::pair_start() { request({Request::PairStartScan}); }
 void Hub::pair_connect(const std::string& addr) { request({Request::PairConnect, 0, 0, addr}); }
-void Hub::pair_cancel() { request({Request::PairCancel}); }
-void Hub::enter_passkey(uint32_t pin) { request({Request::Passkey, pin}); }
+void Hub::pair_cancel() {
+  request({Request::PairCancel});
+  if (meter_state_ == MeterState::Scanning || meter_state_ == MeterState::NeedPasskey ||
+      meter_state_ == MeterState::Connecting)
+    meter_state_ = meter_bonded_ ? MeterState::Waiting : MeterState::NotPaired;
+}
+void Hub::enter_passkey(uint32_t pin) {
+  request({Request::Passkey, pin});
+  if (meter_state_ == MeterState::NeedPasskey) meter_state_ = MeterState::Connecting;
+}
 
 void Hub::forget_meter() {
   request({Request::ForgetMeter});

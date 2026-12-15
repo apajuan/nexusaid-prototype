@@ -45,7 +45,10 @@ struct Request {
     PairCancel,
     Passkey,         // value = 6-digit PIN
     ForgetMeter,
-    RunSelfTest,
+    RunSelfTest,     // run self-test steps 1 to 5
+    SelfTestBleScan, // self-test step 9
+    SaveSelfTest,    // write the report to the card (or flash) and the serial port
+    Backlight,       // value = percent, -1 = back to normal
     Reboot,
   } type;
   int64_t value = 0;
@@ -109,6 +112,12 @@ class Hub {
   bool export_log(std::string& msg);
   void log_selftest(const std::string& step, const std::string& result, const std::string& detail);
   void log_note(const std::string& text);
+  // Self-test screen helpers (go through the platform).
+  void run_selftest_auto() { request({Request::RunSelfTest}); }
+  void selftest_ble_scan() { found_.clear(); request({Request::SelfTestBleScan}); }
+  void save_selftest() { request({Request::SaveSelfTest}); }
+  void selftest_backlight(int pct) { request({Request::Backlight, pct}); }
+  void reboot() { log_note("reboot requested"); request({Request::Reboot}); }
 
   // ---- outputs for the platform ----
   std::vector<Request> take_requests();
