@@ -7,9 +7,13 @@
 //   nexus_sim --shots              screenshot all screens to sim_out/ and quit
 //
 // It runs the same app/ and ui/ code as the hub. Only hal/ is fake.
+#ifndef __EMSCRIPTEN__
 #include <SDL2/SDL.h>
+#endif
 #include <sys/stat.h>
+#ifndef __EMSCRIPTEN__
 #include <zlib.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -22,6 +26,7 @@
 #include <string>
 
 #include "lvgl.h"
+#include "sound_patterns.h"
 #include "runtime.h"
 #include "sim_hal.h"
 #include "ui.h"
@@ -70,6 +75,7 @@ void mkdirs(const std::string& p) {
 
 // ---------------------------------------------------------------- PNG
 
+#ifndef __EMSCRIPTEN__
 void png_chunk(FILE* f, const char* type, const unsigned char* data, uint32_t len) {
   unsigned char b[4] = {static_cast<unsigned char>(len >> 24), static_cast<unsigned char>(len >> 16),
                         static_cast<unsigned char>(len >> 8), static_cast<unsigned char>(len)};
@@ -115,6 +121,10 @@ bool write_png(const std::string& path) {
   fclose(f);
   return true;
 }
+
+#else
+bool write_png(const std::string&) { return false; }  // the browser page saves screenshots itself
+#endif
 
 // ---------------------------------------------------------------- LVGL glue
 
@@ -292,6 +302,231 @@ void fresh_data() {
   mkdirs(S.data_dir + "/sd");
 }
 
+// One scenario line. Also used by the browser version for its controls.
+void exec_line(const std::string& line, int ln) {
+  if (line.empty() || line[0] == '#') return;
+  std::istringstream is(line);
+  std::string cmd, a, b, c;
+  is >> cmd;
+  sim::World& w = sim::world();
+  static const char* kWhileOff[] = {"say", "start", "advance", "meter", "temp", "battery", "charger", "card", "sensor", "power"};
+  if (!S.rt && std::find(std::begin(kWhileOff), std::end(kWhileOff), cmd) == std::end(kWhileOff)) {
+    printf("line %d: the hub is off; '%s' needs it on (use power on)\n", ln, cmd.c_str());
+    ++S.failures;
+    return;
+  }
+  if (cmd == "say") {
+    printf("\n== %s\n", line.substr(4).c_str());
+  } else if (cmd == "start") {  // start YYYY-MM-DD HH:MM:SS [option X]
+    is >> a >> b;
+    WallTime t;
+    timeutil::parse_iso(a + " " + b, t);
+    if (S.rt) {
+      ui::close_dialogs();
+      lv_obj_clean(lv_layer_top());
+      lv_obj_clean(lv_screen_active());
+      S.rt.reset();
+    }
+    fresh_data();
+    w = sim::World();
+    w.rtc_base = t;
+    w.mono = 1000;
+    w.rtc_base_mono = w.mono;
+    S.meter = sim::Meter();
+    build_runtime("poweron");
+    S.next_ui = 0;
+  } else if (cmd == "advance") {
+    is >> a;
+    advance(parse_dur(a));
+  } else if (cmd == "advance_to") {  // advance_to HH:MM
+    is >> a;
+    int hh = 0, mm = 0;
+    sscanf(a.c_str(), "%d:%d", &hh, &mm);
+    WallTime now = S.rt->hub().now();
+    WallTime target = timeutil::day_start(now) + hh * 3600 + mm * 60;
+    if (target <= now) target += kDay;
+    advance((target - now) * 1000);
+  } else if (cmd == "card") {
+    is >> a;
+    w.sd_present = a == "in";
+  } else if (cmd == "battery") {
+    is >> a >> b;
+    w.battery_pct = static_cast<float>(atof(a.c_str()));
+    w.charger = b == "charging";
+  } else if (cmd == "charger") {
+    is >> a;
+    w.charger = a == "on";
+  } else if (cmd == "temp") {  // temp 31.5 [now]
+    is >> a >> b;
+    w.env_c = static_cast<float>(atof(a.c_str()));
+    if (b == "now") w.sensor_c = w.env_c;
+  } else if (cmd == "sensor") {
+    is >> a;
+    w.sht_present = a == "plug";
+  } else if (cmd == "meter") {  // meter add 118 [control] [ago 5m] | meter on | meter off
+    is >> a;
+    if (a == "on" || a == "off") {
+      w.meter_on = a == "on";
+    } else if (a == "add") {
+      is >> b;
+      int v = atoi(b.c_str());
+      bool ctrl = false;
+      WallTime t = w.rtc_now();
+      std::string tok;
+      while (is >> tok) {
+        if (tok == "control") ctrl = true;
+        if (tok == "ago") {
+          is >> tok;
+          t -= parse_dur(tok) / 1000;
+        }
+        if (tok == "clock_ahead") {
+          is >> tok;
+          t += parse_dur(tok) / 1000;
+        }
+      }
+      w.meter_mem.push_back({w.meter_next_seq++, t, v, ctrl});
+    } else if (a == "unpair") {
+      w.meter_bonded = false;
+    }
+  } else if (cmd == "press") {
+    is >> a;
+    check(click(a), "press " + a, "no visible object with that name");
+  } else if (cmd == "show") {
+    is >> a;
+    for (int i = 0; i < 6; ++i)
+      if (a == kScreens[i]) ui::show(static_cast<ui::Screen>(i));
+    render_now();
+  } else if (cmd == "clock") {  // clock set YYYY-MM-DD HH:MM:SS (through the hub, like Settings)
+    is >> a >> b >> c;
+    WallTime t;
+    timeutil::parse_iso(b + " " + c, t);
+    S.rt->hub().set_clock(timeutil::to_civil(t), "script");
+    advance(200);
+  } else if (cmd == "power") {  // power cycle | power off | power on
+    is >> a;
+    if (a == "off") {
+      if (S.rt) {
+        ui::close_dialogs();
+        lv_obj_clean(lv_layer_top());
+        lv_obj_clean(lv_screen_active());
+        S.rt.reset();
+        S.meter = sim::Meter();
+      }
+    } else {
+      if (S.rt) {
+        power_cycle("poweron");
+      } else {
+        w.boot_mono = w.mono;
+        build_runtime("poweron");
+      }
+      S.next_ui = 0;
+      advance(500);
+    }
+  } else if (cmd == "console") {
+    S.rt->console_line(line.substr(8));
+  } else if (cmd == "scroll") {  // scroll <object> <y pixels from top>
+    int y = 0;
+    is >> a >> y;
+    lv_obj_t* o = ui::find(a);
+    check(o != nullptr, "scroll " + a, "no object with that name");
+    if (o) lv_obj_scroll_to_y(o, y, LV_ANIM_OFF);
+    render_now();
+  } else if (cmd == "wake") {  // a tap on the status bar, as a user wakes a dark screen
+    if (!S.rt->hub().screen_on()) click("status.time");
+    render_now();
+  } else if (cmd == "screenshot") {
+    is >> a;
+    screenshot(a);
+  } else if (cmd == "expect") {
+    is >> a;
+    Hub& h = S.rt->hub();
+    if (a == "alarm" || a == "no-alarm") {
+      is >> b;
+      bool has = false;
+      for (const auto& x : h.alarms().active())
+        if (x.c.id.compare(0, b.size(), b) == 0) has = true;
+      check(has == (a == "alarm"), a + " " + b, alarm_ids());
+    } else if (a == "top") {
+      is >> b;
+      std::string top = h.alarms().top() ? h.alarms().top()->c.id : "none";
+      check(top.compare(0, b.size(), b) == 0, "top alarm " + b, top);
+    } else if (a == "sounding" || a == "silent") {
+      check(h.alarms().any_sounding() == (a == "sounding"), a, alarm_ids());
+    } else if (a == "text") {  // expect text <object> <text...>
+      is >> b;
+      std::string want;
+      std::getline(is, want);
+      while (!want.empty() && want[0] == ' ') want.erase(0, 1);
+      lv_obj_t* o = ui::find(b);
+      std::string got = "(missing)";
+      if (o && lv_obj_check_type(o, &lv_label_class)) got = lv_label_get_text(o);
+      else if (o && lv_obj_get_child_count(o) && lv_obj_check_type(lv_obj_get_child(o, 0), &lv_label_class))
+        got = lv_label_get_text(lv_obj_get_child(o, 0));
+      check(got.find(want) != std::string::npos, "text of " + b + " has \"" + want + "\"", got);
+    } else if (a == "log") {  // expect log <needle> <count>
+      std::string rest;
+      std::getline(is, rest);
+      size_t sp = rest.find_last_of(' ');
+      std::string needle = rest.substr(1, sp - 1);
+      int want = atoi(rest.substr(sp + 1).c_str());
+      int got = log_count(needle);
+      check(got == want, "log has \"" + needle + "\" x" + std::to_string(want), std::to_string(got));
+    } else if (a == "card_log") {
+      std::string rest;
+      std::getline(is, rest);
+      size_t sp = rest.find_last_of(' ');
+      std::string needle = rest.substr(1, sp - 1);
+      int want = atoi(rest.substr(sp + 1).c_str());
+      std::ifstream f(S.data_dir + "/sd/events.csv");
+      std::stringstream ss;
+      ss << f.rdbuf();
+      std::string all = ss.str();
+      int got = 0;
+      for (size_t p = all.find(needle); p != std::string::npos; p = all.find(needle, p + 1)) ++got;
+      check(got == want, "card has \"" + needle + "\" x" + std::to_string(want), std::to_string(got));
+    } else if (a == "injections") {
+      is >> b;
+      check(static_cast<int>(h.injections().size()) == atoi(b.c_str()), "injections = " + b,
+            std::to_string(h.injections().size()));
+    } else if (a == "readings") {
+      is >> b;
+      check(static_cast<int>(h.readings().size()) == atoi(b.c_str()), "readings = " + b,
+            std::to_string(h.readings().size()));
+    } else if (a == "sounds") {  // expect sounds high >= 3
+      is >> b >> c;
+      std::string n;
+      is >> n;
+      int cnt = 0;
+      for (auto& s : w.sounds)
+        if (s == b) ++cnt;
+      int want = atoi(n.c_str());
+      bool ok = c == ">=" ? cnt >= want : c == "<=" ? cnt <= want : cnt == want;
+      check(ok, "sounds " + b + " " + c + " " + n, std::to_string(cnt));
+    } else if (a == "screen") {
+      is >> b;
+      bool on = b == "on";
+      check(h.screen_on() == on, "screen " + b, h.screen_on() ? "on" : "off");
+    } else if (a == "page") {
+      is >> b;
+      check(b == ui::screen_name(ui::current()), "showing " + b, ui::screen_name(ui::current()));
+    } else if (a == "doses") {  // expect doses N: saved schedule has N active times
+      is >> b;
+      int n = static_cast<int>(h.settings().schedule.active_slots().size());
+      check(n == atoi(b.c_str()), "doses a day = " + b, std::to_string(n));
+    } else if (a == "clock_valid") {
+      check(h.clock_valid(), "clock is set", "not set");
+    } else {
+      printf("line %d: unknown expect %s\n", ln, a.c_str());
+      ++S.failures;
+    }
+  } else if (cmd == "clear_sounds") {
+    w.sounds.clear();
+  } else {
+    printf("line %d: unknown command %s\n", ln, cmd.c_str());
+    ++S.failures;
+  }
+}
+
 int run_script(const std::string& path) {
   std::ifstream in(path);
   if (!in) {
@@ -304,227 +539,7 @@ int run_script(const std::string& path) {
   printf("[sim] scenario %s\n", path.c_str());
   while (std::getline(in, line)) {
     ++ln;
-    if (line.empty() || line[0] == '#') continue;
-    std::istringstream is(line);
-    std::string cmd, a, b, c;
-    is >> cmd;
-    sim::World& w = sim::world();
-    static const char* kWhileOff[] = {"say", "start", "advance", "meter", "temp", "battery", "charger", "card", "sensor", "power"};
-    if (!S.rt && std::find(std::begin(kWhileOff), std::end(kWhileOff), cmd) == std::end(kWhileOff)) {
-      printf("line %d: the hub is off; '%s' needs it on (use power on)\n", ln, cmd.c_str());
-      ++S.failures;
-      continue;
-    }
-    if (cmd == "say") {
-      printf("\n== %s\n", line.substr(4).c_str());
-    } else if (cmd == "start") {  // start YYYY-MM-DD HH:MM:SS [option X]
-      is >> a >> b;
-      WallTime t;
-      timeutil::parse_iso(a + " " + b, t);
-      if (S.rt) {
-        ui::close_dialogs();
-        lv_obj_clean(lv_layer_top());
-        lv_obj_clean(lv_screen_active());
-        S.rt.reset();
-      }
-      fresh_data();
-      w = sim::World();
-      w.rtc_base = t;
-      w.mono = 1000;
-      w.rtc_base_mono = w.mono;
-      S.meter = sim::Meter();
-      build_runtime("poweron");
-      S.next_ui = 0;
-    } else if (cmd == "advance") {
-      is >> a;
-      advance(parse_dur(a));
-    } else if (cmd == "advance_to") {  // advance_to HH:MM
-      is >> a;
-      int hh = 0, mm = 0;
-      sscanf(a.c_str(), "%d:%d", &hh, &mm);
-      WallTime now = S.rt->hub().now();
-      WallTime target = timeutil::day_start(now) + hh * 3600 + mm * 60;
-      if (target <= now) target += kDay;
-      advance((target - now) * 1000);
-    } else if (cmd == "card") {
-      is >> a;
-      w.sd_present = a == "in";
-    } else if (cmd == "battery") {
-      is >> a >> b;
-      w.battery_pct = static_cast<float>(atof(a.c_str()));
-      w.charger = b == "charging";
-    } else if (cmd == "charger") {
-      is >> a;
-      w.charger = a == "on";
-    } else if (cmd == "temp") {  // temp 31.5 [now]
-      is >> a >> b;
-      w.env_c = static_cast<float>(atof(a.c_str()));
-      if (b == "now") w.sensor_c = w.env_c;
-    } else if (cmd == "sensor") {
-      is >> a;
-      w.sht_present = a == "plug";
-    } else if (cmd == "meter") {  // meter add 118 [control] [ago 5m] | meter on | meter off
-      is >> a;
-      if (a == "on" || a == "off") {
-        w.meter_on = a == "on";
-      } else if (a == "add") {
-        is >> b;
-        int v = atoi(b.c_str());
-        bool ctrl = false;
-        WallTime t = w.rtc_now();
-        std::string tok;
-        while (is >> tok) {
-          if (tok == "control") ctrl = true;
-          if (tok == "ago") {
-            is >> tok;
-            t -= parse_dur(tok) / 1000;
-          }
-          if (tok == "clock_ahead") {
-            is >> tok;
-            t += parse_dur(tok) / 1000;
-          }
-        }
-        w.meter_mem.push_back({w.meter_next_seq++, t, v, ctrl});
-      } else if (a == "unpair") {
-        w.meter_bonded = false;
-      }
-    } else if (cmd == "press") {
-      is >> a;
-      check(click(a), "press " + a, "no visible object with that name");
-    } else if (cmd == "show") {
-      is >> a;
-      for (int i = 0; i < 6; ++i)
-        if (a == kScreens[i]) ui::show(static_cast<ui::Screen>(i));
-      render_now();
-    } else if (cmd == "clock") {  // clock set YYYY-MM-DD HH:MM:SS (through the hub, like Settings)
-      is >> a >> b >> c;
-      WallTime t;
-      timeutil::parse_iso(b + " " + c, t);
-      S.rt->hub().set_clock(timeutil::to_civil(t), "script");
-      advance(200);
-    } else if (cmd == "power") {  // power cycle | power off | power on
-      is >> a;
-      if (a == "off") {
-        if (S.rt) {
-          ui::close_dialogs();
-          lv_obj_clean(lv_layer_top());
-          lv_obj_clean(lv_screen_active());
-          S.rt.reset();
-          S.meter = sim::Meter();
-        }
-      } else {
-        if (S.rt) {
-          power_cycle("poweron");
-        } else {
-          w.boot_mono = w.mono;
-          build_runtime("poweron");
-        }
-        S.next_ui = 0;
-        advance(500);
-      }
-    } else if (cmd == "console") {
-      S.rt->console_line(line.substr(8));
-    } else if (cmd == "scroll") {  // scroll <object> <y pixels from top>
-      int y = 0;
-      is >> a >> y;
-      lv_obj_t* o = ui::find(a);
-      check(o != nullptr, "scroll " + a, "no object with that name");
-      if (o) lv_obj_scroll_to_y(o, y, LV_ANIM_OFF);
-      render_now();
-    } else if (cmd == "wake") {  // a tap on the status bar, as a user wakes a dark screen
-      if (!S.rt->hub().screen_on()) click("status.time");
-      render_now();
-    } else if (cmd == "screenshot") {
-      is >> a;
-      screenshot(a);
-    } else if (cmd == "expect") {
-      is >> a;
-      Hub& h = S.rt->hub();
-      if (a == "alarm" || a == "no-alarm") {
-        is >> b;
-        bool has = false;
-        for (const auto& x : h.alarms().active())
-          if (x.c.id.compare(0, b.size(), b) == 0) has = true;
-        check(has == (a == "alarm"), a + " " + b, alarm_ids());
-      } else if (a == "top") {
-        is >> b;
-        std::string top = h.alarms().top() ? h.alarms().top()->c.id : "none";
-        check(top.compare(0, b.size(), b) == 0, "top alarm " + b, top);
-      } else if (a == "sounding" || a == "silent") {
-        check(h.alarms().any_sounding() == (a == "sounding"), a, alarm_ids());
-      } else if (a == "text") {  // expect text <object> <text...>
-        is >> b;
-        std::string want;
-        std::getline(is, want);
-        while (!want.empty() && want[0] == ' ') want.erase(0, 1);
-        lv_obj_t* o = ui::find(b);
-        std::string got = "(missing)";
-        if (o && lv_obj_check_type(o, &lv_label_class)) got = lv_label_get_text(o);
-        else if (o && lv_obj_get_child_count(o) && lv_obj_check_type(lv_obj_get_child(o, 0), &lv_label_class))
-          got = lv_label_get_text(lv_obj_get_child(o, 0));
-        check(got.find(want) != std::string::npos, "text of " + b + " has \"" + want + "\"", got);
-      } else if (a == "log") {  // expect log <needle> <count>
-        std::string rest;
-        std::getline(is, rest);
-        size_t sp = rest.find_last_of(' ');
-        std::string needle = rest.substr(1, sp - 1);
-        int want = atoi(rest.substr(sp + 1).c_str());
-        int got = log_count(needle);
-        check(got == want, "log has \"" + needle + "\" x" + std::to_string(want), std::to_string(got));
-      } else if (a == "card_log") {
-        std::string rest;
-        std::getline(is, rest);
-        size_t sp = rest.find_last_of(' ');
-        std::string needle = rest.substr(1, sp - 1);
-        int want = atoi(rest.substr(sp + 1).c_str());
-        std::ifstream f(S.data_dir + "/sd/events.csv");
-        std::stringstream ss;
-        ss << f.rdbuf();
-        std::string all = ss.str();
-        int got = 0;
-        for (size_t p = all.find(needle); p != std::string::npos; p = all.find(needle, p + 1)) ++got;
-        check(got == want, "card has \"" + needle + "\" x" + std::to_string(want), std::to_string(got));
-      } else if (a == "injections") {
-        is >> b;
-        check(static_cast<int>(h.injections().size()) == atoi(b.c_str()), "injections = " + b,
-              std::to_string(h.injections().size()));
-      } else if (a == "readings") {
-        is >> b;
-        check(static_cast<int>(h.readings().size()) == atoi(b.c_str()), "readings = " + b,
-              std::to_string(h.readings().size()));
-      } else if (a == "sounds") {  // expect sounds high >= 3
-        is >> b >> c;
-        std::string n;
-        is >> n;
-        int cnt = 0;
-        for (auto& s : w.sounds)
-          if (s == b) ++cnt;
-        int want = atoi(n.c_str());
-        bool ok = c == ">=" ? cnt >= want : c == "<=" ? cnt <= want : cnt == want;
-        check(ok, "sounds " + b + " " + c + " " + n, std::to_string(cnt));
-      } else if (a == "screen") {
-        is >> b;
-        bool on = b == "on";
-        check(h.screen_on() == on, "screen " + b, h.screen_on() ? "on" : "off");
-      } else if (a == "page") {
-        is >> b;
-        check(b == ui::screen_name(ui::current()), "showing " + b, ui::screen_name(ui::current()));
-      } else if (a == "doses") {  // expect doses N: saved schedule has N active times
-        is >> b;
-        int n = static_cast<int>(h.settings().schedule.active_slots().size());
-        check(n == atoi(b.c_str()), "doses a day = " + b, std::to_string(n));
-      } else if (a == "clock_valid") {
-        check(h.clock_valid(), "clock is set", "not set");
-      } else {
-        printf("line %d: unknown expect %s\n", ln, a.c_str());
-        ++S.failures;
-      }
-    } else if (cmd == "clear_sounds") {
-      w.sounds.clear();
-    } else {
-      printf("line %d: unknown command %s\n", ln, cmd.c_str());
-      ++S.failures;
-    }
+    exec_line(line, ln);
   }
   printf("\n[sim] %s: %d checks, %d failed\n", path.c_str(), S.checks, S.failures);
   return S.failures ? 1 : 0;
@@ -564,6 +579,7 @@ void shots() {
   ui::show(ui::Screen::Home);
 }
 
+#ifndef __EMSCRIPTEN__
 void key(SDL_Keycode k, bool shift) {
   sim::World& w = sim::world();
   const int vals[6] = {55, 110, 200, 300, 15, 650};
@@ -600,6 +616,8 @@ void key(SDL_Keycode k, bool shift) {
     default: break;
   }
 }
+
+#endif  // !__EMSCRIPTEN__
 
 }  // namespace
 
@@ -660,6 +678,9 @@ int main(int argc, char** argv) {
     return 0;
   }
 
+#ifdef __EMSCRIPTEN__
+  return 0;  // the page drives the loop through the web_* functions below
+#else
   if (SDL_Init(SDL_INIT_VIDEO) != 0) {
     fprintf(stderr, "SDL: %s\n", SDL_GetError());
     return 1;
@@ -719,4 +740,90 @@ int main(int argc, char** argv) {
   }
   SDL_Quit();
   return 0;
+#endif
 }
+
+#ifdef __EMSCRIPTEN__
+// ---------------------------------------------------------------- browser version
+// The page (release/web or the artifact) draws g_fb on a canvas, sends touches
+// and control lines, and plays the alarm tones with the same patterns as the hub.
+#include <emscripten/emscripten.h>
+
+namespace {
+double g_carry = 0;
+size_t g_sound_seen = 0;
+std::string g_out;
+}  // namespace
+
+extern "C" {
+EMSCRIPTEN_KEEPALIVE void* web_fb() { return g_fb; }
+
+EMSCRIPTEN_KEEPALIVE int web_frame(double dt_ms) {
+  if (dt_ms > 250) dt_ms = 250;  // a background tab must not jump hours
+  g_carry += dt_ms * S.speed;
+  while (g_carry >= 50) {
+    step_sim(50);
+    g_carry -= 50;
+  }
+  lv_timer_handler();
+  int d = g_dirty ? 1 : 0;
+  g_dirty = false;
+  return d;
+}
+
+EMSCRIPTEN_KEEPALIVE void web_touch(int x, int y, int down) {
+  S.mx = x;
+  S.my = y;
+  S.mouse_down = down != 0;
+}
+
+EMSCRIPTEN_KEEPALIVE void web_cmd(const char* line) {
+  exec_line(line, 0);
+  g_dirty = true;
+}
+
+EMSCRIPTEN_KEEPALIVE void web_speed(double s) { S.speed = s; }
+
+EMSCRIPTEN_KEEPALIVE int web_backlight() { return sim::world().backlight; }
+
+// World and hub state as JSON for the control panel.
+EMSCRIPTEN_KEEPALIVE const char* web_status() {
+  sim::World& w = sim::world();
+  char buf[512];
+  std::string t = "off", alarms;
+  bool on = S.rt != nullptr;
+  if (on) {
+    Hub& h = S.rt->hub();
+    t = h.clock_valid() ? timeutil::iso(h.now()) : "clock not set";
+    for (const auto& a : h.alarms().active()) {
+      if (!alarms.empty()) alarms += ", ";
+      alarms += a.c.id + (a.sounding ? " (sounding)" : "");
+    }
+  }
+  snprintf(buf, sizeof buf,
+           "{\"on\":%s,\"time\":\"%s\",\"speed\":%g,\"pocket\":%.1f,\"sensor\":%s,\"battery\":%.0f,"
+           "\"charger\":%s,\"card\":%s,\"meter\":%s,\"backlight\":%d,\"alarms\":\"%s\"}",
+           on ? "true" : "false", t.c_str(), S.speed, w.env_c, w.sht_present ? "true" : "false", w.battery_pct,
+           w.charger ? "true" : "false", w.sd_present ? "true" : "false", w.meter_on ? "true" : "false", w.backlight,
+           alarms.c_str());
+  g_out = buf;
+  return g_out.c_str();
+}
+
+// New alarm sounds since the last call, as the hub's tone steps:
+// "hz:ms,hz:ms;hz:ms,..." with one pattern per ';'.
+EMSCRIPTEN_KEEPALIVE const char* web_sounds() {
+  auto& v = sim::world().sounds;
+  g_out.clear();
+  for (; g_sound_seen < v.size(); ++g_sound_seen) {
+    const std::string& n = v[g_sound_seen];
+    AlarmLevel l = n == "high" ? AlarmLevel::High : n == "medium" ? AlarmLevel::Medium : AlarmLevel::Low;
+    int cnt = 0;
+    const ToneStep* p = sound::pattern(l, cnt);
+    if (!g_out.empty()) g_out += ';';
+    for (int i = 0; i < cnt; ++i) g_out += (i ? "," : "") + std::to_string(p[i].hz) + ":" + std::to_string(p[i].ms);
+  }
+  return g_out.c_str();
+}
+}
+#endif

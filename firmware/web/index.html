@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexusAid hub touch screen</title>
+<meta name="claude:search" content="A working simulator of the NexusAid diabetes kit hub's 7 inch touch screen, running the hub's real screen and app code in the browser. Tap the screen like the real hub, and use the side panel to send glucose meter readings, change the pocket temperature, battery, SD card and clock speed. It looks like a dark green device screen in a black bezel beside a panel of controls, similar to a device emulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9efeb,#07100c);--ink:light-dark(#0b1a13,#e7f1eb);--mut:light-dark(#4b5f55,#93a89c);--card:light-dark(#ffffff,#122019);--line:light-dark(#c9d6ce,#24362d);--acc:#00a866;--warn:#e08a00;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:22px 16px 8px}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0;color:var(--mut);max-width:70ch}
+main{max-width:1240px;margin:0 auto;padding:12px 16px 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+main{grid-template-rows:auto 1fr}aside{grid-column:2;grid-row:1/span 2}#serial{grid-column:1;grid-row:2;align-self:start}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}aside,#serial{grid-column:1;grid-row:auto}}
+.dev{background:#030605;border-radius:22px;padding:clamp(10px,2.2vw,26px);box-shadow:0 18px 50px rgba(0,0,0,.35);transition:box-shadow .15s}
+.dev.beep{box-shadow:0 0 0 4px var(--bad),0 18px 50px rgba(0,0,0,.35)}
+.scr{position:relative;aspect-ratio:800/480;background:#0a1310;border-radius:4px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;image-rendering:auto}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#93a89c;font-size:18px;text-align:center;padding:20px}
+.bar{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;color:var(--mut);font-size:14px}
+.bar b{color:var(--ink);font-weight:600}
+aside{display:grid;gap:12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+h2{font-size:15px;margin:0 0 8px;font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:600 14px Figtree,system-ui,sans-serif;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:light-dark(#f4f8f5,#1a2b23);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button.lo{color:var(--bad)}
+label{font-size:14px;color:var(--mut);display:flex;gap:8px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--acc);min-height:32px}
+output{font-weight:700;color:var(--ink);min-width:4.5em;text-align:right}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+#log{height:150px;overflow:auto;background:#030605;color:#b9d3c4;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:8px;border-radius:8px;white-space:pre-wrap;margin:0}
+form{display:flex;gap:6px;margin-top:6px}
+form input{flex:1;font:15px ui-monospace,Menlo,monospace;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
+@media(prefers-reduced-motion:reduce){.dev{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>NexusAid hub touch screen</h1>
+<p>The hub's real screen and app code (version 0.1.0), built for the browser. Tap the screen as you would the 7 inch board. Only the hardware is pretend: use the panel to send meter readings and change the world around the kit.</p>
+</header>
+<main>
+<div>
+  <div class="dev" id="dev">
+    <div class="scr"><canvas id="cv" width="800" height="480" aria-label="Hub screen, 800 by 480"></canvas><div class="load" id="load">Loading the hub firmware…</div></div>
+  </div>
+  <div class="bar" id="bar"></div>
+  <p class="note">Like the real hub, the screen dims after a while untouched and the first tap only wakes it.</p>
+</div>
+<aside>
+  <section>
+    <h2>Glucose meter (fake Contour Next One)</h2>
+    <div class="row" id="gl"></div>
+    <div class="row" style="margin-top:6px">
+      <button id="ctl" aria-pressed="false">Control solution</button>
+      <button id="bt" aria-pressed="true" class="on">Bluetooth on</button>
+    </div>
+    <p class="note">A test is sent about 1.5 s after it is taken. Turn Bluetooth off, take tests, turn it on: they all arrive, in order.</p>
+  </section>
+  <section>
+    <h2>Insulin pocket</h2>
+    <label>Temperature <input type="range" id="tp" min="-2" max="40" step="0.5" value="22"><output id="tpo">22.0 C</output></label>
+    <div class="row"><button id="sh" class="on" aria-pressed="true">SHT31 plugged in</button></div>
+    <p class="note">Above 30 C or below 2 C needs 3 reads in a row (30 s) before it alarms.</p>
+  </section>
+  <section>
+    <h2>Power and card</h2>
+    <label>Battery <input type="range" id="bp" min="0" max="100" step="1" value="80"><output id="bpo">80%</output></label>
+    <div class="row">
+      <button id="ch" aria-pressed="false">Charger off</button>
+      <button id="sd" class="on" aria-pressed="true">SD card in</button>
+      <button id="pw">Power cut</button>
+    </div>
+  </section>
+  <section>
+    <h2>Time</h2>
+    <div class="row" id="sp"></div>
+    <div class="row" style="margin-top:6px">
+      <button data-adv="10m">+10 min</button><button data-adv="1h">+1 hour</button><button data-adv="6h">+6 hours</button>
+    </div>
+  </section>
+  <section>
+    <h2>Alarm sound</h2>
+    <div class="row"><button id="snd" aria-pressed="false">Sound off</button></div>
+    <p class="note">Plays the hub's own tone patterns: high 3100 Hz, medium 2700 Hz, low 2200 Hz. A browser speaker is not the piezo, so loudness here means nothing.</p>
+  </section>
+</aside>
+<section id="serial">
+  <h2>Serial port</h2>
+  <pre id="log"></pre>
+  <form id="cf"><input id="ci" placeholder="type a console command, e.g. status or help" autocomplete="off" aria-label="Console command"><button>Send</button></form>
+</section>
+</main>
+<script src="nexus_sim.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const lines = [];
+function log(t) {
+  for (const l of String(t).split('\n')) lines.push(l);
+  while (lines.length > 300) lines.shift();
+  logEl.textContent = lines.join('\n');
+  logEl.scrollTop = logEl.scrollHeight;
+}
+let M = null, fb = 0, cmd = null, st = {}, ctrl = false, speed = 1, audio = null, soundOn = false;
+const cv = $('cv'), cx = cv.getContext('2d'), img = cx.createImageData(800, 480);
+
+function send(line) { if (cmd) { cmd(line); poll(); } }
+function pad(n) { return String(n).padStart(2, '0'); }
+function startTime() {  // today, 10 minutes before the first default dose
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 06:50:00`;
+}
+
+// meter buttons
+const tests = [[55, 'Low 55', 'lo'], [85, '85'], [110, '110'], [200, '200'], [300, '300'], [15, 'LO (15)', 'lo'], [650, 'HI (650)']];
+$('gl').innerHTML = tests.map(([v, t, c]) => `<button data-v="${v}" class="${c || ''}">${t}</button>`).join('');
+$('gl').addEventListener('click', e => {
+  const v = e.target.dataset.v;
+  if (!v) return;
+  send(`meter add ${v}${ctrl ? ' control' : ''}`);
+  log(`[meter] test ${v} mg/dL${ctrl ? ' (control solution)' : ''}${st.meter ? '' : ', Bluetooth off: kept in the meter'}`);
+});
+function tog(el, on, yes, no) { el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.textContent = on ? yes : no; }
+$('ctl').onclick = () => { ctrl = !ctrl; tog($('ctl'), ctrl, 'Control solution', 'Control solution'); };
+$('bt').onclick = () => send(st.meter ? 'meter off' : 'meter on');
+$('tp').oninput = e => { $('tpo').textContent = (+e.target.value).toFixed(1) + ' C'; send(`temp ${e.target.value} now`); };
+$('sh').onclick = () => send(st.sensor ? 'sensor unplug' : 'sensor plug');
+$('bp').oninput = e => { $('bpo').textContent = e.target.value + '%'; send(`battery ${e.target.value}${st.charger ? ' charging' : ''}`); };
+$('ch').onclick = () => send(st.charger ? 'charger off' : 'charger on');
+$('sd').onclick = () => send(st.card ? 'card out' : 'card in');
+$('pw').onclick = () => { log('[world] power cut, back on after 2 s'); send('power cycle'); };
+$('sp').innerHTML = [1, 60, 600].map(s => `<button data-s="${s}">${s}x speed</button>`).join('');
+$('sp').addEventListener('click', e => { const s = +e.target.dataset.s; if (s && M) { speed = s; M._web_speed(s); poll(); } });
+document.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => send('advance ' + b.dataset.adv));
+$('snd').onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn && !audio) { try { audio = new AudioContext(); } catch (e) { soundOn = false; } }
+  if (audio && audio.state === 'suspended') audio.resume().catch(() => {});
+  tog($('snd'), soundOn, 'Sound on', 'Sound off');
+};
+$('cf').onsubmit = e => { e.preventDefault(); const t = $('ci').value.trim(); if (!t) return; log('> ' + t); send('console ' + t); $('ci').value = ''; };
+
+// touch
+function pt(e) { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 800 / r.width), Math.round((e.clientY - r.top) * 480 / r.height)]; }
+let down = false;
+cv.addEventListener('pointerdown', e => { if (!M) return; down = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); M._web_touch(x, y, 1); });
+cv.addEventListener('pointermove', e => { if (!M || !down) return; const [x, y] = pt(e); M._web_touch(x, y, 1); });
+const up = e => { if (!M || !down) return; down = false; const [x, y] = pt(e); M._web_touch(x, y, 0); };
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', up);
+
+// alarm tones
+function play(steps) {
+  const dev = $('dev');
+  dev.classList.add('beep');
+  let t = 0;
+  for (const s of steps) {
+    const [hz, ms] = s.split(':').map(Number);
+    if (hz && soundOn && audio) {
+      const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + t / 1000;
+      o.type = 'square'; o.frequency.value = hz; g.gain.value = 0.04;
+      o.connect(g).connect(audio.destination); o.start(at); o.stop(at + ms / 1000);
+    }
+    t += ms;
+  }
+  setTimeout(() => dev.classList.remove('beep'), t);
+}
+
+function poll() {
+  if (!M) return;
+  try { st = JSON.parse(M.UTF8ToString(M._web_status())); } catch (e) { return; }
+  const s = M.UTF8ToString(M._web_sounds());
+  if (s) s.split(';').forEach(p => play(p.split(',')));
+  tog($('bt'), st.meter, 'Bluetooth on', 'Bluetooth off');
+  tog($('sh'), st.sensor, 'SHT31 plugged in', 'SHT31 unplugged');
+  tog($('ch'), st.charger, 'Charger on', 'Charger off');
+  tog($('sd'), st.card, 'SD card in', 'SD card out');
+  document.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', +b.dataset.s === speed));
+  const bar = $('bar');
+  const items = [['Hub time', st.time], ['Pocket', st.pocket.toFixed(1) + ' C'], ['Battery', Math.round(st.battery) + '%' + (st.charger ? ', charging' : '')], ['Alarms', st.alarms || 'none']];
+  bar.replaceChildren(...items.map(([k, v]) => { const d = document.createElement('span'); d.append(k + ': '); const b = document.createElement('b'); b.textContent = v; d.append(b); return d; }));
+}
+
+function draw() {
+  const src = M.HEAPU8, base = fb, d = img.data;
+  for (let i = 0, j = 0; i < 800 * 480; i++, j += 4) {
+    const p = src[base + 2 * i] | (src[base + 2 * i + 1] << 8);
+    d[j] = ((p >> 11) & 31) * 255 / 31; d[j + 1] = ((p >> 5) & 63) * 255 / 63; d[j + 2] = (p & 31) * 255 / 31; d[j + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
+  const bl = M._web_backlight();
+  cv.style.filter = bl >= 100 ? '' : `brightness(${bl <= 0 ? 0.06 : Math.max(0.06, bl / 100)})`;
+}
+
+let last = performance.now(), nextPoll = 0;
+function loop(t) {
+  const dt = t - last; last = t;
+  if (M._web_frame(dt)) draw();
+  if (t > nextPoll) { poll(); nextPoll = t + 250; }
+  requestAnimationFrame(loop);
+}
+
+NexusSim({ print: log, printErr: log }).then(m => {
+  M = m;
+  fb = M._web_fb();
+  cmd = M.cwrap('web_cmd', null, ['string']);
+  send(`start ${startTime()}`);
+  lines.length = 0;
+  $('load').remove();
+  log('[web] hub started at 6:50 AM today, 10 minutes before the first dose. Use 60x speed to watch the dose alarms. Type help below for console commands.');
+  M._web_frame(0); draw(); poll();
+  $('tp').value = st.pocket; $('tpo').textContent = st.pocket.toFixed(1) + ' C';
+  $('bp').value = Math.round(st.battery); $('bpo').textContent = Math.round(st.battery) + '%';
+  requestAnimationFrame(loop);
+}).catch(e => { $('load').textContent = 'The hub firmware could not start in this browser: ' + e; });
+}
+</script>
+</body>
+</html>

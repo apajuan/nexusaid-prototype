@@ -1,4 +1,5 @@
 // Dialogs: record injection (R4.3), alarm list, meter pairing (R4.4.3), messages.
+#include <cstdlib>
 #include <cstdio>
 
 #include "ui_internal.h"

@@ -65,6 +65,14 @@ The simulator also runs scenario files with checks, and takes screenshots:
 .pio/build/sim/program --shots       # every screen to sim_out/
 ```
 
+The hub screen also runs in a web browser (`release/web/`, built by
+`scripts/build_web.sh` with Emscripten): the same screen and app code, with a
+control panel for the fake meter, temperature, battery, SD card and clock.
+
+```sh
+cd release/web && python3 -m http.server 8000   # then open http://localhost:8000
+```
+
 Other tools, from the repo root:
 
 ```sh

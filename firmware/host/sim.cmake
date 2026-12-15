@@ -1,9 +1,13 @@
 # SDL2 simulator (D3). Builds the real UI and app code against fake hardware.
 # LVGL comes from LVGL_DIR if given (a local clone at tag v9.5.0), else it is
 # downloaded from GitHub at the same tag.
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(SDL2 REQUIRED sdl2)
-find_package(ZLIB REQUIRED)
+# With Emscripten (emcmake cmake ...) the same code builds for the browser:
+# no SDL2, the page draws the screen (see firmware/web/).
+if(NOT EMSCRIPTEN)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(SDL2 REQUIRED sdl2)
+  find_package(ZLIB REQUIRED)
+endif()
 
 set(LVGL_DIR "" CACHE PATH "Path to an LVGL v9.5.0 checkout (optional)")
 if(LVGL_DIR STREQUAL "")
@@ -30,7 +34,15 @@ target_include_directories(nexus_sim PRIVATE ${FW}/ui ${FW}/hal/sim ${SDL2_INCLU
 target_compile_definitions(nexus_sim PRIVATE NEXUSAID_SIM)
 target_compile_options(nexus_sim PRIVATE -Wall -Wextra -Wno-unused-parameter
                        $<$<COMPILE_LANGUAGE:C>:-w>)
-target_link_libraries(nexus_sim nexus_app nexus_lvgl ${SDL2_LIBRARIES} ZLIB::ZLIB)
+if(EMSCRIPTEN)
+  target_link_libraries(nexus_sim nexus_app nexus_lvgl)
+  target_link_options(nexus_sim PRIVATE -sALLOW_MEMORY_GROWTH=1 -sMODULARIZE=1
+    -sEXPORT_NAME=NexusSim -sENVIRONMENT=web -sINVOKE_RUN=1
+    "-sEXPORTED_FUNCTIONS=['_main','_web_fb','_web_frame','_web_touch','_web_cmd','_web_speed','_web_backlight','_web_status','_web_sounds']"
+    "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','HEAPU8']")
+else()
+  target_link_libraries(nexus_sim nexus_app nexus_lvgl ${SDL2_LIBRARIES} ZLIB::ZLIB)
+endif()
 if(NEXUS_SANITIZE)
   target_link_options(nexus_sim PRIVATE -fsanitize=address,undefined)
 endif()
