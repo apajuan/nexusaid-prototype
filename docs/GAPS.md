@@ -1,0 +1,154 @@
+# Gaps and how the firmware fills them
+
+The handoff review (15 Dec 2026) found six places where the requirements and
+the old simulator did not say what the hub should do. This page lists each
+gap, what the firmware now does, why, and where it is tested.
+
+It also lists the decisions Apa made on 15 Dec 2026, the extra choices made
+while building, and the wiring changes that came out of the circuit
+simulations.
+
+Tags used in `firmware/app/config_defaults.h`:
+`[req]` from the requirements, `[decision N]` decided by Apa, `[gap N]` or
+`[gap]` chosen while building. Every one of these values can be changed in
+that one file.
+
+## The six gaps
+
+### Gap 1. When does a missed dose alarm end?
+
+- **Problem.** The requirements say when the alarm starts (30 min after the
+  dose time) but not when it stops if no injection is recorded.
+- **What the hub does.** The alarm stays on until the injection is recorded
+  or the next dose window opens (60 min before the next dose). For the last
+  dose of the day, the next window is the first dose of the next day.
+- **Why.** This matches the old simulator. Once the next window opens, an
+  injection counts for the next dose, so the old alarm can no longer be
+  cleared by a tap and would only confuse.
+- **Tests.** Unit test "Gap 1" in `firmware/test/test_schedule.cpp`.
+  Simulator scenario `firmware/sim/scenarios/gaps.txt`, part 1.
+
+### Gap 2. Midnight
+
+- **Problem.** The old logic worked inside one calendar day. A tap between
+  midnight and the first window counted for no dose, and a late last dose
+  (for example 11:45 PM) got only 15 minutes of window.
+- **What the hub does.** The schedule is a circle of 24 hours. Each dose
+  window runs from 60 min before its dose to 60 min before the next dose,
+  across midnight if needed. The 2 h minimum gap between doses is also
+  checked across midnight (last dose to first dose).
+- **Why.** People inject late. A 10 PM dose taken at 12:20 AM must still
+  count, and its missed alarm must not vanish at midnight.
+- **Tests.** Unit tests U3 and "Gap 2" in `test_schedule.cpp`; scenario
+  `gaps.txt`, part 2.
+
+### Gap 3. What Silence does
+
+- **Problem.** Not said whether Silence stops only the top alarm or all of
+  them.
+- **What the hub does.** Silence pauses every alarm that is sounding at that
+  moment (15 min for high alarms, 30 min for the others, R4.6.4). An alarm
+  that starts during the pause still sounds at once. A paused alarm that is
+  still true when the pause ends sounds again.
+- **Why.** One press should bring quiet. But a new problem, such as low
+  glucose arriving while a dose alarm is paused, must never be hidden by an
+  older press.
+- **Tests.** U10 and U10b in `test_alarms.cpp`; scenario `gaps.txt`, part 3.
+
+### Gap 4. Limits on the glucose alarm settings
+
+- **Problem.** No range for the low and high settings (the old simulator
+  allowed low from 50 to 100).
+- **What the hub does.** Low limit 55 to 100 mg/dL in steps of 5 (default
+  70). High limit 180 to 400 mg/dL in steps of 10 (default 250).
+- **Why.** 54 mg/dL is the level 2 (serious) low line used by the American
+  Diabetes Association, so the lowest setting of 55 still alarms at 54. 180
+  is the usual "above target" line, so the high alarm cannot be set inside
+  the normal range.
+- **Tests.** "Glucose status labels and limits (gap 4)" in
+  `test_glucose.cpp`; scenario `gaps.txt`, part 4.
+
+### Gap 5. Storage when there is no SD card
+
+- **Problem.** The old simulator kept records in memory, so a power cut lost
+  them. R5.3 asks for internal flash.
+- **What the hub does.** Every record is written to internal flash first
+  (LittleFS on the 16 MB chip, 8 MB partition), then copied to the SD card.
+  A small pointer remembers how much has been copied. When a card is put in,
+  or a different card, it gets everything it is missing. The flash log
+  rotates at a size limit without breaking the card copy.
+- **Why.** LittleFS survives a power cut at any moment. The circuit
+  simulation shows the ESP32 has only about 0.2 ms between losing 5 V and
+  shutting down, which is far too short to finish an SD card write. So the
+  card can never be the only copy.
+- **Tests.** U15, U16, U16b, U16c and "Export log" in `test_storage.cpp`;
+  scenario `gaps.txt`, part 5.
+
+### Gap 6. Clock changes
+
+- **Problem.** The old simulator capped silences to 30 min after a clock
+  change. R4.6.7 asks for a monotonic timer.
+- **What the hub does.** Every duration (silence, undo window, repeat beeps,
+  reading age, test mode timeout, temperature confirm) uses a clock that only
+  counts up from boot and does not move when the time is set. Wall time is
+  used only for dose times and log lines.
+- **Why.** Setting the clock forward or back can then never end a silence
+  early, stretch the 10 s undo, or make an old reading look new.
+- **Tests.** U5b, U11 and U11b; scenario `gaps.txt`, part 6.
+
+## Decisions Apa made (15 Dec 2026)
+
+| # | Item | What the firmware does |
+| --- | --- | --- |
+| 1 | Low glucose test with control solution | Settings has a Test mode switch. In test mode, control readings can raise glucose alarms, and those are marked test mode in the log. Test mode turns itself off after 60 min. |
+| 2 | Which clock sets a reading's age | The 2 h age is counted from when the hub received the reading. The meter's own time is still saved. |
+| 3, 4 | 5 V to the hub, and flashing | 5 V comes through a separate USB-C lead into the hub's USB-C port. The 6-pin hinge cable is 3V3, GND, SDA, GND, SCL, spare. To flash, unplug the lead and plug in the PC. |
+| 5 | Low battery level | 20% (clears at 23% so it does not flicker). |
+| 6 | Log names | R5.2 names. The raw glucose number is always logged; LO and HI appear on screen only. |
+| 7 | SMS | None in the firmware. |
+| 8 | 4 C caution | Low level, one beep, below Dose due and above Battery low. On below 4 C, clears above 4.5 C. Can be turned off in Settings. |
+| 9 | Alarm buzzer | Passive piezo on GPIO4 through a 2N5551, three tones from LEDC (high 3100 Hz, medium 2700 Hz, low 2200 Hz). |
+
+The testing plan text (section 2.3 and AS1) still needs rewriting by the
+group. That is paper work, not firmware.
+
+## Extra choices made while building
+
+These were not asked for. Each one closes a hole found while writing tests.
+
+1. **A reading that is already old when it arrives gives no alarm.** If the
+   meter was out of range for 3 hours and then sends a 3 hour old low
+   reading, the hub shows it and logs it, but does not raise a low alarm for
+   something long past. It shows a notice instead.
+2. **Control readings taken before test mode was switched on never alarm**,
+   even if they arrive after.
+3. **Test mode turns itself off after 60 min**, so it cannot be left on by
+   mistake.
+4. **Temperature alarms need 3 reads in a row (30 s)** before they sound, and
+   3 failed reads in a row show "Sensor error". One bad read cannot start an
+   alarm.
+5. **The sensors have their own I2C bus** (GPIO40 and 41), apart from the
+   touch screen. A stuck sensor or a noisy hinge cable cannot freeze touch.
+6. **Dialog buttons ignore taps for 0.4 s after the dialog opens**, so the
+   tap that opened it cannot also confirm it.
+7. **Battery percent is smoothed** (60 s) and corrected for the voltage lost
+   in the wires and shunt under load, so it does not jump when the screen
+   turns on.
+8. **"Clock not set" is its own low alarm.** Dose reminders cannot work
+   without the time, so the hub says so instead of staying quiet.
+
+## Wiring changes from the electrical checks
+
+The wiring checks (`hardware/check_design.py`) and circuit simulations
+(`hardware/spice/sim.py`) found three things to change. All are already in
+`docs/WIRING.md`.
+
+| Change | Why | Extra cost [estimate] |
+| --- | --- | --- |
+| Buzzer base pull-down is 10k, not 100k | If GPIO4's weak pull-up is on while the ESP32 starts, 100k lets the transistor turn on and the buzzer clicks. 10k keeps it off. | none |
+| Remove the 200 ohm resistor next to the diode on the DS3231 module | That resistor and diode charge the coin cell. At 5 V it pushes 6 mA into the CR2032. Even at 3.3 V it charges a cell that has dropped below 3 V. CR2032 cells must not be charged. | none |
+| Add 10 uF and 100 nF from 3V3 to GND next to the buzzer transistor | Each time the piezo switches, the 3V3 rail would dip to 2.95 V. With the capacitors it stays above 3.29 V. | about P10 |
+
+Parts the 7 inch design adds compared with the 4.3 inch kit: a microSD
+breakout (about P60, only if the board has no card slot of its own; see
+BENCH_DAY step 1) and five 10k resistors for its lines (about P5 total).

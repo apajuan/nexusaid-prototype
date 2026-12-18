@@ -1,0 +1,41 @@
+# Screenshots of every screen and the main dialogs, for the report.
+start 2026-12-15 06:40:00
+temp 6 now
+meter add 128 ago 1m
+advance 20
+press home.record
+advance 1
+press dlg.record.ok
+advance 2
+advance_to 11:10
+meter add 182
+advance 20
+screenshot s01_home
+show glucose
+screenshot s02_glucose
+show insulin
+screenshot s03_insulin
+show schedule
+screenshot s04_schedule
+show settings
+screenshot s05_settings
+scroll settings.scroll 480
+screenshot s06_settings_options
+show selftest
+press selftest.b0
+advance 3
+screenshot s07_selftest
+show home
+advance 6m
+wake
+press home.record
+advance 1
+screenshot s08_record_dialog
+press dlg.record.cancel
+advance_to 12:40
+wake
+press nav.home
+screenshot s09_missed_dose
+meter add 52
+advance 15
+screenshot s10_low_alarm

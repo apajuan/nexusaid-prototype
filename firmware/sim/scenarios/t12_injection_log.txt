@@ -1,0 +1,38 @@
+# Testing plan 1.2: each tap saved once, with the right time, kept after power off.
+say 1.2 Injection log
+start 2026-12-15 06:55:00
+advance 10
+press home.record
+advance 1
+press dlg.record.ok
+advance 1
+expect injections 1
+expect log INJECTION 1
+say Tap, then switch off and on
+power cycle
+expect injections 1
+expect text home.dose0 Taken 6:55
+say Tap then Undo
+advance_to 11:50
+wake
+press home.record
+advance 1
+press dlg.record.ok
+advance 2
+expect injections 2
+press toast.undo
+advance 1
+expect injections 1
+expect log INJECTION_UNDO 1
+say Quick double tap: the second tap must not confirm the dialog
+press home.record
+press dlg.record.ok
+expect injections 1
+advance 1
+press dlg.record.ok
+advance 1
+expect injections 2
+say Card copy matches
+advance 30
+expect card_log INJECTION, 3
+expect card_log INJECTION_UNDO 1

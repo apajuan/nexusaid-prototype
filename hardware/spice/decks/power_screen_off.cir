@@ -1,0 +1,18 @@
+* Power path, screen_off
+Vb cell 0 3.7
+Rint cell p1 0.023333333333333334
+Rw p1 p2 0.02
+Rf p2 fused 0.025
+Rsh fused sensed 0.1
+Bin sensed 0 I = 0.9852272727272726 / max(v(sensed), 1.0)
+.dc Vb 2.8 4.2 0.002
+.meas dc voc_stop WHEN v(sensed)=3.0 CROSS=1
+.meas dc i_at_37 FIND i(Vb) WHEN v(cell)=3.7
+.meas dc vsh_at_37 FIND par('v(fused)-v(sensed)') WHEN v(cell)=3.7
+.meas dc vsh_at_32 FIND par('v(fused)-v(sensed)') WHEN v(cell)=3.2
+.meas dc vbus_at_37 FIND v(sensed) WHEN v(cell)=3.7
+.control
+run
+wrdata power_screen_off v(sensed) i(Vb)
+.endc
+.end

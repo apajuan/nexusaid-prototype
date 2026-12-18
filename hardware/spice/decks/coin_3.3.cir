@@ -1,0 +1,23 @@
+* DS3231 module coin cell charging path, VCC 3.3 V
+
+.model Q2N5551 NPN(IS=2.511f XTI=3 EG=1.11 VAF=100 BF=242.6 NE=1.249 ISE=2.511f IKF=.3458
++ XTB=1.5 BR=3.197 NC=2 ISC=0 IKR=0 RC=1 CJC=4.883p MJC=.3047 VJC=.75 FC=.5
++ CJE=18.79p MJE=.3416 VJE=.75 TR=1.202n TF=560p ITF=50m VTF=5 XTF=8 RB=10)
+.model D1N4148 D(IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n BV=100 IBV=100u)
+
+Vcc vcc 0 3.3
+R1 vcc a 200
+D1 a k D1N4148
+Vsi k k2 0
+Rcell k2 cellp 15.0
+Vcell cellp 0 3.0
+.dc Vcell 2.5 3.3 0.01
+.meas dc i_25 FIND i(Vsi) AT=2.5
+.meas dc i_28 FIND i(Vsi) AT=2.8
+.meas dc i_30 FIND i(Vsi) AT=3.0
+.meas dc i_32 FIND i(Vsi) AT=3.2
+.control
+run
+wrdata coin_3v3 i(Vsi)
+.endc
+.end

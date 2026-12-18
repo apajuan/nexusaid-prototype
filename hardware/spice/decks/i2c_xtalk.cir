@@ -1,0 +1,47 @@
+* I2C crosstalk: SCL edge into a high SDA line
+V3 vdd 0 3.3
+Rsdap vdd sda0 2422.680412371134
+Csdah sda0 0 20p
+Rsda0 sda0 sda1 0.009
+Csda0 sda1 0 7.0p
+Rsda1 sda1 sda2 0.009
+Csda1 sda2 0 7.0p
+Rsda2 sda2 sda3 0.009
+Csda2 sda3 0 7.0p
+Rsda3 sda3 sda4 0.009
+Csda3 sda4 0 7.0p
+Rsda4 sda4 sda5 0.009
+Csda4 sda5 0 7.0p
+Csdab sda5 0 20p
+Rsclp vdd scl0 2422.680412371134
+Csclh scl0 0 20p
+Rscl0 scl0 scl1 0.009
+Cscl0 scl1 0 7.0p
+Rscl1 scl1 scl2 0.009
+Cscl1 scl2 0 7.0p
+Rscl2 scl2 scl3 0.009
+Cscl2 scl3 0 7.0p
+Rscl3 scl3 scl4 0.009
+Cscl3 scl4 0 7.0p
+Rscl4 scl4 scl5 0.009
+Cscl4 scl5 0 7.0p
+Csclb scl5 0 20p
+Cx1 sda1 scl1 2.0p
+Cx2 sda2 scl2 2.0p
+Cx3 sda3 scl3 2.0p
+Cx4 sda4 scl4 2.0p
+Cx5 sda5 scl5 2.0p
+.model SWM SW(Ron=1 Roff=1G Vt=0.5 Vh=0.1)
+Vm ctl 0 PULSE(0 1 2u 1n 1n 5u 100u)
+S1 scl0 sd ctl 0 SWM
+Rd sd 0 30.0
+.tran 1n 12u
+.meas tran sda_min_near MIN v(sda0) FROM=1.9u TO=6u
+.meas tran sda_min_far MIN v(sda5) FROM=1.9u TO=6u
+.meas tran sda_max_far MAX v(sda5) FROM=6.9u TO=12u
+.meas tran dip_ns TRIG v(sda5) VAL=2.4749999999999996 FALL=1 TARG v(sda5) VAL=2.4749999999999996 RISE=1
+.control
+run
+wrdata i2c_xtalk v(sda0) v(sda5) v(scl0)
+.endc
+.end

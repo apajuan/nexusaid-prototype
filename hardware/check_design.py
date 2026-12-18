@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Wiring rule checks for the NexusAid kit (electrical rule check, ERC).
+
+    python3 check_design.py                 run every check on design.toml
+    python3 check_design.py --docs ../docs  also write PINMAP.md and WIRING.md
+
+Reads hardware/design.toml and the firmware pin file
+firmware/hal/board_zx7d00ce01.h, so the wiring and the firmware cannot drift
+apart. Exit code 0 only if every check passes.
+
+Python 3.11+ (tomllib), standard library only.
+"""
+import argparse
+import copy
+import os
+import re
+import sys
+import tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DESIGN = os.path.join(HERE, "design.toml")
+BOARD_H = os.path.join(HERE, "..", "firmware", "hal", "board_zx7d00ce01.h")
+
+
+# ---------------------------------------------------------------- loading
+
+def load(path=DESIGN):
+    with open(path, "rb") as f:
+        return tomllib.load(f)
+
+
+def read_firmware_pins(path=BOARD_H):
+    """constexpr values from the board header: name -> int/float/bool/str."""
+    vals = {}
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    for m in re.finditer(r"constexpr\s+[\w:]+\s+(k\w+)\[\d*\]\s*=\s*\{([^}]*)\};", text):
+        vals[m.group(1)] = [int(x) for x in re.findall(r"-?\d+", m.group(2))]
+    for m in re.finditer(r"constexpr\s+[\w:]+\s+(k\w+)\s*=\s*([^;]+);", text):
+        name, raw = m.group(1), m.group(2).strip()
+        raw = raw.split("//")[0].strip()
+        if raw in ("true", "false"):
+            vals[name] = raw == "true"
+        elif re.fullmatch(r"0x[0-9A-Fa-f]+", raw):
+            vals[name] = int(raw, 16)
+        elif re.fullmatch(r"-?\d+", raw):
+            vals[name] = int(raw)
+        elif re.fullmatch(r"-?\d+\.\d*f?", raw):
+            vals[name] = float(raw.rstrip("f"))
+        else:
+            vals[name] = raw
+    return vals
+
+
+class Nets:
+    """Pins per net, and nets joined by cable wires into groups."""
+
+    def __init__(self, d):
+        self.d = d
+        self.pins = {}  # net -> [(part, pin, attrs)]
+        for pname, part in d["parts"].items():
+            for pin, a in part.get("pins", {}).items():
+                self.pins.setdefault(a["net"], []).append((pname, pin, a))
+        self.parent = {}
+        for cname, c in d.get("cables", {}).items():
+            for w in c["wires"]:
+                if w["a"] != "NC":
+                    self.union(w["a"], w["b"])
+
+    def find(self, n):
+        self.parent.setdefault(n, n)
+        while self.parent[n] != n:
+            self.parent[n] = self.parent[self.parent[n]]
+            n = self.parent[n]
+        return n
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.parent[rb] = ra
+
+    def group(self, net):
+        root = self.find(net)
+        return sorted({n for n in list(self.pins) + list(self.parent) if self.find(n) == root})
+
+    def group_pins(self, net):
+        out = []
+        for n in self.group(net):
+            out += self.pins.get(n, [])
+        return out
+
+    def net_of(self, part, pin):
+        return self.d["parts"][part]["pins"][pin]["net"]
+
+
+# Parts that join two nets in series for DC purposes (voltage carries across).
+SERIES = ("F1", "SHUNT", "SW1")
+
+
+def net_voltages(d, nets):
+    """Highest DC voltage on each net: from power_out pins, carried across
+    cables, fuse, shunt and switch."""
+    v = {}
+    for net, plist in nets.pins.items():
+        for part, pin, a in plist:
+            if a.get("kind") == "power_out":
+                v[net] = max(v.get(net, 0), a.get("v", 0))
+    changed = True
+    while changed:
+        changed = False
+        links = []
+        for s in SERIES:
+            if s in d["parts"]:
+                p = d["parts"][s]["pins"]
+                links.append((p["1"]["net"], p["2"]["net"]))
+        for c in d.get("cables", {}).values():
+            for w in c["wires"]:
+                if w["a"] != "NC":
+                    links.append((w["a"], w["b"]))
+        for a, b in links:
+            for x, y in ((a, b), (b, a)):
+                if x in v and v.get(y, -1) < v[x]:
+                    v[y] = v[x]
+                    changed = True
+    # I2C and pulled-up lines sit at the voltage of whatever pulls them up.
+    for pname, part in d["parts"].items():
+        if "pullup_ohm" in part:
+            vcc = next(a["net"] for pin, a in part["pins"].items() if a["kind"] == "power_in")
+            for pin, a in part["pins"].items():
+                if a["kind"].startswith("i2c"):
+                    for n in nets.group(a["net"]):
+                        v[n] = max(v.get(n, 0), v.get(vcc, 0))
+        if part.get("value_ohm") and len(part.get("pins", {})) == 2 and pname.startswith("R_"):
+            n1, n2 = part["pins"]["1"]["net"], part["pins"]["2"]["net"]
+            if n1 in v and n2 not in v and n2 != "GND":
+                v[n2] = v[n1]
+    v["GND"] = 0.0
+    return v
+
+
+# ---------------------------------------------------------------- checks
+
+class Report:
+    def __init__(self):
+        self.items = []
+
+    def check(self, group, ok, text):
+        self.items.append((group, bool(ok), text))
+        return ok
+
+    def failed(self):
+        return [i for i in self.items if not i[1]]
+
+
+def i2c_devices(d):
+    return [p for p, part in d["parts"].items() if "i2c" in part]
+
+
+def resistor_between(d, net_a, net_b):
+    for p, part in d["parts"].items():
+        if not p.startswith("R_"):
+            continue
+        n = {part["pins"]["1"]["net"], part["pins"]["2"]["net"]}
+        if n == {net_a, net_b}:
+            return part
+    return None
+
+
+def run_checks(d, fw=None):
+    r = Report()
+    nets = Nets(d)
+    parts = d["parts"]
+    hub = parts["HUB"]
+    if fw is None:
+        fw = read_firmware_pins()
+    v = net_voltages(d, nets)
+
+    # 1. Every pin is on a net; nothing dangles.
+    for p, part in parts.items():
+        r.check("pins", part.get("pins"), f"{p} has its pins listed")
+    for net, plist in sorted(nets.pins.items()):
+        if net == "NC":
+            continue
+        n = len(nets.group_pins(net))
+        r.check("nets", n >= 2, f"net {net} connects {n} pins (needs 2 or more)")
+    for net, plist in nets.pins.items():
+        if net == "NC":
+            for part, pin, a in plist:
+                r.check("nets", a["kind"] in ("nc",), f"{part}.{pin} left unconnected on purpose")
+
+    # 2. One source per supply.
+    for net in ("+3V3", "+5V_SW_IN", "VBAT"):
+        srcs = [(p, pin) for p, pin, a in nets.group_pins(net) if a["kind"] == "power_out"]
+        r.check("power", len(srcs) == 1, f"{net} has exactly one source ({', '.join(f'{p}.{q}' for p, q in srcs) or 'none'})")
+
+    # 3. Voltage limits on every pin.
+    for net, plist in nets.pins.items():
+        nv = v.get(net)
+        if nv is None:
+            continue
+        for p, pin, a in plist:
+            if a["kind"] == "gpio":
+                r.check("voltage", nv <= hub["gpio_max_v"], f"{p}.{pin} on {net} sees {nv:.1f} V (ESP32 limit {hub['gpio_max_v']} V)")
+            elif "vmax" in a:
+                r.check("voltage", nv <= a["vmax"], f"{p}.{pin} on {net} sees {nv:.1f} V (limit {a['vmax']} V)")
+    for p, part in parts.items():
+        if "vrange" in part:
+            vin = next((a["net"] for a in part["pins"].values() if a["kind"] == "power_in"), None)
+            nv = v.get(vin, 0)
+            lo, hi = part["vrange"]
+            r.check("voltage", lo <= nv <= hi, f"{p} supply {vin} = {nv:.1f} V, inside {lo} to {hi} V")
+    # Sensor modules pull SDA/SCL up to their own supply: it must be 3.3 V.
+    for p in i2c_devices(d):
+        vin = next(a["net"] for a in parts[p]["pins"].values() if a["kind"] == "power_in")
+        r.check("voltage", v.get(vin, 0) <= hub["gpio_max_v"],
+                f"{p} runs from {v.get(vin, 0):.1f} V, so its pull-ups put that on the ESP32 pins")
+    # No ESP32 pin on a 5 V or battery net.
+    for pin, a in hub["pins"].items():
+        if a["kind"] == "gpio":
+            bad = [n for n in nets.group(a["net"]) if n.startswith(("+5V", "VBAT"))]
+            r.check("voltage", not bad, f"HUB.{pin} is not on a 5 V or battery net")
+
+    # 4. I2C bus.
+    bus = d["buses"]["sensor_i2c"]
+    sda_group = set(nets.group(bus["sda"][0]))
+    scl_group = set(nets.group(bus["scl"][0]))
+    r.check("i2c", not (sda_group & scl_group), "SDA and SCL are separate nets")
+    addrs = {}
+    for p in i2c_devices(d):
+        pins = parts[p]["pins"]
+        sda = next(a["net"] for a in pins.values() if a["kind"] == "i2c_sda")
+        scl = next(a["net"] for a in pins.values() if a["kind"] == "i2c_scl")
+        r.check("i2c", sda in sda_group, f"{p} SDA is on the sensor bus SDA ({sda})")
+        r.check("i2c", scl in scl_group, f"{p} SCL is on the sensor bus SCL ({scl})")
+        for ad in parts[p]["i2c"]:
+            addrs.setdefault(ad, []).append(p)
+    for ad, who in sorted(addrs.items()):
+        r.check("i2c", len(who) == 1, f"address 0x{ad:02X} used once ({', '.join(who)})")
+    hub_sda = [pin for pin, a in hub["pins"].items() if a["net"] in sda_group]
+    hub_scl = [pin for pin, a in hub["pins"].items() if a["net"] in scl_group]
+    r.check("i2c", len(hub_sda) == 1 and len(hub_scl) == 1, f"hub SDA on {hub_sda}, SCL on {hub_scl}")
+    pull = [parts[p]["pullup_ohm"] for p in i2c_devices(d) if "pullup_ohm" in parts[p]]
+    rp = 1.0 / sum(1.0 / x for x in pull) if pull else float("inf")
+    sink_ma = 3.3 / rp * 1000
+    r.check("i2c", sink_ma <= 3.0, f"pull-ups in parallel {rp:.0f} ohm: {sink_ma:.2f} mA to pull low (I2C limit 3 mA)")
+    c_pins = sum(bus["pin_pf"].values())
+    c_cable = d["cables"]["HINGE"]["length_m"] * d["cables"]["HINGE"]["pf_per_m"]
+    c_bus = c_pins + c_cable
+    r.check("i2c", c_bus <= 400, f"bus capacitance about {c_bus:.0f} pF (I2C limit 400 pF)")
+    tr = 0.8473 * rp * c_bus * 1e-12 * 1e9
+    limit = 1000 if bus["hz"] <= 100000 else 300
+    r.check("i2c", tr <= limit, f"rise time about {tr:.0f} ns at {bus['hz'] // 1000} kHz (limit {limit} ns); ngspice checks this too")
+
+    # 5. Firmware pin file matches the wiring.
+    roles = {"BUZ_DRV": "kPiezoGpio", "SDA_S": "kSensorSda", "SCL_S": "kSensorScl",
+             "SD_CLK": "kSdClk", "SD_CMD": "kSdCmd", "SD_D0": "kSdD0"}
+    used = []
+    for pin, a in hub["pins"].items():
+        if a["kind"] != "gpio":
+            continue
+        g = int(pin[4:])
+        used.append(g)
+        key = roles.get(a["net"])
+        r.check("firmware", key is not None and fw.get(key) == g,
+                f"HUB.{pin} ({a['net']}) matches firmware {key} = {fw.get(key)}")
+        r.check("gpio", g in hub["free_gpio"], f"GPIO{g} is a free header pin on this board")
+        r.check("gpio", g not in hub["strapping_gpio"], f"GPIO{g} is not a strapping pin")
+        board_used = set(fw.get("kLcdData", [])) | {fw.get(k) for k in (
+            "kLcdHsync", "kLcdVsync", "kLcdDe", "kLcdPclk", "kBacklightGpio", "kTouchSda", "kTouchScl")}
+        r.check("gpio", g not in board_used, f"GPIO{g} is not used by the screen, backlight or touch")
+        if fw.get("kNativeUsb", True):
+            r.check("gpio", g not in hub["native_usb_gpio"], f"GPIO{g} is not used by native USB")
+    r.check("gpio", len(used) == len(set(used)), "no GPIO used twice")
+    r.check("firmware", fw.get("kSensorsOnTouchBus") is False, "firmware puts the sensors on their own bus")
+    r.check("firmware", fw.get("kSensorI2cHz") == bus["hz"], f"firmware bus speed {fw.get('kSensorI2cHz')} Hz = design {bus['hz']} Hz")
+    for p, key in (("SHT31", "kSht31Addr"), ("RTC", "kDs3231Addr"), ("INA219", "kIna219Addr")):
+        r.check("firmware", fw.get(key) == parts[p]["i2c"][0], f"firmware {key} = 0x{fw.get(key, 0):02X}")
+    r.check("firmware", abs(fw.get("kIna219ShuntOhm", 0) - parts["INA219"]["shunt_ohm"]) < 1e-6,
+            f"firmware shunt {fw.get('kIna219ShuntOhm')} ohm = module shunt")
+    r.check("firmware", fw.get("kSdMode") == "SdMode::Sdmmc1Bit", "firmware SD mode is 1-bit SD, as wired")
+
+    # 6. SD card lines.
+    for line, must in (("SD_CMD", True), ("SD_D0", True), ("SD_D1", True), ("SD_D2", True), ("SD_D3", True)):
+        res = resistor_between(d, "+3V3", line)
+        ok = res is not None and 1000 <= res["value_ohm"] <= 100000
+        r.check("sd", ok, f"{line} has a pull-up to 3V3 ({res['value_ohm'] if res else 'none'} ohm)")
+    r.check("sd", v.get(nets.net_of("SD", "VCC"), 0) <= 3.6, "SD card runs from 3.3 V")
+
+    # 7. Piezo driver.
+    buz_pin = next((pin for pin, a in hub["pins"].items() if a["net"] in ("BUZ_DRV", nets.net_of("Q1", "B"))), "GPIO?")
+    rb = resistor_between(d, hub["pins"].get(buz_pin, {}).get("net"), nets.net_of("Q1", "B"))
+    r.check("buzzer", rb is not None and 470 <= rb["value_ohm"] <= 4700,
+            f"base resistor between {buz_pin} and Q1 base ({rb['value_ohm'] if rb else 'none'} ohm)")
+    if rb:
+        ib = (3.3 - 0.75) / rb["value_ohm"] * 1000
+        r.check("buzzer", ib <= 12, f"{buz_pin} gives {ib:.1f} mA to the base (ESP32 pin good for 20 mA)")
+    r.check("buzzer", resistor_between(d, nets.net_of("Q1", "B"), "GND") is not None,
+            "base pull-down keeps the buzzer off while the ESP32 starts")
+    r.check("buzzer", nets.net_of("Q1", "E") == "GND", "Q1 emitter to ground")
+    caps = [part.get("value_uf", 0) for p, part in parts.items() if p.startswith("C_")
+            and {part["pins"]["1"]["net"], part["pins"]["2"]["net"]} == {nets.net_of("BZ1", "+"), "GND"}]
+    r.check("buzzer", any(c >= 10 for c in caps) and any(c <= 0.1 for c in caps),
+            f"10 uF and 100 nF across the buzzer supply at the driver ({', '.join(f'{c:g} uF' for c in caps) or 'none'})")
+    r.check("buzzer", nets.net_of("BZ1", "-") == nets.net_of("Q1", "C"), "buzzer between supply and Q1 collector")
+    if parts["BZ1"].get("type") == "piezo":
+        r.check("buzzer", resistor_between(d, nets.net_of("BZ1", "+"), nets.net_of("BZ1", "-")) is not None,
+                "resistor across the piezo so it can discharge (else it goes quiet after the first pulse)")
+    else:
+        r.check("buzzer", any(p.startswith("D") for p in parts), "flyback diode across a magnetic buzzer")
+
+    # 8. Power path order.
+    r.check("power", nets.net_of("F1", "1") == nets.net_of("BAT", "+"), "fuse is the first part after the battery")
+    r.check("power", nets.net_of("SHUNT", "1") == nets.net_of("F1", "2"), "INA219 shunt comes after the fuse")
+    r.check("power", nets.net_of("SHUNT", "2") == nets.net_of("PWR", "BAT+"), "shunt feeds the IP5306 battery input")
+    r.check("power", nets.net_of("INA219", "VIN+") == nets.net_of("SHUNT", "1"),
+            "INA219 VIN+ on the battery side, so discharge reads positive (as the firmware expects)")
+    r.check("power", nets.net_of("SW1", "1") == nets.net_of("PWR", "VOUT"),
+            "switch on the 5 V side, so the pack charges while the kit is off")
+    r.check("power", "+5V_HUB" in nets.group(nets.net_of("SW1", "2")), "hub 5 V comes only through the switch and USB-C lead")
+
+    # 9. Hinge cable.
+    h = d["cables"]["HINGE"]
+    r.check("hinge", h["pinout"] == ["3V3", "GND", "SDA", "GND", "SCL", "spare"], "hinge pinout is 3V3, GND, SDA, GND, SCL, spare (decision 3)")
+    for w in h["wires"]:
+        exp = h["pinout"][w["pin"] - 1]
+        if exp == "spare":
+            r.check("hinge", w["a"] == "NC", f"hinge pin {w['pin']} spare is unconnected")
+            continue
+        want = {"3V3": "+3V3", "GND": "GND", "SDA": bus["sda"][0], "SCL": bus["scl"][0]}[exp]
+        r.check("hinge", w["a"] == want and nets.find(w["b"]) == nets.find(want), f"hinge pin {w['pin']} carries {exp}")
+        r.check("hinge", not any(n.startswith("+5V") for n in nets.group(w["a"])), f"hinge pin {w['pin']} has no 5 V on it")
+    # Every lid-to-base connection goes through a cable.
+    side = {p: ("lid" if part.get("where", "lid").startswith("lid") else "base") for p, part in parts.items()}
+    for p in ("BAT", "F1", "SHUNT", "PWR", "SW1", "INA219", "SHT31"):
+        side[p] = "base"
+    for net, plist in nets.pins.items():
+        if net in ("NC", "GND"):
+            continue
+        sides = {side[p] for p, _, _ in plist}
+        r.check("hinge", len(sides) == 1, f"net {net} stays on one side ({', '.join(sorted(sides))}); crossings use a cable")
+
+    # 10. 3.3 V budget and the coin cell.
+    load_ma = sum(parts[p].get("current_ma", 0) for p in ("RTC", "SHT31", "INA219", "SD"))
+    if "R_BZ" in parts:
+        load_ma += 3.3 / parts["R_BZ"]["value_ohm"] * 1000  # buzzer on
+    load_ma += sum(3.3 / parts[p]["value_ohm"] * 1000 for p in parts if p.startswith("R_SDD") or p == "R_SDCMD")
+    r.check("power", load_ma <= hub["pins"]["3V3"]["max_ma"], f"3V3 load at most {load_ma:.0f} mA of the {hub['pins']['3V3']['max_ma']} mA spare (estimate)")
+    vcc = v.get(nets.net_of("RTC", "VCC"), 0)
+    r.check("power", vcc <= 3.6, f"DS3231 module at {vcc:.1f} V (at 5 V its charge path pushes about 6 mA into the coin cell)")
+    r.check("power", not parts["RTC"].get("coin_charge_path", True),
+            "DS3231 module charge resistor removed (even at 3.3 V it charges a CR2032 that has dropped below 3 V; see spice)")
+    return r
+
+
+# ---------------------------------------------------------------- docs
+
+def write_docs(d, fw, out_dir):
+    parts = d["parts"]
+    hub = parts["HUB"]
+    nets = Nets(d)
+    os.makedirs(out_dir, exist_ok=True)
+    lines = ["# Pin map, ZX7D00CE01 7 inch board", "",
+             "Written by `hardware/check_design.py` from `hardware/design.toml` and",
+             "`firmware/hal/board_zx7d00ce01.h`. Do not edit by hand; change those two files and run",
+             "`python3 hardware/check_design.py --docs docs`.", "",
+             "Source: **ds** = ZX7D00CE01S / WT32S3-07S datasheet, not yet confirmed on the board "
+             "(the listing says ZX7D00CE01, no S). **ours** = our choice. Nothing is confirmed on the real board yet.", "",
+             "## Pins we wire", "", "| GPIO | Goes to | Firmware name | Source |", "| --- | --- | --- | --- |"]
+    roles = {"BUZ_DRV": ("1k resistor to 2N5551 base (piezo buzzer)", "kPiezoGpio"),
+             "SDA_S": ("Sensor bus SDA: DS3231, and through the hinge SHT31 + INA219", "kSensorSda"),
+             "SCL_S": ("Sensor bus SCL", "kSensorScl"),
+             "SD_CLK": ("microSD CLK", "kSdClk"), "SD_CMD": ("microSD CMD (10k pull-up)", "kSdCmd"),
+             "SD_D0": ("microSD D0 (10k pull-up)", "kSdD0")}
+    used = []
+    for pin, a in sorted(hub["pins"].items(), key=lambda x: (x[1]["kind"] != "gpio", x[0])):
+        if a["kind"] != "gpio":
+            continue
+        what, key = roles[a["net"]]
+        used.append(int(pin[4:]))
+        lines.append(f"| {pin[4:]} | {what} | `{key}` | ours |")
+    lines += ["", "## Pins the board uses itself", "", "| GPIO | Use | Source |", "| --- | --- | --- |"]
+    data = fw.get("kLcdData", "")
+    lines.append(f"| {', '.join(str(x) for x in re.findall(r'-?\d+', str(data)))} | RGB data D0 to D15 | ds |")
+    for key, what in (("kLcdHsync", "RGB HSYNC"), ("kLcdVsync", "RGB VSYNC"), ("kLcdDe", "RGB DE"),
+                      ("kLcdPclk", "RGB pixel clock"), ("kBacklightGpio", "Backlight PWM"),
+                      ("kTouchSda", "Touch I2C SDA (GT911, AW9523)"), ("kTouchScl", "Touch I2C SCL")):
+        lines.append(f"| {fw.get(key)} | {what} | ds |")
+    lines.append("| 19, 20 | Native USB, if the USB-C port is native (check on bench day) | ds |")
+    free = [g for g in hub["free_gpio"] if g not in used and g not in hub["native_usb_gpio"]]
+    lines += ["", "## Pins left free", "", (", ".join(f"GPIO{g}" for g in free) or "None.") +
+              " GPIO19 and 20 only if the USB port turns out not to be native USB.", "",
+              "## I2C addresses", "", "| Bus | Address | Part |", "| --- | --- | --- |"]
+    for p in i2c_devices(d):
+        for ad in parts[p]["i2c"]:
+            lines.append(f"| Sensor bus (GPIO{fw.get('kSensorSda')}/{fw.get('kSensorScl')}) | 0x{ad:02X} | {parts[p]['what']} |")
+    lines += [f"| Touch bus (GPIO{fw.get('kTouchSda')}/{fw.get('kTouchScl')}) | 0x5D or 0x14 | GT911 touch |",
+              f"| Touch bus | 0x58 to 0x5B | AW9523 expander (LCD reset P1_0, touch reset P1_1) |", ""]
+    with open(os.path.join(out_dir, "PINMAP.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+    w = ["# Wiring", "", "Written by `hardware/check_design.py` from `hardware/design.toml`. Do not edit by hand.", "",
+         "Every sensor module runs from **3.3 V only**. Their pull-ups go to their own supply, so 5 V would put 5 V on the ESP32 pins (limit 3.6 V).", ""]
+    w += ["## Parts and where they go", "", "| Part | What | Where |", "| --- | --- | --- |"]
+    for p, part in parts.items():
+        w.append(f"| {p} | {part['what']} | {part.get('where', 'lid protoboard' if p.startswith(('R_', 'Q', 'BZ')) else '')} |")
+    w += ["", "## Every connection", "", "| Net | Pins on it |", "| --- | --- |"]
+    for net in sorted(nets.pins):
+        if net == "NC":
+            continue
+        w.append(f"| {net} | {', '.join(f'{p}.{pin}' for p, pin, _ in nets.pins[net])} |")
+    for cname, c in d["cables"].items():
+        w += ["", f"## {c['what']}", "", "| Pin | Signal | Lid side | Base side |", "| --- | --- | --- | --- |"]
+        for i, wire in enumerate(c["wires"], 1):
+            w.append(f"| {wire.get('pin', i)} | {wire['signal']} | {wire['a'] if c['from'] == 'lid' else wire['b']} | {wire['b'] if c['from'] == 'lid' else wire['a']} |")
+    w += ["", "## Notes", "",
+          "- Piezo driver: GPIO4 -> 1k -> 2N5551 base, 100k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. "
+          "A magnetic buzzer would need a 1N4148 across it instead of the 1k.",
+          "- The DS3231 module (ZS-042) has a 200 ohm resistor and diode that try to charge the coin cell. At 3.3 V no current flows into the cell "
+          "(see hardware/results), but removing that resistor is still the safe choice with a non-rechargeable CR2032.",
+          "- microSD: 1-bit SD mode. D3 must be pulled up at power-on or the card starts in SPI mode. D1 and D2 are pulled up so they do not float.",
+          "- The switch is on the 5 V side: the battery keeps charging while the kit is switched off.", ""]
+    with open(os.path.join(out_dir, "WIRING.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(w))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--design", default=DESIGN)
+    ap.add_argument("--docs", help="folder to write PINMAP.md and WIRING.md")
+    ap.add_argument("-q", "--quiet", action="store_true", help="only print failures and the total")
+    a = ap.parse_args(argv)
+    d = load(a.design)
+    fw = read_firmware_pins()
+    rep = run_checks(d, fw)
+    groups = {}
+    for g, ok, text in rep.items:
+        groups.setdefault(g, [0, 0])
+        groups[g][0 if ok else 1] += 1
+        if not ok or not a.quiet:
+            print(("  ok    " if ok else "  FAIL  ") + f"[{g}] {text}")
+    print()
+    for g, (ok, bad) in groups.items():
+        print(f"{g:10s} {ok:3d} pass {bad:3d} fail")
+    total = len(rep.items)
+    nbad = len(rep.failed())
+    print(f"\n{total - nbad} of {total} checks pass")
+    if a.docs:
+        write_docs(d, fw, a.docs)
+        print(f"wrote {a.docs}/PINMAP.md and {a.docs}/WIRING.md")
+    return 0 if nbad == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
