@@ -117,6 +117,68 @@ TEST_CASE("Gap 1: a missed dose alarm ends when the next dose window opens") {
   CHECK(today[0].state == DoseState::Missed);  // still shown as missed on Home
 }
 
+TEST_CASE("Gap 1 sound (decision 10): 5 min of beeps, then a 15 s alarm every 30 min") {
+  Rig r("2026-12-15 07:29:00");
+  r.advance(60, 1);  // 7:30: missed
+  REQUIRE(r.has_alarm("MISSED_DOSE:2026-12-15 07:00"));
+  CHECK(r.hub.alarms().any_sounding());
+  int m0 = r.sounds_med;
+  r.advance(5 * 60 - 1, 1);  // 7:30 to 7:35: a beep every 10 s
+  CHECK(r.sounds_med - m0 >= 29);
+  CHECK(r.sounds_med - m0 <= 31);
+  r.advance(2, 1);  // 7:35:01
+  CHECK_FALSE(r.hub.alarms().any_sounding());
+  CHECK(r.has_alarm("MISSED_DOSE"));  // banner and missed mark stay
+  int m1 = r.sounds_med;
+  r.advance(T("2026-12-15 07:59:59") - r.wall, 1);
+  CHECK(r.sounds_med == m1);  // quiet until 30 min after it started
+  r.advance(1, 1);  // 8:00:00 burst starts
+  CHECK(r.hub.alarms().any_sounding());
+  r.advance(15, 1);  // 8:00:15 burst over
+  CHECK_FALSE(r.hub.alarms().any_sounding());
+  int burst = r.sounds_med - m1;
+  CHECK(burst >= 14);
+  CHECK(burst <= 16);
+  int m2 = r.sounds_med;
+  r.advance(T("2026-12-15 08:30:20") - r.wall, 1);  // second burst at 8:30
+  CHECK(r.sounds_med - m2 >= 14);
+  CHECK(r.sounds_med - m2 <= 16);
+  // A counted tap clears it at any time.
+  std::string msg;
+  REQUIRE(r.hub.record_injection(msg));
+  r.tick();
+  CHECK_FALSE(r.has_alarm("MISSED_DOSE"));
+}
+
+TEST_CASE("Gap 1 sound: Silence during a burst keeps it quiet for 30 min, then bursts go on") {
+  Rig r("2026-12-15 07:30:00");
+  r.tick();
+  r.advance(T("2026-12-15 08:00:05") - r.wall, 1);  // in the first burst
+  REQUIRE(r.hub.alarms().any_sounding());
+  r.hub.silence_alarms();
+  r.tick();
+  CHECK_FALSE(r.hub.alarms().any_sounding());
+  int m0 = r.sounds_med;
+  r.advance(T("2026-12-15 08:30:04") - r.wall, 1);  // 8:30 burst falls inside the silence
+  CHECK(r.sounds_med == m0);
+  r.advance(T("2026-12-15 08:30:10") - r.wall, 1);  // silence ended 8:30:05, burst still running
+  CHECK(r.hub.alarms().any_sounding());
+}
+
+TEST_CASE("Gap 2 (decision 11): the last dose's 30 min reminders stop at midnight; the banner stays") {
+  Rig r("2026-12-15 20:29:00");  // option C: last dose 8:00 PM, next window opens 6:00 AM
+  r.advance(60, 1);              // 20:30 missed
+  REQUIRE(r.has_alarm("MISSED_DOSE:2026-12-15 20:00"));
+  r.advance(T("2026-12-15 23:30:05") - r.wall, 1);  // a burst before midnight still sounds
+  CHECK(r.hub.alarms().any_sounding());
+  int m0 = r.sounds_med;
+  r.advance(T("2026-12-16 05:59:00") - r.wall, 5);  // the night: bursts due at 00:00, 00:30, ... stay quiet
+  CHECK(r.sounds_med - m0 <= 10);  // only what was left of the 23:30 burst
+  CHECK(r.has_alarm("MISSED_DOSE:2026-12-15 20:00"));  // banner stays all night
+  r.advance(120, 5);  // 06:01: the next window opened at 06:00, the alarm ends
+  CHECK_FALSE(r.has_alarm("MISSED_DOSE:2026-12-15 20:00"));
+}
+
 TEST_CASE("Gap 2: last dose of the day keeps its missed alarm past midnight") {
   Rig r("2026-12-15 23:00:00");
   ScheduleConfig c = ScheduleConfig::defaults(DoseOption::B);

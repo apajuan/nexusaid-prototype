@@ -17,6 +17,16 @@ int AlarmManager::silence_minutes(AlarmLevel l) {
   return l == AlarmLevel::High ? cfg::kSilenceHighMin : cfg::kSilenceOtherMin;
 }
 
+bool AlarmManager::missed_dose_in_burst(MonoMs age) {
+  const MonoMs every = static_cast<MonoMs>(cfg::kMissedBurstEveryMin) * 60000;
+  if (age < every) return false;
+  return age % every < static_cast<MonoMs>(cfg::kMissedBurstSec) * 1000;
+}
+
+bool AlarmManager::missed_dose_audible(MonoMs age) {
+  return age < static_cast<MonoMs>(cfg::kMissedLoudMin) * 60000 || missed_dose_in_burst(age);
+}
+
 static bool before(const ActiveAlarm& a, const ActiveAlarm& b) {
   if (a.c.kind != b.c.kind) return static_cast<int>(a.c.kind) < static_cast<int>(b.c.kind);
   return a.since < b.since;
@@ -48,6 +58,7 @@ void AlarmManager::update(std::vector<AlarmCondition> conds, MonoMs now, Output&
       it->c.title = c.title;
       it->c.detail = c.detail;
       it->c.offer_record = c.offer_record;
+      it->c.no_bursts = c.no_bursts;
     }
   }
   std::stable_sort(active_.begin(), active_.end(), before);
@@ -59,6 +70,9 @@ void AlarmManager::update(std::vector<AlarmCondition> conds, MonoMs now, Output&
       a.sounding = false;
     else if (a.c.level == AlarmLevel::Low)
       a.sounding = !a.beeped_once && now >= a.silenced_until;
+    else if (a.c.kind == AlarmKind::MissedDose)
+      a.sounding = now >= a.silenced_until && (a.c.no_bursts ? now - a.since < static_cast<MonoMs>(cfg::kMissedLoudMin) * 60000
+                                                               : missed_dose_audible(now - a.since));
     else
       a.sounding = now >= a.silenced_until;
     if (a.sounding && !was) out.wake_screen = true;  // R4.6.5
@@ -80,6 +94,8 @@ void AlarmManager::update(std::vector<AlarmCondition> conds, MonoMs now, Output&
     play = true;  // a new top alarm sounds at once
   } else if (top->c.level == AlarmLevel::High) {
     play = now - last_beep_ >= cfg::kRepeatHighSec * 1000;
+  } else if (top->c.kind == AlarmKind::MissedDose && !top->c.no_bursts && missed_dose_in_burst(now - top->since)) {
+    play = now - last_beep_ >= cfg::kMissedBurstRepeatMs;
   } else if (top->c.level == AlarmLevel::Medium) {
     play = now - last_beep_ >= cfg::kRepeatMediumSec * 1000;
   }

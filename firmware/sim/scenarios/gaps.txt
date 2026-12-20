@@ -7,6 +7,33 @@ advance_to 10:59
 expect alarm MISSED_DOSE
 advance_to 11:01
 expect no-alarm MISSED_DOSE
+say Gap 1 sound (decision 10): 5 min of beeps, then a 15 s alarm every 30 min
+start 2026-12-15 07:29:00
+advance 61
+expect sounding
+advance 5m
+expect silent
+expect alarm MISSED_DOSE
+advance_to 08:00
+advance 5
+expect sounding
+advance 15
+expect silent
+say Gap 2 sound (decision 11): the last dose's reminders stop at midnight, the banner stays
+start 2026-12-15 20:29:00
+advance 61
+advance_to 23:30
+advance 5
+expect sounding
+advance_to 00:00
+advance 5
+expect silent
+advance_to 01:00
+advance 5
+expect silent
+expect alarm MISSED_DOSE
+advance_to 06:01
+expect no-alarm MISSED_DOSE
 say Gap 2 schedule wraps past midnight: late evening dose counts after 00:00
 start 2026-12-15 21:00:00
 show schedule

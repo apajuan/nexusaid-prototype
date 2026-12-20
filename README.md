@@ -6,7 +6,7 @@ collects glucose readings from a Contour Next One over Bluetooth, keeps the
 insulin dose schedule, watches the insulin pocket temperature and sounds
 alarms.
 
-Version 0.1.0. Built and tested without the hardware; `docs/BENCH_DAY.md`
+Version 0.1.1. Built and tested without the hardware; `docs/BENCH_DAY.md`
 lists what to check when the parts arrive.
 
 ## What is where
@@ -87,12 +87,12 @@ The same firmware also builds with plain ESP-IDF 6.1.1:
 cd firmware && idf.py set-target esp32s3 && idf.py build
 ```
 
-## Test results at version 0.1.0
+## Test results at version 0.1.1
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 43 test cases, 38,867 checks, all pass (also under AddressSanitizer) |
-| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens) | 163 checks, all pass |
+| Unit tests | 46 test cases, 38,891 checks, all pass (also under AddressSanitizer) |
+| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens) | 173 checks, all pass |
 | Hub firmware | builds, 1.70 MB, 59% of the app partition free |
 | Fake meter firmware | builds, 0.48 MB |
 | Log tool | 8 tests pass |

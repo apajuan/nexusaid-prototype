@@ -19,14 +19,22 @@ that one file.
 
 - **Problem.** The requirements say when the alarm starts (30 min after the
   dose time) but not when it stops if no injection is recorded.
-- **What the hub does.** The alarm stays on until the injection is recorded
-  or the next dose window opens (60 min before the next dose). For the last
-  dose of the day, the next window is the first dose of the next day.
-- **Why.** This matches the old simulator. Once the next window opens, an
-  injection counts for the next dose, so the old alarm can no longer be
-  cleared by a tap and would only confuse.
-- **Tests.** Unit test "Gap 1" in `firmware/test/test_schedule.cpp`.
-  Simulator scenario `firmware/sim/scenarios/gaps.txt`, part 1.
+- **What the hub does.** The alarm (banner and missed mark) stays until the
+  injection is recorded or the next dose window opens (60 min before the next
+  dose). For the last dose of the day, the next window is the first dose of the
+  next day.
+- **Sound (Apa, 20 Dec 2026, decision 10).** For the first 5 min the hub beeps
+  every 10 s. After that it is quiet, except for a 15 s alarm every 30 min,
+  counted from when the alarm started (so at dose time + 60 min, + 90 min, and
+  so on). A counted tap clears it at any time. Silence still pauses it for
+  30 min.
+- **Why.** Once the next window opens, an injection counts for the next dose,
+  so the old alarm could no longer be cleared by a tap. Sounding the whole
+  time until then would be hours of beeping.
+- **Tests.** Unit tests "Gap 1" and "Gap 1 sound" in
+  `firmware/test/test_schedule.cpp`. Scenario `gaps.txt`, parts 1 and 2.
+  Every value is in `config_defaults.h` (`kMissedLoudMin`,
+  `kMissedBurstEveryMin`, `kMissedBurstSec`).
 
 ### Gap 2. Midnight
 
@@ -37,10 +45,14 @@ that one file.
   window runs from 60 min before its dose to 60 min before the next dose,
   across midnight if needed. The 2 h minimum gap between doses is also
   checked across midnight (last dose to first dose).
+- **Sound at night (Apa, 20 Dec 2026, decision 11).** The window stays
+  circular, but the last dose's 30 min reminders stop at midnight. Its banner
+  and missed mark stay until the window closes or a counted tap clears them.
 - **Why.** People inject late. A 10 PM dose taken at 12:20 AM must still
-  count, and its missed alarm must not vanish at midnight.
-- **Tests.** Unit tests U3 and "Gap 2" in `test_schedule.cpp`; scenario
-  `gaps.txt`, part 2.
+  count, and its missed alarm must not vanish at midnight. But the kit should
+  not beep through the night.
+- **Tests.** Unit tests U3, "Gap 2" and "Gap 2 (decision 11)" in
+  `test_schedule.cpp`; scenario `gaps.txt`, part 3.
 
 ### Gap 3. What Silence does
 
@@ -96,7 +108,7 @@ that one file.
   early, stretch the 10 s undo, or make an old reading look new.
 - **Tests.** U5b, U11 and U11b; scenario `gaps.txt`, part 6.
 
-## Decisions Apa made (15 Dec 2026)
+## Decisions Apa made (15 and 20 Dec 2026)
 
 | # | Item | What the firmware does |
 | --- | --- | --- |
@@ -108,6 +120,8 @@ that one file.
 | 7 | SMS | None in the firmware. |
 | 8 | 4 C caution | Low level, one beep, below Dose due and above Battery low. On below 4 C, clears above 4.5 C. Can be turned off in Settings. |
 | 9 | Alarm buzzer | Passive piezo on GPIO4 through a 2N5551, three tones from LEDC (high 3100 Hz, medium 2700 Hz, low 2200 Hz). |
+| 10 | Missed dose sound (gap 1, 20 Dec) | Beep every 10 s for the first 5 min, then a 15 s alarm every 30 min until the next dose window opens. |
+| 11 | Midnight (gap 2, 20 Dec) | Circular windows kept. The last dose's 30 min reminders stop at midnight; banner and missed mark stay. |
 
 The testing plan text (section 2.3 and AS1) still needs rewriting by the
 group. That is paper work, not firmware.

@@ -162,12 +162,16 @@ std::vector<AlarmCondition> Hub::conditions() const {
   // 3. Doses (R4.2.5). Needs a valid clock (R4.8.2).
   if (wall_valid_) {
     for (const auto& o : dose_alarms(set_.schedule, injections_, wall_)) {
-      if (o.missed_alarm)
+      if (o.missed_alarm) {
         v.push_back({"MISSED_DOSE:" + o.key(), AlarmKind::MissedDose, AlarmLevel::Medium,
                      "Missed dose: " + timeutil::when(o.time, wall_), "Already injected? Tap Record injection.", true});
-      else if (o.due_alarm)
+        // Decision 11: the last dose's window runs past midnight, but its
+        // 30 min reminders stop at midnight. Banner and missed mark stay.
+        if (timeutil::day_start(wall_) > timeutil::day_start(o.time)) v.back().no_bursts = true;
+      } else if (o.due_alarm) {
         v.push_back({"DOSE_DUE:" + o.key(), AlarmKind::DoseDue, AlarmLevel::Low,
                      "Dose due: " + timeutil::time12(o.time), "Tap Record injection after you inject.", true});
+      }
     }
   } else {
     v.push_back({"CLOCK_NOT_SET", AlarmKind::ClockNotSet, AlarmLevel::Low, "Set the time",

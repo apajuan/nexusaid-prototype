@@ -1,6 +1,6 @@
 # Flashing the hub (Arch Linux)
 
-You need the release file `release/nexusaid_hub_v0.1.0.bin`. It holds the
+You need the release file `release/nexusaid_hub_v0.1.1.bin`. It holds the
 bootloader, partition table and app in one image, written at address 0x0.
 Flashing it does not touch the log stored in the board's flash.
 
@@ -54,7 +54,7 @@ With esptool:
 
 ```sh
 esptool --chip esp32s3 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x0 release/nexusaid_hub_v0.1.0.bin
+  write-flash 0x0 release/nexusaid_hub_v0.1.1.bin
 ```
 
 (Older esptool 4.x spells it `write_flash`.)

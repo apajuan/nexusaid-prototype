@@ -33,6 +33,7 @@ struct AlarmCondition {
   std::string detail;  // one line of advice
   bool offer_record = false;  // show the Record injection button
   bool test_mode = false;     // raised from a control reading in test mode (decision 1)
+  bool no_bursts = false;     // missed dose past midnight: no more 30 min reminders (decision 11)
 };
 
 struct ActiveAlarm {
@@ -64,6 +65,10 @@ class AlarmManager {
   const ActiveAlarm* find(const std::string& id) const;
   // For the alarm test in Settings and the self-test: play without an alarm.
   static int silence_minutes(AlarmLevel l);
+  // Decision 10: is a missed dose alarm in a sounding part of its cycle,
+  // `age` ms after it started? (first 5 min, then 15 s every 30 min)
+  static bool missed_dose_audible(MonoMs age);
+  static bool missed_dose_in_burst(MonoMs age);
 
  private:
   std::vector<ActiveAlarm> active_;

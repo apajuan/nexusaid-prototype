@@ -1,6 +1,6 @@
 #pragma once
 
-#define NEXUSAID_VERSION "0.1.0"
+#define NEXUSAID_VERSION "0.1.1"
 
 #ifndef NEXUSAID_BUILD_DATE
 #define NEXUSAID_BUILD_DATE __DATE__ " " __TIME__

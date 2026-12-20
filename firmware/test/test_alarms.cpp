@@ -153,8 +153,9 @@ TEST_CASE("U10 silence: 15 min for high, 30 min for others; comes back if still 
   r.hub.silence_alarms();
   r.tick();
   CHECK_FALSE(r.has_alarm("GLUCOSE_LOW"));
-  // Missed dose: silenced 30 min from its first silence at 7:31.
-  r.advance_min(16);  // 8:02
+  // Missed dose: silenced 30 min from its first silence at 7:31. Its next
+  // 15 s burst (decision 10) is 30 min after it started, at 8:01.
+  r.advance(T("2026-12-15 08:01:05") - r.wall, 1);
   CHECK(r.top_sounding() == "MISSED_DOSE:2026-12-15 07:00");
 }
 

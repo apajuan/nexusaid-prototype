@@ -3,7 +3,7 @@
 // Each value says where it came from:
 //   [teacher]   asked for by the teachers at the 26 Oct 2026 defense
 //   [req]       NexusAid_REQUIREMENTS.md (technical default, Apa can change)
-//   [decision]  decided by Apa on 15 Dec 2026 (see docs/GAPS.md)
+//   [decision]  decided by Apa on 15 or 20 Dec 2026 (see docs/GAPS.md)
 //   [gap]       chosen while building, to fill a gap (see docs/GAPS.md)
 //   [estimate]  a guess until bench day measures it
 #pragma once
@@ -74,6 +74,15 @@ constexpr int kRepeatHighSec = 5;         // [req] R4.6.3
 constexpr int kRepeatMediumSec = 10;      // [req] R4.6.3
 constexpr int kSilenceHighMin = 15;       // [req] R4.6.4
 constexpr int kSilenceOtherMin = 30;      // [req] R4.6.4
+// Missed dose sound (gap 1, decided by Apa 20 Dec 2026): sound for the first
+// 5 min (medium beep every 10 s), then a 15 s alarm every 30 min, counted from
+// when the alarm started. The banner stays up the whole time. It ends when a
+// counted tap is recorded or the next dose window opens. Decision 11 (20 Dec):
+// for the last dose, the 30 min reminders stop at midnight.
+constexpr int kMissedLoudMin = 5;         // [decision 10]
+constexpr int kMissedBurstEveryMin = 30;  // [decision 10]
+constexpr int kMissedBurstSec = 15;       // [decision 10]
+constexpr int kMissedBurstRepeatMs = 1000;  // [gap] medium pattern (0.9 s) back to back during a 15 s burst
 
 // ---------------- Screen and power (R4.7) ----------------
 constexpr int kScreenTimeoutSecDefault = 60;  // [req] R4.7.1
