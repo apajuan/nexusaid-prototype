@@ -1,0 +1,17 @@
+# Testing plan 1.3 and TD4: the shown temperature follows the pocket.
+say 1.3 Temperature
+start 2026-12-15 08:00:00
+temp 22 now
+advance 1m
+expect text home.temp 22.0
+say Into the fridge: the sensor lags about 2 minutes
+temp 4.5
+advance 15m
+expect text home.temp 4.5
+expect no-alarm TEMP
+say Warm spot above 30 C
+temp 33
+advance 15m
+expect alarm TEMP_WARM
+show insulin
+screenshot t13_insulin_chart

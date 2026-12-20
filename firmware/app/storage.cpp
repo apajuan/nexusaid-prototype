@@ -1,0 +1,266 @@
+#include "storage.h"
+
+#include <cstdio>
+#include <sstream>
+
+#include "config_defaults.h"
+#include "eventlog.h"
+
+namespace {
+const char* kSync = "sync.txt";
+const char* kSdLog = "events.csv";
+const char* kSdId = "nexusaid_id.txt";
+std::string header_line() { return std::string(eventlog::kHeader) + "\n"; }
+}  // namespace
+
+std::string LogStore::archive_name(int k) {
+  if (k == 0) return "events.csv";
+  return "events." + std::to_string(k) + ".csv";
+}
+
+bool LogStore::ensure_newline(FileSystem& fs, const std::string& path) {
+  long n = fs.size(path);
+  if (n <= 0) return true;
+  std::string last;
+  if (!fs.read(path, last, n - 1, 1)) return false;
+  if (!last.empty() && last[0] != '\n') {
+    notes_.push_back("repaired_cut_line file=" + path);
+    return fs.append(path, "\n", true);
+  }
+  return true;
+}
+
+bool LogStore::begin(uint32_t random_id) {
+  char b[16];
+  snprintf(b, sizeof b, "%08x", static_cast<unsigned>(random_id));
+  internal_ok_ = in_.available();
+  if (!internal_ok_) return false;
+  if (!ensure_newline(in_, archive_name(0))) internal_ok_ = false;
+  if (in_.size(archive_name(0)) <= 0) internal_ok_ = in_.append(archive_name(0), header_line(), true);
+  load_sync();
+  if (kit_id_.empty()) kit_id_ = b;
+  return internal_ok_;
+}
+
+void LogStore::load_sync() {
+  std::string s;
+  sync_card_ = "-";
+  sync_k_ = 0;
+  sync_off_ = 0;
+  kit_id_.clear();
+  if (in_.read(kSync, s)) {
+    std::istringstream is(s);
+    std::string kit;
+    is >> kit >> sync_card_ >> sync_k_ >> sync_off_;
+    if (!is.fail()) kit_id_ = kit;
+    if (is.fail()) {
+      sync_card_ = "-";
+      sync_k_ = 0;
+      sync_off_ = 0;
+    }
+  }
+  // The old (first) copy point must still exist.
+  if (sync_k_ > cfg::kLogKeepArchives) sync_k_ = cfg::kLogKeepArchives;
+}
+
+void LogStore::save_sync() {
+  std::string s = kit_id_ + " " + sync_card_ + " " + std::to_string(sync_k_) + " " + std::to_string(sync_off_) + "\n";
+  in_.write_atomic(kSync, s);
+}
+
+bool LogStore::append(const std::string& line) {
+  if (!in_.available()) {
+    internal_ok_ = false;
+    return false;
+  }
+  internal_ok_ = in_.append(archive_name(0), line, true);
+  if (!internal_ok_) return false;
+  if (in_.size(archive_name(0)) >= cfg::kLogRotateBytes) rotate();
+  sync_to_sd();
+  return true;
+}
+
+void LogStore::rotate() {
+  const int keep = cfg::kLogKeepArchives;
+  // The oldest archive is dropped. If the card never got it, say so.
+  if (in_.size(archive_name(keep)) >= 0) {
+    if (sync_card_ != "-" && sync_k_ >= keep) {
+      notes_.push_back("card_gap lost_file=" + archive_name(keep));
+      sync_k_ = keep;  // will point at the new oldest after the shift
+      sync_off_ = 0;
+    }
+    in_.remove(archive_name(keep));
+  }
+  for (int k = keep - 1; k >= 0; --k)
+    if (in_.size(archive_name(k)) >= 0) in_.rename(archive_name(k), archive_name(k + 1));
+  if (sync_k_ < keep) ++sync_k_;
+  if (sync_k_ > keep) sync_k_ = keep;
+  in_.append(archive_name(0), header_line(), true);
+  ++rotations_;
+  save_sync();
+}
+
+bool LogStore::sd_present() { return sd_ && sd_->available(); }
+
+bool LogStore::start_new_card() {
+  // Card the kit has not used before (or another kit's card). Keep anything
+  // that is on it, then copy the whole history from flash.
+  if (sd_->size(kSdLog) >= 0) {
+    for (int n = 1; n < 1000; ++n) {
+      std::string old = "events_old_" + std::to_string(n) + ".csv";
+      if (sd_->size(old) < 0) {
+        if (!sd_->rename(kSdLog, old)) return false;
+        break;
+      }
+    }
+  }
+  std::string card = kit_id_ + "-" + std::to_string(in_.size(archive_name(0)) & 0xFFFF);
+  if (!sd_->write_atomic(kSdId, card + "\n")) return false;
+  if (!sd_->append(kSdLog, header_line(), true)) return false;
+  sync_card_ = card;
+  sync_k_ = cfg::kLogKeepArchives;
+  while (sync_k_ > 0 && in_.size(archive_name(sync_k_)) < 0) --sync_k_;
+  sync_off_ = 0;
+  save_sync();
+  notes_.push_back("new_card id=" + card);
+  return true;
+}
+
+void LogStore::sync_to_sd() {
+  if (!sd_present()) {
+    sd_ok_ = false;
+    sd_checked_ = false;
+    return;
+  }
+  if (!sd_checked_) {
+    std::string id;
+    bool same = sd_->read(kSdId, id) && !id.empty() && id.substr(0, id.find('\n')) == sync_card_;
+    if (!same) {
+      if (!start_new_card()) {
+        sd_ok_ = false;
+        sd_error_ = true;
+        return;
+      }
+    } else if (!ensure_newline(*sd_, kSdLog)) {
+      sd_ok_ = false;
+      sd_error_ = true;
+      return;
+    }
+    sd_checked_ = true;
+  }
+  // Copy from the sync point forward, one file at a time, oldest first.
+  for (int guard = 0; guard < 16; ++guard) {
+    const std::string name = archive_name(sync_k_);
+    long size = in_.size(name);
+    if (size < 0) {
+      if (sync_k_ == 0) break;
+      --sync_k_;
+      sync_off_ = 0;
+      continue;
+    }
+    if (sync_off_ > size) sync_off_ = size;  // file changed under us; never copy twice
+    if (sync_off_ < size) {
+      std::string chunk;
+      long want = size - sync_off_;
+      if (want > 16 * 1024) want = 16 * 1024;
+      if (!in_.read(name, chunk, sync_off_, want)) break;
+      // Only whole lines, and never the header of each flash file.
+      size_t end = chunk.rfind('\n');
+      if (end == std::string::npos) break;
+      chunk.resize(end + 1);
+      std::string out = chunk;
+      if (sync_off_ == 0 && out.compare(0, header_line().size(), header_line()) == 0)
+        out = out.substr(header_line().size());
+      if (!out.empty() && !sd_->append(kSdLog, out, true)) {
+        sd_ok_ = false;
+        sd_error_ = true;
+        sd_checked_ = false;
+        return;
+      }
+      sync_off_ += static_cast<long>(chunk.size());
+      save_sync();
+      continue;
+    }
+    if (sync_k_ == 0) break;
+    --sync_k_;
+    sync_off_ = 0;
+    save_sync();
+  }
+  sd_ok_ = true;
+  sd_error_ = false;
+}
+
+long LogStore::pending_bytes() {
+  if (sync_card_ == "-") {
+    long t = 0;
+    for (int k = 0; k <= cfg::kLogKeepArchives; ++k) {
+      long s = in_.size(archive_name(k));
+      if (s > 0) t += s;
+    }
+    return t;
+  }
+  long t = 0;
+  for (int k = sync_k_; k >= 0; --k) {
+    long s = in_.size(archive_name(k));
+    if (s < 0) continue;
+    t += (k == sync_k_) ? (s - sync_off_) : s;
+  }
+  return t < 0 ? 0 : t;
+}
+
+std::string LogStore::read_all_internal() {
+  std::string all;
+  for (int k = cfg::kLogKeepArchives; k >= 0; --k) {
+    std::string part;
+    if (in_.read(archive_name(k), part)) {
+      // Drop a cut-off tail so it cannot glue onto the next file's first line.
+      size_t end = part.rfind('\n');
+      if (end == std::string::npos) continue;
+      part.resize(end + 1);
+      all += part;
+    }
+  }
+  return all;
+}
+
+std::vector<std::string> LogStore::tail(int n) {
+  std::vector<std::string> lines = eventlog::complete_lines(read_all_internal());
+  std::vector<std::string> out;
+  for (size_t i = lines.size() > static_cast<size_t>(n) ? lines.size() - n : 0; i < lines.size(); ++i)
+    out.push_back(lines[i]);
+  return out;
+}
+
+bool LogStore::export_to_sd(const std::string& name, std::string& msg) {
+  if (!sd_present()) {
+    msg = "No SD card. Put a card in and try again.";
+    return false;
+  }
+  std::string body = header_line();
+  for (const auto& l : eventlog::complete_lines(read_all_internal()))
+    if (l != eventlog::kHeader) body += l + "\n";
+  sd_->remove(name);
+  // Write in pieces so a big log does not need a second copy in memory.
+  const size_t step = 8192;
+  for (size_t i = 0; i < body.size(); i += step) {
+    if (!sd_->append(name, body.substr(i, step), i + step >= body.size())) {
+      msg = "Could not write to the SD card.";
+      return false;
+    }
+  }
+  msg = "Saved " + name + " to the SD card.";
+  return true;
+}
+
+bool LogStore::write_report(const std::string& name, const std::string& text, bool& on_card) {
+  on_card = sd_present();
+  FileSystem& fs = on_card ? *sd_ : in_;
+  fs.remove(name);
+  return fs.append(name, text, true);
+}
+
+std::vector<std::string> LogStore::take_notes() {
+  std::vector<std::string> n;
+  n.swap(notes_);
+  return n;
+}

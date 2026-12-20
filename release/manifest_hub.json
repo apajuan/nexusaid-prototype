@@ -1,0 +1,11 @@
+{
+  "name": "NexusAid hub",
+  "version": "0.1.1",
+  "new_install_prompt_erase": false,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [{ "path": "nexusaid_hub_v0.1.1.bin", "offset": 0 }]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+* Piezo driver boot_100k
+
+.model Q2N5551 NPN(IS=2.511f XTI=3 EG=1.11 VAF=100 BF=242.6 NE=1.249 ISE=2.511f IKF=.3458
++ XTB=1.5 BR=3.197 NC=2 ISC=0 IKR=0 RC=1 CJC=4.883p MJC=.3047 VJC=.75 FC=.5
++ CJE=18.79p MJE=.3416 VJE=.75 TR=1.202n TF=560p ITF=50m VTF=5 XTF=8 RB=10)
+.model D1N4148 D(IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n BV=100 IBV=100u)
+
+Vreg reg 0 3.3
+Rrail reg r1 0.1
+Lrail r1 r2 100.0n
+Vsr r2 v3 0
+Rbase_pd b 0 100000
+Vsb bb b 0
+Rb g bb 1000
+Q1 cq b 0 Q2N5551
+Vsc c cq 0
+Cpz v3 c 20n
+Bpz pz 0 V=v(v3)-v(c)
+Rbz v3 c 1000
+Cl1 v3 0 10u
+Cl2 v3 0 100n
+Rwpu reg g 45000.0
+.tran 1u 2m
+.meas tran ic_boot FIND i(Vsc) AT=1.9m
+.meas tran vb_boot FIND v(b) AT=1.9m
+.control
+run
+wrdata piezo_boot_100k v(c) v(v3) i(Vsc)
+.endc
+.end

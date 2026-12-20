@@ -1,0 +1,44 @@
+* I2C sensor bus, nominal
+
+.model Q2N5551 NPN(IS=2.511f XTI=3 EG=1.11 VAF=100 BF=242.6 NE=1.249 ISE=2.511f IKF=.3458
++ XTB=1.5 BR=3.197 NC=2 ISC=0 IKR=0 RC=1 CJC=4.883p MJC=.3047 VJC=.75 FC=.5
++ CJE=18.79p MJE=.3416 VJE=.75 TR=1.202n TF=560p ITF=50m VTF=5 XTF=8 RB=10)
+.model D1N4148 D(IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n BV=100 IBV=100u)
+
+V3 vdd 0 3.3
+Rrtc vdd hub 4700
+Rsht vdd b 10000
+Rina vdd b 10000
+Chub hub 0 20p
+Rc0 hub n0 0.009
+Cc0 n0 0 7.0p
+Rc1 n0 n1 0.009
+Cc1 n1 0 7.0p
+Rc2 n1 n2 0.009
+Cc2 n2 0 7.0p
+Rc3 n2 n3 0.009
+Cc3 n3 0 7.0p
+Rc4 n3 b 0.009
+Cc4 b 0 7.0p
+Cb b 0 20p
+.model SWM SW(Ron=1 Roff=1G Vt=0.5 Vh=0.1)
+Vm ctl 0 PULSE(0 1 2u 1n 1n 5u 100u)
+Vs ctl2 0 PULSE(0 1 15u 1n 1n 5u 100u)
+S1 hub hd ctl 0 SWM
+Rd1 hd 0 30.0
+S2 b bd ctl2 0 SWM
+Rd2 bd 0 60.0
+.tran 2n 30u
+.meas tran tf_hub TRIG v(hub) VAL=2.3099999999999996 FALL=1 TARG v(hub) VAL=0.9899999999999999 FALL=1
+.meas tran tr_hub TRIG v(hub) VAL=0.9899999999999999 RISE=1 TARG v(hub) VAL=2.3099999999999996 RISE=1
+.meas tran tr_far TRIG v(b) VAL=0.9899999999999999 RISE=1 TARG v(b) VAL=2.3099999999999996 RISE=1
+.meas tran vol_hub FIND v(hub) AT=6u
+.meas tran vol_far_by_hub FIND v(b) AT=6u
+.meas tran vol_slave FIND v(b) AT=19u
+.meas tran vol_slave_at_hub FIND v(hub) AT=19u
+.meas tran vhigh FIND v(hub) AT=13u
+.control
+run
+wrdata i2c_nominal v(hub) v(b)
+.endc
+.end

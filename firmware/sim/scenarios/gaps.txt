@@ -1,0 +1,125 @@
+# The six gaps from the review and how the hub now behaves.
+say Gap 1 the missed-dose alarm ends when the next dose window opens
+start 2026-12-15 06:50:00
+advance_to 07:31
+expect alarm MISSED_DOSE
+advance_to 10:59
+expect alarm MISSED_DOSE
+advance_to 11:01
+expect no-alarm MISSED_DOSE
+say Gap 1 sound (decision 10): 5 min of beeps, then a 15 s alarm every 30 min
+start 2026-12-15 07:29:00
+advance 61
+expect sounding
+advance 5m
+expect silent
+expect alarm MISSED_DOSE
+advance_to 08:00
+advance 5
+expect sounding
+advance 15
+expect silent
+say Gap 2 sound (decision 11): the last dose's reminders stop at midnight, the banner stays
+start 2026-12-15 20:29:00
+advance 61
+advance_to 23:30
+advance 5
+expect sounding
+advance_to 00:00
+advance 5
+expect silent
+advance_to 01:00
+advance 5
+expect silent
+expect alarm MISSED_DOSE
+advance_to 06:01
+expect no-alarm MISSED_DOSE
+say Gap 2 schedule wraps past midnight: late evening dose counts after 00:00
+start 2026-12-15 21:00:00
+show schedule
+press sched.opt.B
+press sched.2.+1h
+press sched.2.+1h
+press sched.2.+1h
+press sched.save
+expect doses 2
+show home
+advance_to 23:31
+expect alarm MISSED_DOSE
+advance_to 00:20
+expect alarm MISSED_DOSE
+wake
+press home.record
+advance 1
+press dlg.record.ok
+advance 2
+expect no-alarm MISSED_DOSE
+say Gap 3 Silence pauses what is sounding; a new alarm still sounds
+start 2026-12-15 09:00:00
+meter add 50
+advance 10
+expect sounding
+press banner.silence
+expect silent
+temp 33 now
+advance 40
+expect alarm TEMP_WARM
+expect sounding
+press banner.silence
+expect silent
+advance 16m
+expect sounding
+say Gap 4 low limit stops at 55 so 54 always alarms
+start 2026-12-15 09:00:00
+show settings
+press glow.-
+press glow.-
+press glow.-
+press glow.-
+press glow.-
+expect text glow.value 55
+press ghigh.-
+press ghigh.-
+press ghigh.-
+press ghigh.-
+press ghigh.-
+press ghigh.-
+press ghigh.-
+press ghigh.-
+expect text ghigh.value 180
+show home
+meter add 54
+advance 10
+expect alarm GLUCOSE_LOW
+say Gap 5 no SD card at first: records go to flash, the card gets all of them later
+start 2026-12-15 09:00:00
+card out
+advance 30
+expect alarm NO_SD
+press home.record
+advance 1
+press dlg.record.ok
+advance 2
+expect injections 1
+card in
+advance 30
+expect no-alarm NO_SD
+expect card_log INJECTION, 1
+expect card_log BOOT 1
+say Gap 6 changing the clock does not change how old a reading is
+start 2026-12-15 09:00:00
+meter add 60
+advance 10
+expect alarm GLUCOSE_LOW
+clock set 2026-12-15 06:00:00
+expect alarm GLUCOSE_LOW
+clock set 2026-12-15 13:00:00
+expect alarm GLUCOSE_LOW
+advance 121m
+expect no-alarm GLUCOSE_LOW
+say Extra: a reading that was already 2 h old when it arrived gives no alarm
+start 2026-12-15 09:00:00
+meter add 50 ago 3h
+advance 10
+expect no-alarm GLUCOSE_LOW
+expect alarm OLD_READING

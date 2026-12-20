@@ -1,0 +1,53 @@
+# Testing plan 2.1, MS1 to MS6.
+say MS1 option A lights one time
+start 2026-12-15 05:00:00
+show schedule
+press sched.opt.A
+press sched.save
+expect doses 1
+show home
+expect text home.dose1 Off
+expect text home.dose2 Off
+say MS2 option B then C
+show schedule
+press sched.opt.B
+press sched.save
+expect doses 2
+press sched.opt.C
+press sched.save
+expect doses 3
+say MS3 Time 1 to 6:30 AM, kept after power off
+press sched.0.-15
+press sched.0.-15
+press sched.save
+expect text sched.msg Saved
+power cycle
+show home
+expect text home.dose0 Later
+show schedule
+screenshot t21_schedule_630
+expect log SCHEDULE_SAVED 4
+say MS4 tap at a dose time
+advance_to 06:30
+show home
+wake
+press home.record
+advance 1
+press dlg.record.ok
+advance 2
+expect text home.dose0 Taken 6:30
+say MS5 a dose passes with no tap
+advance_to 12:31
+expect text home.dose1 Missed
+expect alarm MISSED_DOSE
+say MS6 tap then Undo: dose shows as not taken
+wake
+press home.record
+advance 1
+press dlg.record.ok
+advance 1
+expect no-alarm MISSED_DOSE
+press toast.undo
+advance 2
+expect text home.dose1 Missed
+expect alarm MISSED_DOSE
