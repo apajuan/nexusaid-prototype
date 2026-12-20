@@ -104,7 +104,7 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 | SD CLK and CMD swapped | caught | SD CLK is not wired to GPIO1 | missed |
 | SD breakout VCC not connected | caught | failed: SD has power and ground in the lid | caught |
 | Sensor SDA moved to GPIO48 (the touch bus) | caught | I2C bus on GPIO40/41: SDA (GPIO40) has no pull-up resistor | caught |
-| Rocker switch wired from 5 V to ground | caught | failed: switch on: the hub gets 5 V through the USB-C lead and starts | caught |
+| Rocker switch wired from 5 V to ground | caught | Short circuit: PWR 5 V output is wired straight to ground | caught |
 | IP5306 BAT+ wired before the shunt (INA219 bypassed) | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 0 mA (+ means discharging) | caught |
 | USB-C power lead to the hub missing | caught | failed: switch on: the hub gets 5 V through the USB-C lead and starts | caught |
 | 3 m hinge cable and 47k pull-ups (too slow for I2C) | caught | I2C bus on GPIO40/41: SDA rise time 6504 ns is over the 1000 ns limit | caught |

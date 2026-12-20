@@ -175,6 +175,7 @@ value_ohm = 1000
 
 [parts.C_BZ1]
 what = "10 uF ceramic or electrolytic, 3V3 to GND at the buzzer driver (spice: rail dips to 2.95 V without it)"
+where = "lid protoboard"
 value_uf = 10
 [parts.C_BZ1.pins]
 "1" = { net = "+3V3", kind = "passive" }
@@ -182,6 +183,7 @@ value_uf = 10
 
 [parts.C_BZ2]
 what = "100 nF ceramic, 3V3 to GND at the buzzer driver"
+where = "lid protoboard"
 value_uf = 0.1
 [parts.C_BZ2.pins]
 "1" = { net = "+3V3", kind = "passive" }

@@ -23,8 +23,8 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 | Q1 | 2N5551 NPN transistor | lid protoboard |
 | BZ1 | Passive piezo buzzer, 12 mm, 3-24 V, about 2.7-4 kHz resonance | lid protoboard |
 | R_BZ | 1k across the piezo: empties its charge when the transistor turns off | lid protoboard |
-| C_BZ1 | 10 uF ceramic or electrolytic, 3V3 to GND at the buzzer driver (spice: rail dips to 2.95 V without it) |  |
-| C_BZ2 | 100 nF ceramic, 3V3 to GND at the buzzer driver |  |
+| C_BZ1 | 10 uF ceramic or electrolytic, 3V3 to GND at the buzzer driver (spice: rail dips to 2.95 V without it) | lid protoboard |
+| C_BZ2 | 100 nF ceramic, 3V3 to GND at the buzzer driver | lid protoboard |
 | BAT | 3 x 18650 protected cells in parallel (holder) | base floor |
 | F1 | T4A slow-blow fuse in an inline holder | base, on the battery lead |
 | SHUNT | INA219 module shunt (0.1 ohm, on the INA219 board) | base, on the INA219 board |
@@ -78,7 +78,7 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 
 ## Notes
 
-- Piezo driver: GPIO4 -> 1k -> 2N5551 base, 100k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. A magnetic buzzer would need a 1N4148 across it instead of the 1k.
+- Piezo driver: GPIO4 -> 1k -> 2N5551 base, 10k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. A magnetic buzzer would need a 1N4148 across it instead of the 1k.
 - The DS3231 module (ZS-042) has a 200 ohm resistor and diode that try to charge the coin cell. At 3.3 V no current flows into the cell (see hardware/results), but removing that resistor is still the safe choice with a non-rechargeable CR2032.
 - microSD: 1-bit SD mode. D3 must be pulled up at power-on or the card starts in SPI mode. D1 and D2 are pulled up so they do not float.
 - The switch is on the 5 V side: the battery keeps charging while the kit is switched off.

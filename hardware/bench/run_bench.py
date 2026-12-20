@@ -191,6 +191,10 @@ MUTATIONS = [
 def first_fail(out):
     """The clearest reason: a wiring fault the board model found, else the first failed check."""
     fails = [line[len("- FAIL: "):] for line in out.splitlines() if line.startswith("- FAIL: ")]
+    faults = [f[len("wiring fault: "):] for f in fails if f.startswith("wiring fault: ")]
+    shorts = [f for f in faults if f.startswith("Short circuit")]
+    if shorts:
+        return shorts[0]
     power = out.split("## Buzzer at power-up")[0]
     for line in power.splitlines():  # no power explains everything after it
         if line.startswith("- FAIL: ") and "wiring fault" not in line:

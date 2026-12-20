@@ -413,7 +413,7 @@ def write_docs(d, fw, out_dir):
         for i, wire in enumerate(c["wires"], 1):
             w.append(f"| {wire.get('pin', i)} | {wire['signal']} | {wire['a'] if c['from'] == 'lid' else wire['b']} | {wire['b'] if c['from'] == 'lid' else wire['a']} |")
     w += ["", "## Notes", "",
-          "- Piezo driver: GPIO4 -> 1k -> 2N5551 base, 100k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. "
+          "- Piezo driver: GPIO4 -> 1k -> 2N5551 base, 10k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. "
           "A magnetic buzzer would need a 1N4148 across it instead of the 1k.",
           "- The DS3231 module (ZS-042) has a 200 ohm resistor and diode that try to charge the coin cell. At 3.3 V no current flows into the cell "
           "(see hardware/results), but removing that resistor is still the safe choice with a non-rechargeable CR2032.",
