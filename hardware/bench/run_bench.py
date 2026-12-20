@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Virtual bench: run the real hub drivers against the wiring, then break the
+wiring on purpose and check the bench notices.
+
+    python3 hardware/bench/run_bench.py          build, run, write RESULTS.md
+    python3 hardware/bench/run_bench.py --quick  skip the broken-wiring runs
+
+Needs g++ (C++17) and Python 3.11+. Exit code 0 only if the real design passes
+every check and every planted mistake is caught.
+"""
+import copy
+import os
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "hardware"))
+import check_design as cd  # noqa: E402
+import export_netlist  # noqa: E402
+
+FW = os.path.join(ROOT, "firmware")
+SOURCES = [
+    os.path.join(HERE, "bench_main.cpp"),
+    os.path.join(HERE, "virtual_board.cpp"),
+    *(os.path.join(FW, "hal", "esp", f) for f in ("esp_i2c.cpp", "esp_sensors.cpp", "esp_outputs.cpp", "esp_storage.cpp")),
+    os.path.join(FW, "hal", "common", "posix_fs.cpp"),
+    *sorted(os.path.join(FW, "app", f) for f in os.listdir(os.path.join(FW, "app")) if f.endswith(".cpp")),
+]
+INCLUDES = [os.path.join(HERE, "fake_idf"), HERE, *(os.path.join(FW, p) for p in ("app", "hal", "hal/esp", "hal/common"))]
+
+
+def build(out):
+    cmd = ["g++", "-std=c++17", "-O1", "-Wall", "-Wno-unused-function", *(f"-I{i}" for i in INCLUDES), *SOURCES, "-o", out]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr)
+        sys.exit("bench build failed")
+
+
+def run(binary, design, tmp):
+    path = os.path.join(tmp, "netlist.txt")
+    with open(path, "w") as f:
+        f.write(export_netlist.export(design))
+    r = subprocess.run([binary, path], capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout
+
+
+# ---------------------------------------------------------------- planted mistakes
+# Each one is a mistake that is easy to make with a soldering iron. The bench
+# must fail on every one. Pins are named as in design.toml.
+
+def pin(d, part, p, net):
+    d["parts"][part]["pins"][p]["net"] = net
+
+
+def hinge(d, pin_no, a, b):
+    for w in d["cables"]["HINGE"]["wires"]:
+        if w["pin"] == pin_no:
+            w["a"], w["b"] = a, b
+
+
+def m_swap_sda_scl_hinge(d):
+    hinge(d, 3, "SDA_S", "SCL_B")
+    hinge(d, 5, "SCL_S", "SDA_B")
+
+
+def m_hinge_no_3v3(d):
+    hinge(d, 1, "NC", "NC")
+
+
+def m_sht_no_gnd(d):
+    pin(d, "SHT31", "GND", "NC")
+
+
+def m_base_on_5v(d):
+    pin(d, "SHT31", "VIN", "+5V_BASE")
+    pin(d, "INA219", "VCC", "+5V_BASE")
+
+
+def m_rtc_on_5v(d):
+    pin(d, "RTC", "VCC", "+5V_HUB")
+
+
+def m_sht_adr_high(d):
+    pin(d, "SHT31", "ADR", "+3V3_BASE")
+
+
+def m_ina_reversed(d):
+    pin(d, "INA219", "VIN+", "VBAT_SENSED")
+    pin(d, "INA219", "VIN-", "VBAT_FUSED")
+
+
+def m_ina_same_side(d):
+    pin(d, "INA219", "VIN-", "VBAT_FUSED")
+
+
+def m_no_base_pulldown(d):
+    del d["parts"]["R_BPD"]
+
+
+def m_100k_pulldown(d):
+    d["parts"]["R_BPD"]["value_ohm"] = 100000
+
+
+def m_no_piezo_resistor(d):
+    del d["parts"]["R_BZ"]
+
+
+def m_no_buzzer_caps(d):
+    del d["parts"]["C_BZ1"]
+
+
+def m_q1_ce_swapped(d):
+    pin(d, "Q1", "C", "GND")
+    pin(d, "Q1", "E", "BUZ_C")
+
+
+def m_buzzer_wrong_gpio(d):
+    pin(d, "HUB", "GPIO4", "NC")
+    d["parts"]["HUB"]["pins"]["GPIO2"]["net"] = "BUZ_DRV"
+
+
+def m_no_sd_d3_pullup(d):
+    del d["parts"]["R_SDD3"]
+
+
+def m_sd_clk_cmd_swapped(d):
+    pin(d, "SD", "CLK", "SD_CMD")
+    pin(d, "SD", "CMD", "SD_CLK")
+
+
+def m_sd_no_power(d):
+    pin(d, "SD", "VCC", "NC")
+
+
+def m_sensor_on_touch_pins(d):
+    pin(d, "HUB", "GPIO40", "NC")
+    d["parts"]["HUB"]["pins"]["GPIO40"] = {"net": "NC", "kind": "gpio"}
+    d["parts"]["HUB"]["pins"]["GPIO48"] = {"net": "SDA_S", "kind": "gpio"}
+
+
+def m_switch_on_ground(d):
+    pin(d, "SW1", "2", "GND")
+
+
+def m_shunt_bypassed(d):
+    pin(d, "PWR", "BAT+", "VBAT_FUSED")
+
+
+def m_usb_lead_missing(d):
+    del d["cables"]["USBC_LEAD"]
+
+
+def m_long_thin_cable(d):
+    d["cables"]["HINGE"]["length_m"] = 3.0
+    d["cables"]["HINGE"]["pf_per_m"] = 150
+    for p in ("RTC", "SHT31", "INA219"):
+        d["parts"][p]["pullup_ohm"] = 47000
+
+
+MUTATIONS = [
+    ("SDA and SCL swapped in the 6-pin hinge plug", m_swap_sda_scl_hinge),
+    ("3V3 wire left out of the hinge cable", m_hinge_no_3v3),
+    ("SHT31 GND not connected", m_sht_no_gnd),
+    ("SHT31 and INA219 fed from 5 V instead of 3V3", m_base_on_5v),
+    ("DS3231 fed from the hub's 5 V", m_rtc_on_5v),
+    ("SHT31 ADR tied to 3V3 instead of GND (address 0x45)", m_sht_adr_high),
+    ("INA219 VIN+ and VIN- swapped", m_ina_reversed),
+    ("INA219 VIN- on the same side of the shunt as VIN+", m_ina_same_side),
+    ("Buzzer transistor base pull-down left out", m_no_base_pulldown),
+    ("Buzzer pull-down 100k instead of 10k", m_100k_pulldown),
+    ("1k across the piezo left out", m_no_piezo_resistor),
+    ("10 uF capacitor at the buzzer left out", m_no_buzzer_caps),
+    ("2N5551 put in backwards (collector and emitter swapped)", m_q1_ce_swapped),
+    ("Buzzer wire on GPIO2 instead of GPIO4", m_buzzer_wrong_gpio),
+    ("SD D3 pull-up left out", m_no_sd_d3_pullup),
+    ("SD CLK and CMD swapped", m_sd_clk_cmd_swapped),
+    ("SD breakout VCC not connected", m_sd_no_power),
+    ("Sensor SDA moved to GPIO48 (the touch bus)", m_sensor_on_touch_pins),
+    ("Rocker switch wired from 5 V to ground", m_switch_on_ground),
+    ("IP5306 BAT+ wired before the shunt (INA219 bypassed)", m_shunt_bypassed),
+    ("USB-C power lead to the hub missing", m_usb_lead_missing),
+    ("3 m hinge cable and 47k pull-ups (too slow for I2C)", m_long_thin_cable),
+]
+
+
+def first_fail(out):
+    """The clearest reason: a wiring fault the board model found, else the first failed check."""
+    fails = [line[len("- FAIL: "):] for line in out.splitlines() if line.startswith("- FAIL: ")]
+    power = out.split("## Buzzer at power-up")[0]
+    for line in power.splitlines():  # no power explains everything after it
+        if line.startswith("- FAIL: ") and "wiring fault" not in line:
+            return "failed: " + line[len("- FAIL: "):]
+    faults = [f[len("wiring fault: "):] for f in fails if f.startswith("wiring fault: ")]
+    if faults:
+        return faults[0]
+    return ("failed: " + fails[0]) if fails else ""
+
+
+def static_catches(d):
+    try:
+        rep = cd.run_checks(d, cd.read_firmware_pins())
+        return bool(rep.failed())
+    except Exception:  # a planted mistake can break the rule checker's assumptions
+        return True
+
+
+def main():
+    quick = "--quick" in sys.argv
+    with open(os.path.join(ROOT, "hardware", "design.toml"), "rb") as f:
+        design = tomllib.load(f)
+    with tempfile.TemporaryDirectory() as tmp:
+        binary = os.path.join(tmp, "bench")
+        build(binary)
+        code, out = run(binary, design, tmp)
+        print(out)
+        rows = []
+        if not quick:
+            for name, fn in MUTATIONS:
+                d = copy.deepcopy(design)
+                fn(d)
+                c, o = run(binary, d, tmp)
+                rows.append((name, c != 0, first_fail(o), static_catches(d)))
+    caught = sum(1 for r in rows if r[1])
+    lines = ["# Virtual bench results", "",
+             "Written by `hardware/bench/run_bench.py`. Do not edit by hand.", "",
+             "The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_outputs.cpp`, "
+             "`esp_storage.cpp`) run against a model of every part, wired exactly as `hardware/design.toml` says. "
+             "See `hardware/bench/README.md` for what is modelled and what is not.", "",
+             "## The real wiring", "", out.strip(), ""]
+    if rows:
+        lines += ["## Planted wiring mistakes", "",
+                  f"**{caught} of {len(rows)} caught.** Each row is the real design with one mistake put in on purpose. "
+                  "The bench must fail on every one; the last column says whether the older rule check "
+                  "(`check_design.py`) also catches it.", "",
+                  "| Mistake | Bench | First thing the bench reports | Rule check |", "| --- | --- | --- | --- |"]
+        for name, ok, why, st in rows:
+            lines.append(f"| {name} | {'caught' if ok else 'MISSED'} | {why.replace('|', '/')} | {'caught' if st else 'missed'} |")
+        lines.append("")
+    with open(os.path.join(HERE, "RESULTS.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    if rows:
+        print(f"{caught} of {len(rows)} planted wiring mistakes caught")
+        for name, ok, why, _ in rows:
+            print(("  caught  " if ok else "  MISSED  ") + name + (f"  -> {why}" if ok else ""))
+    return 0 if code == 0 and caught == len(rows) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

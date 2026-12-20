@@ -53,6 +53,7 @@ if [ $QUICK = 0 ]; then
 fi
 step "Log tool tests" python3 -m unittest discover -s tools -q
 step "Wiring checks" bash -c "python3 hardware/check_design.py -q && python3 -m unittest discover -s hardware -q"
+step "Virtual bench (drivers against the wiring)" bash -c "python3 hardware/bench/run_bench.py | tail -1"
 if command -v ngspice >/dev/null; then
   step "Circuit simulations (ngspice)" bash -c "python3 hardware/spice/sim.py | tail -1"
 else

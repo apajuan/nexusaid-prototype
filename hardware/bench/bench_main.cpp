@@ -1,0 +1,257 @@
+// Virtual bench run: the real hub drivers (hal/esp/esp_i2c.cpp,
+// esp_sensors.cpp, esp_outputs.cpp, esp_storage.cpp) against the wiring in
+// hardware/design.toml. Usage: bench <netlist.txt>
+//
+// Prints one PASS/FAIL line per check and exits 0 only if all pass.
+#include <cmath>
+#include <cstdio>
+#include <set>
+#include <string>
+
+#include "board_zx7d00ce01.h"
+#include "esp_i2c.h"
+#include "esp_outputs.h"
+#include "esp_sensors.h"
+#include "esp_storage.h"
+#include "sound_patterns.h"
+#include "virtual_board.h"
+
+namespace {
+int g_pass = 0, g_fail = 0;
+std::string g_section;
+
+void section(const char* s) {
+  g_section = s;
+  printf("\n## %s\n\n", s);
+}
+bool check(bool ok, const std::string& what) {
+  printf("- %s: %s\n", ok ? "PASS" : "FAIL", what.c_str());
+  (ok ? g_pass : g_fail)++;
+  return ok;
+}
+void note(const std::string& what) { printf("- Note: %s\n", what.c_str()); }
+std::string f(const char* fmt, double a = 0, double b = 0, double c = 0) {
+  char buf[200];
+  snprintf(buf, sizeof buf, fmt, a, b, c);
+  return buf;
+}
+std::string hexlist(const std::vector<uint8_t>& v) {
+  std::string s;
+  for (auto a : v) {
+    char b[8];
+    snprintf(b, sizeof b, "0x%02X ", a);
+    s += b;
+  }
+  return s.empty() ? "nothing" : s.substr(0, s.size() - 1);
+}
+// Faults the board model raised since the last call become FAIL lines.
+void faults_so_far() {
+  for (auto& m : vb::board().faults()) check(false, "wiring fault: " + m);
+  vb::board().clear_faults();
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+  vb::Board& B = vb::board();
+  if (argc < 2 || !B.load(argv[1])) {
+    fprintf(stderr, "usage: bench netlist.txt\n");
+    return 2;
+  }
+
+  // ---------------------------------------------------------------- power
+  section("Power-up");
+  B.switch_on = true;
+  B.evaluate();
+  check(B.hub_on(), "switch on: the hub gets 5 V through the USB-C lead and starts");
+  double v33 = B.volts("+3V3");
+  for (const char* mod : {"RTC", "SD"}) {
+    const vb::Part* p = B.part(mod);
+    if (p) check(B.powered(*p), std::string(mod) + " has power and ground in the lid");
+  }
+  for (auto* p : B.parts_of("sht31_module")) check(B.powered(*p), p->name + " has power and ground through the hinge cable");
+  for (auto* p : B.parts_of("ina219_module")) check(B.powered(*p), p->name + " has power and ground through the hinge cable");
+  (void)v33;
+  B.switch_on = false;
+  B.evaluate();
+  check(!B.hub_on(), "switch off: the hub goes dark");
+  B.switch_on = true;
+  B.evaluate();
+  faults_so_far();
+
+  // ---------------------------------------------------------------- buzzer at boot
+  section("Buzzer at power-up (before the firmware drives GPIO4)");
+  {
+    vb::BuzzerCheck c = B.buzzer(board::kPiezoGpio);
+    check(c.found, "GPIO" + std::to_string(board::kPiezoGpio) + " reaches a transistor stage");
+    check(c.boot_silent, f("with GPIO4's weak pull-up on, the base sits at %.2f V (transistor stays off below 0.6 V)", c.boot_base_v));
+  }
+
+  // ---------------------------------------------------------------- bring-up, same calls as main/main.cpp
+  section("Firmware bring-up (same calls and pins as main/main.cpp)");
+  I2cBus sensor_bus;
+  check(sensor_bus.begin(board::kSensorI2cPort, board::kSensorSda, board::kSensorScl, board::kSensorI2cHz, false),
+        f("sensor I2C bus on GPIO%.0f (SDA) and GPIO%.0f (SCL), %.0f kHz", board::kSensorSda, board::kSensorScl,
+          board::kSensorI2cHz / 1000.0));
+  {
+    vb::I2cHealth h = B.i2c_health(board::kSensorSda, board::kSensorScl, board::kSensorI2cHz, false);
+    check(h.ok, h.ok ? f("bus idles at %.2f V with %.0f ohm of pull-up in total", h.high_v, h.pull_r)
+                     : "bus electrical check: " + h.why);
+    check(h.rise_ns <= 1000, f("rise time %.0f ns with %.0f pF on the line (100 kHz limit 1000 ns)", h.rise_ns, h.cap_pf));
+    check(h.sink_ma <= 3, f("the ESP32 sinks %.2f mA to pull a line low (I2C limit 3 mA)", h.sink_ma));
+  }
+  std::vector<uint8_t> found = sensor_bus.scan();
+  std::vector<uint8_t> want = {board::kIna219Addr, board::kSht31Addr, board::kAt24c32Addr, board::kDs3231Addr};
+  std::sort(want.begin(), want.end());
+  check(found == want, "I2C scan finds " + hexlist(found) + " (expected " + hexlist(want) + ")");
+  Sht31 sht;
+  Ds3231 rtc;
+  Ina219 ina;
+  sht.attach(sensor_bus, board::kSht31Addr);
+  rtc.attach(sensor_bus, board::kDs3231Addr);
+  ina.attach(sensor_bus, board::kIna219Addr, board::kIna219ShuntOhm);
+  PiezoSound piezo;
+  check(piezo.begin(board::kPiezoGpio), f("piezo PWM set up on GPIO%.0f", board::kPiezoGpio));
+  SdCard sd;
+  sd.begin();
+  faults_so_far();
+
+  // ---------------------------------------------------------------- RTC
+  section("DS3231 clock (driver: Ds3231)");
+  {
+    Civil c;
+    bool lost = false;
+    bool ok = rtc.read(c, lost);
+    check(ok, "a new module answers a time read");
+    check(ok && lost, "a new module reports 'lost power' (OSF), so the hub asks for the time");
+    Civil set;
+    set.year = 2026, set.month = 12, set.day = 20, set.hour = 21, set.minute = 30, set.second = 0;
+    check(rtc.write(set), "setting 2026-12-20 21:30:00 is acknowledged");
+    B.advance_ms(61000);
+    ok = rtc.read(c, lost);
+    check(ok && !lost && c.year == 2026 && c.month == 12 && c.day == 20 && c.hour == 21 && c.minute == 31 && c.second == 1,
+          f("61 s later it reads %02.0f:%02.0f:%02.0f and the lost-power flag is clear", c.hour, c.minute, c.second));
+    B.unplugged.insert("USBC_LEAD");
+    B.evaluate();
+    B.advance_ms(3600 * 1000);
+    B.unplugged.erase("USBC_LEAD");
+    B.evaluate();
+    ok = rtc.read(c, lost);
+    check(ok && c.hour == 22 && c.minute == 31, f("after an hour unplugged (coin cell) it reads %02.0f:%02.0f", c.hour, c.minute));
+  }
+  faults_so_far();
+
+  // ---------------------------------------------------------------- SHT31
+  section("SHT31 temperature through the hinge cable (driver: Sht31)");
+  for (double t : {5.0, 2.0, 8.0, 30.0, -2.0}) {
+    B.temp_c = t;
+    float c = 0, rh = 0;
+    bool ok = sht.read(c, rh);
+    check(ok && std::fabs(c - t) < 0.05, f("pen holder at %.1f C: firmware reads %.2f C", t, c));
+  }
+  faults_so_far();
+
+  // ---------------------------------------------------------------- INA219
+  section("INA219 battery current and voltage (driver: Ina219)");
+  {
+    struct Case {
+      const char* load;
+      bool charging;
+      double pack;
+    } cases[] = {{"screen_on", false, 3.7}, {"screen_dim", false, 3.7}, {"screen_off", false, 3.3}, {"screen_on", true, 3.9}};
+    for (auto& k : cases) {
+      B.load_case = k.load;
+      B.charging = k.charging;
+      B.pack_v = k.pack;
+      B.evaluate();
+      double want_ma = B.pack_current_a() * 1000;
+      float bus_v = 0, ma = 0;
+      bool ok = ina.read(bus_v, ma);
+      std::string what = k.charging ? f("charging at %.1f A", -want_ma / 1000) : std::string(k.load) + f(", pack at %.1f V", k.pack);
+      check(ok && std::fabs(ma - want_ma) < std::max(5.0, std::fabs(want_ma) * 0.02) && ((ma > 0) == (want_ma > 0)),
+            what + f(": pack current %.0f mA, firmware reads %.0f mA (+ means discharging)", want_ma, ma));
+      check(ok && std::fabs(bus_v - k.pack) < 0.35, what + f(": firmware reads the pack at %.3f V", bus_v));
+    }
+    B.load_case = "screen_on";
+    B.charging = false;
+    B.pack_v = 3.7;
+  }
+  faults_so_far();
+
+  // ---------------------------------------------------------------- hinge unplug and replug
+  section("Hinge cable unplugged and plugged back");
+  {
+    B.unplugged.insert("HINGE");
+    B.evaluate();
+    float c, rh, v, ma;
+    Civil t;
+    bool lost;
+    check(!sht.read(c, rh) && !ina.read(v, ma), "with the 6-pin cable out, SHT31 and INA219 reads fail (no crash, no stale value)");
+    check(rtc.read(t, lost), "the clock in the lid still answers");
+    B.unplugged.erase("HINGE");
+    B.evaluate();
+    B.temp_c = 4.0;
+    bool ok_t = sht.read(c, rh);
+    bool ok_b = ina.read(v, ma);
+    check(ok_t && std::fabs(c - 4.0) < 0.05 && ok_b && ma > 0, f("plugged back: reads resume (%.2f C, %.0f mA)", c, ma));
+  }
+  faults_so_far();
+
+  // ---------------------------------------------------------------- buzzer
+  section("Piezo buzzer (driver: PiezoSound, LEDC on GPIO4)");
+  {
+    vb::BuzzerCheck c = B.buzzer(board::kPiezoGpio);
+    check(c.audible, c.audible ? f("driver stage complete: GPIO4 gives %.1f mA, base gets %.1f mA, piezo swings %.1f V", c.gpio_ma,
+                                   c.base_ma, c.piezo_vpp)
+                               : "driver stage: " + c.why);
+    for (AlarmLevel lvl : {AlarmLevel::High, AlarmLevel::Medium, AlarmLevel::Low}) {
+      B.clear_tones();
+      int n = 0;
+      const ToneStep* steps = sound::pattern(lvl, n);
+      piezo.play(lvl);
+      int64_t t0 = B.now_us / 1000;
+      for (int ms = 0; ms <= sound::pattern_ms(lvl) + 50; ms += 1) {
+        piezo.poll(B.now_us / 1000);
+        B.advance_ms(1);
+      }
+      // Compare what the buzzer did with the pattern, step by step.
+      std::vector<vb::ToneEvent> ev;
+      for (auto& e : B.tones())
+        if (e.gpio == board::kPiezoGpio) ev.push_back(e);
+      bool ok = static_cast<int>(ev.size()) >= n;
+      int64_t expect_t = t0;
+      for (int i = 0; ok && i < n; ++i) {
+        ok = ev[i].hz == steps[i].hz && (steps[i].hz == 0 || ev[i].audible) && std::llabs(ev[i].t_ms - expect_t) <= 1;
+        expect_t += steps[i].ms;
+      }
+      ok = ok && ev.back().hz == 0;
+      check(ok, std::string(level_name(lvl)) + f(" alarm: buzzer plays all %.0f steps at the right pitch and timing, then stops", n));
+    }
+  }
+  faults_so_far();
+
+  // ---------------------------------------------------------------- SD
+  section("microSD card (driver: SdCard, 1-bit SD mode)");
+  {
+    B.now_us += 20LL * 1000000;  // past the retry timer
+    bool ok = sd.check();
+    check(ok && sd.mounted(), f("card mounts on CLK GPIO%.0f, CMD GPIO%.0f, D0 GPIO%.0f", board::kSdClk, board::kSdCmd, board::kSdD0));
+  }
+  faults_so_far();
+
+  // ---------------------------------------------------------------- pins
+  section("Pins: firmware and wiring agree");
+  {
+    std::set<int> fw = B.firmware_gpios, wired = B.hub_wired_gpios();
+    std::string missing, unused;
+    for (int g : fw)
+      if (!wired.count(g)) missing += " GPIO" + std::to_string(g);
+    for (int g : wired)
+      if (!fw.count(g)) unused += " GPIO" + std::to_string(g);
+    check(missing.empty(), missing.empty() ? "every pin the firmware drives is wired" : "firmware drives unwired pins:" + missing);
+    check(unused.empty(), unused.empty() ? "every wired pin is used by the firmware" : "wired pins the firmware never sets up:" + unused);
+  }
+  faults_so_far();
+
+  printf("\n%d of %d bench checks pass\n", g_pass, g_pass + g_fail);
+  return g_fail ? 1 : 0;
+}
