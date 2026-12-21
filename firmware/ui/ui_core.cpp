@@ -73,7 +73,7 @@ void more_cb(lv_event_t*) { open_alarm_list(); }
 void setup_cb(lv_event_t*) { show(Screen::Settings); }
 
 // How a "you need to set something up" notice looks (see set_setup_style).
-int g_setup_style = 1;
+int g_setup_style = 2;  // Apa chose 21 Dec 2026: power-on prompt + tagged banner
 
 bool is_setup(const ActiveAlarm& a) { return a.c.kind == AlarmKind::ClockNotSet; }
 void undo_cb(lv_event_t*) {
@@ -395,6 +395,7 @@ void init(Hub& hub, SelfTest& st) {
   Frame& f = F();
   g_ctx.hub = &hub;
   g_ctx.st = &st;
+  reset_setup_prompt();
   f.scr = lv_screen_active();
   lv_obj_set_style_bg_color(f.scr, lv_color_hex(col::kBg), 0);
   lv_obj_set_style_text_color(f.scr, lv_color_hex(col::kText), 0);

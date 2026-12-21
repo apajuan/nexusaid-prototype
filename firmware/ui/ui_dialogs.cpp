@@ -95,8 +95,18 @@ void open_message(const std::string& title, const std::string& text) {
   dlg_button(b, "OK", true, 160, LV_ALIGN_BOTTOM_RIGHT, 0, close_cb, "dlg.ok");
 }
 
+bool g_prompt_shown = false;
+void reset_setup_prompt() { g_prompt_shown = false; }
+
 void maybe_setup_prompt() {
-  if (setup_style() != 3 || ctx().hub->clock_valid()) return;
+  // Once per power-on, only if the clock is not set, and never over an
+  // urgent alarm (its banner must stay in view).
+  bool& shown = g_prompt_shown;
+  Hub& hub = *ctx().hub;
+  if (shown || hub.clock_valid() || dialog_open()) return;
+  const ActiveAlarm* top = hub.alarms().top();
+  if (top && (top->c.level == AlarmLevel::High || top->c.level == AlarmLevel::Medium)) return;
+  shown = true;
   lv_obj_t* b = open_box(Dlg::Message, 600, 300);
   lv_obj_t* ic = label(b, f_32(), col::kInfo, LV_SYMBOL_SETTINGS);
   lv_obj_set_pos(ic, 0, 0);

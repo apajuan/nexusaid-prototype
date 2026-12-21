@@ -169,6 +169,7 @@ void main_task(void*) {
   g_rt->step();
   ui::refresh();
   ui::play_splash();  // opening animation; the hub runs underneath it
+  if (!ui::splash_playing()) ui::maybe_setup_prompt();  // else it comes when the animation ends
   lv_timer_handler();
 
   // R6.1: hold a finger on the screen while switching on (3 s) to open the

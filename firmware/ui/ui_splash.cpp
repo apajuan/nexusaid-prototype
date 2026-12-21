@@ -135,7 +135,10 @@ void anim_exec(void*, int32_t v) {
   if (S.ov) frame(v);
 }
 
-void anim_done(lv_anim_t*) { destroy(); }
+void anim_done(lv_anim_t*) {
+  destroy();
+  maybe_setup_prompt();  // "Set the time first", if the clock was lost
+}
 
 void fade_out_now() {
   if (!S.ov || S.ending) return;
@@ -171,7 +174,7 @@ lv_obj_t* plain(lv_obj_t* parent) {
 
 void play_splash() {
   if (S.ov) return;
-  if (urgent_alarm()) return;  // never cover an alarm
+  if (urgent_alarm()) return;  // never cover an alarm (no prompt either then)
   S.ov = plain(lv_layer_top());
   lv_obj_set_size(S.ov, kW, kH);
   lv_obj_set_style_bg_color(S.ov, lv_color_hex(col::kBar), 0);

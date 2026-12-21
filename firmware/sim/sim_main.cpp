@@ -671,22 +671,29 @@ int main(int argc, char** argv) {
 
   if (!script.empty() || do_shots) S.splash = false;
   if (do_setup) {
-    // The "Set the time" notice in each of its three looks, clock not set.
+    // The "Set the time" notice: the power-on prompt and both banner looks.
     S.headless = true;
     S.splash = false;
     sim::world().rtc_lost_power = true;
     int rc = 0;
-    for (int style = 1; style <= 3; ++style) {
+    // Power-on as on the board: animation, then the prompt.
+    S.splash = true;
+    build_runtime("poweron");
+    for (int k = 0; k < 300; ++k) {
+      sim::world().mono += 10;
+      lv_timer_handler();
+    }
+    screenshot("setup_prompt");
+    ui::close_dialogs();
+    lv_obj_clean(lv_layer_top());
+    lv_obj_clean(lv_screen_active());
+    S.rt.reset();
+    S.splash = false;
+    for (int style = 1; style <= 2; ++style) {
       ui::set_setup_style(style);
       build_runtime("poweron");
-      ui::maybe_setup_prompt();
       advance(3000);
       char n[32];
-      if (style == 3) {
-        screenshot("setup_style3_prompt");
-        ui::close_dialogs();
-        advance(1000);
-      }
       snprintf(n, sizeof n, "setup_style%d", style);
       if (!screenshot(n)) rc = 1;
       ui::close_dialogs();

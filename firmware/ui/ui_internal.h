@@ -37,6 +37,7 @@ void open_passkey_pad();
 void open_pair_list();
 void open_message(const std::string& title, const std::string& text);
 bool dialog_open();
+void reset_setup_prompt();  // a new power-on may prompt again
 void dialogs_refresh();
 
 // Height available to the screen right now (smaller when the banner shows).
