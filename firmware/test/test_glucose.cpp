@@ -84,6 +84,13 @@ TEST_CASE("U13 SFLOAT parsing and unit conversion") {
   REQUIRE(parse_glucose_measurement(c.data(), c.size(), m));
   CHECK(m.is_control());
 
+  // Control marked only by sample location 0x4 ("control solution"), type left as blood.
+  auto c2 = build_glucose_measurement(55, t, 105, false);
+  c2[c2.size() - 1] = static_cast<uint8_t>((0x4 << 4) | 0x1);
+  REQUIRE(parse_glucose_measurement(c2.data(), c2.size(), m));
+  CHECK(m.type == 0x01);
+  CHECK(m.is_control());
+
   // A real-world style packet with status annunciation and context flag.
   const uint8_t raw[] = {0x1B, 0x37, 0x00, 0xEA, 0x07, 12, 15, 7, 4, 12, 0x00, 0x00,
                          0x76, 0xB0, 0x11, 0x00, 0x00};

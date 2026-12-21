@@ -12,7 +12,7 @@ measure.
 
 You need: the hub, a USB-C cable to the PC, a multimeter, the sensor
 modules, the hinge cable, the battery pack with the IP5306 board, a phone
-with a sound meter app, and the Contour Next One with control solution.
+with a sound meter app, and the Accu-Chek Instant with control solution.
 
 ## Before you start
 
@@ -82,19 +82,32 @@ Run from the pack and IP5306 through the switch. Read the current with
 - Put the measured values into `current_5v_ma` in `hardware/design.toml` and
   run `python3 hardware/spice/sim.py` for a new runtime estimate.
 
-## 4. Pair the Contour Next One
+## 4. Pair the Accu-Chek Instant
 
-Settings > Glucose meter > Pair meter. On the meter: turn it off, then hold OK until the
-blue light flashes (check the meter's manual). Type the 6-digit PIN shown on
-the meter.
+The group bought the Accu-Chek Instant (21 Dec 2026). It pairs with one
+device at a time. Pairing it to the hub unpairs it from any phone app
+(mySugr), and the other way round.
+
+Settings > Glucose meter > Pair meter. On the meter: turn it off, then hold
+the bottom button until the Bluetooth symbol flashes (Roche quick reference
+guide). The hub lists it as "Accu-Chek, serial ..." (it advertises as
+"meter+<serial>"). Tap it, then type the 6-digit PIN printed on the label
+on the back of the meter. The Instant does not show the PIN on its screen.
 
 - Paired? ______
 - A blood test (finger prick, with consent) arrives on the hub? Time from
   result to hub: ______ s
 - A control solution test arrives and is marked Control? ______
+  The hub treats a record as control if the meter marks it as type
+  "control solution" or location "control solution". Tidepool's uploader
+  also skips Accu-Chek records of type 4 ("unlisted values"). The hub does
+  not skip those yet. If a control test shows up as a normal reading, or
+  does not arrive at all, write down what the hub log shows and tell Apa.
   If control results do not arrive over Bluetooth, testing plan 1.1 needs
-  finger-prick tests. Tell Apa.
+  finger-prick tests.
 - Turn Test mode on, do a control test: alarm and "test mode" in the log? ______
+- The Instant reads down to about 10 mg/dL (Tidepool notes). The hub still
+  shows "LO" under 20 (R4.1.8) and logs the real number.
 
 ## 5. Touch corners
 

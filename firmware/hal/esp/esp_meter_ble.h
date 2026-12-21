@@ -1,9 +1,11 @@
-// Bluetooth LE Glucose Profile collector for the Contour Next One (R4.4),
+// Bluetooth LE Glucose Profile collector (R4.4). Written for the standard
+// profile; checked against the Accu-Chek Instant the group bought (21 Dec 2026),
+// which advertises as "meter+<serial>" and has its PIN printed on the back.
 // on the NimBLE host.
 //
 // Flow, per the Bluetooth SIG Glucose Profile 1.0:
-//   1. Pairing (once): scan for 0x1808, connect, the meter shows a PIN, the
-//      user types it on the hub (passkey entry, MITM, bonding). The bond is
+//   1. Pairing (once): scan for 0x1808 or "meter+", connect, the user types
+//      the meter's 6-digit PIN (Accu-Chek: label on the back) on the hub (passkey entry, MITM, bonding). The bond is
 //      kept in NVS by NimBLE, so this is a one-time step (R4.4.3).
 //   2. After each test the meter advertises. The hub, scanning quietly,
 //      connects, encrypts with the stored keys, finds the Glucose Service,
@@ -12,6 +14,8 @@
 //        a. asks for the LAST record only, to spot a meter whose memory was
 //           reset (its newest record number is lower than ours);
 //        b. asks for every record with sequence number >= our last + 1.
+//           A meter that refuses that filter is asked for all records,
+//           and the old ones are dropped here.
 //      Each record is passed to the hub, which keeps it once (R4.4.4).
 //   3. Disconnects. The meter turns its radio off by itself.
 //
@@ -47,7 +51,7 @@ class BleMeter : public hal::MeterLink {
 
  private:
   enum class Mode { Off, Idle, BackgroundScan, PairScan, SelfTestScan, Connecting, Securing, Discovering, Syncing };
-  enum class Phase { None, ProbeLast, Fetch };
+  enum class Phase { None, ProbeLast, Fetch, FetchAll };
 
   void start_background_scan();
   void start_scan(int ms, bool active);

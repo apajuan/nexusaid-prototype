@@ -270,7 +270,7 @@ struct SettingsScreen : ScreenView {
     }
 
     // Meter (R4.4.3)
-    c = section(root, "Glucose meter (Contour Next One)", 124);
+    c = section(root, "Glucose meter (Accu-Chek Instant)", 124);
     meter_state = label(c, f_b22(), col::kText, "");
     lv_obj_set_pos(meter_state, 0, 34);
     lv_obj_set_size(meter_state, 456, 28);
