@@ -30,6 +30,11 @@ struct Frame {
   lv_obj_t* ban_silence = nullptr;
   lv_obj_t* ban_quiet = nullptr;
   lv_obj_t* ban_more = nullptr;
+  // setup notices (e.g. "Set the time")
+  lv_obj_t* ban_icon = nullptr;
+  lv_obj_t* ban_tag = nullptr;
+  lv_obj_t* ban_action = nullptr;
+  lv_obj_t* ban_chev = nullptr;
   // toast
   lv_obj_t* toast = nullptr;
   lv_obj_t* toast_text = nullptr;
@@ -65,6 +70,12 @@ void silence_cb(lv_event_t*) {
   refresh();
 }
 void more_cb(lv_event_t*) { open_alarm_list(); }
+void setup_cb(lv_event_t*) { show(Screen::Settings); }
+
+// How a "you need to set something up" notice looks (see set_setup_style).
+int g_setup_style = 2;  // Apa chose 21 Dec 2026: power-on prompt + tagged banner
+
+bool is_setup(const ActiveAlarm& a) { return a.c.kind == AlarmKind::ClockNotSet; }
 void undo_cb(lv_event_t*) {
   ctx().hub->undo_injection();
   refresh();
@@ -145,6 +156,20 @@ void build_banner(lv_obj_t* parent) {
   lv_obj_set_style_text_align(f.ban_quiet, LV_TEXT_ALIGN_CENTER, 0);
   f.ban_record = button(f.banner, "Record", 120, 58, true);
   lv_obj_add_event_cb(f.ban_record, record_cb, LV_EVENT_CLICKED, nullptr);
+  // Setup notice parts, hidden for ordinary alarms.
+  f.ban_icon = label(f.banner, f_28(), col::kInfo, LV_SYMBOL_SETTINGS);
+  f.ban_tag = label(f.banner, f_16(), col::kInfo, "SETUP NEEDED");
+  lv_obj_set_style_text_letter_space(f.ban_tag, 2, 0);
+  f.ban_action = button(f.banner, "Set time", 150, 58, true);
+  lv_obj_align(f.ban_action, LV_ALIGN_RIGHT_MID, -12, 0);
+  lv_obj_add_event_cb(f.ban_action, setup_cb, LV_EVENT_CLICKED, nullptr);
+  f.ban_chev = label(f.banner, f_28(), col::kInfo, LV_SYMBOL_RIGHT);
+  lv_obj_add_event_cb(f.banner, [](lv_event_t*) {
+    const auto& act = ctx().hub->alarms().active();
+    if (g_setup_style == 2 && !act.empty() && is_setup(act.front())) show(Screen::Settings);
+  }, LV_EVENT_CLICKED, nullptr);
+  for (lv_obj_t* o : {f.ban_icon, f.ban_tag, f.ban_action, f.ban_chev}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+  name(f.ban_action, "banner.setup");
   name(f.ban_silence, "banner.silence");
   name(f.ban_record, "banner.record");
   name(f.ban_more, "banner.more");
@@ -261,7 +286,9 @@ void refresh_banner() {
   Frame& f = F();
   Hub& h = *ctx().hub;
   const auto& act = h.alarms().active();
-  bool show_it = !act.empty();
+  // A setup notice ("Set the time") hides while Settings is open: the user is
+  // already where it points, and the banner would cover settings rows.
+  bool show_it = !act.empty() && !(is_setup(act.front()) && f.cur == Screen::Settings);
   if (show_it != f.banner_on) {
     f.banner_on = show_it;
     set_hidden(f.banner, !show_it);
@@ -278,6 +305,30 @@ void refresh_banner() {
   lv_obj_set_style_bg_color(f.banner, lv_color_hex(bg), 0);
   set_text(f.ban_title, a.c.title);
   set_text(f.ban_detail, a.c.detail);
+  // Setup notices: a gear and a "Set time" button (style 1 and 3), or a
+  // "SETUP NEEDED" tag with a bell and a tappable banner (style 2).
+  const bool setup = is_setup(a);
+  const int st = setup ? g_setup_style : 0;
+  set_hidden(f.ban_icon, !setup);
+  set_hidden(f.ban_tag, st != 2);
+  set_hidden(f.ban_action, !(st == 1 || st == 3));
+  set_hidden(f.ban_chev, st != 2);
+  if (setup) {
+    lv_label_set_text(f.ban_icon, st == 2 ? LV_SYMBOL_BELL : LV_SYMBOL_SETTINGS);
+    lv_obj_align(f.ban_icon, LV_ALIGN_LEFT_MID, 24, 0);
+    lv_obj_set_style_bg_color(f.banner, lv_color_hex(0x10263A), 0);
+    lv_obj_set_pos(f.ban_tag, 70, 6);
+    lv_obj_set_pos(f.ban_title, 70, st == 2 ? 26 : 10);
+    lv_obj_set_pos(f.ban_detail, 70, st == 2 ? 52 : 44);
+    if (st == 2) {
+      lv_obj_add_flag(f.banner, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_style_bg_color(f.banner, lv_color_hex(0x16344E), LV_STATE_PRESSED);
+    }
+  } else {
+    lv_obj_set_pos(f.ban_title, 24, 10);
+    lv_obj_set_pos(f.ban_detail, 24, 44);
+    lv_obj_remove_flag(f.banner, LV_OBJ_FLAG_CLICKABLE);
+  }
   bool any = h.alarms().any_sounding();
   int more = static_cast<int>(act.size()) - 1;
   set_hidden(f.ban_more, more <= 0);
@@ -302,8 +353,12 @@ void refresh_banner() {
   }
   (void)anchor;
   if (a.c.offer_record) lv_obj_align(f.ban_record, LV_ALIGN_RIGHT_MID, x, 0);
+  // The arrow sits left of the "+N" button, never on top of it.
+  if (st == 2) lv_obj_align(f.ban_chev, LV_ALIGN_RIGHT_MID, more > 0 ? -94 : -20, 0);
   int right = -x + (a.c.offer_record ? 130 : 0);
-  int w = kW - 24 - right - 10;
+  if (st == 1 || st == 3) right += 160;
+  if (st == 2) right += 40;
+  int w = kW - (setup ? 70 : 24) - right - 10;
   lv_obj_set_width(f.ban_title, w);
   lv_obj_set_width(f.ban_detail, w);
 }
@@ -343,6 +398,7 @@ void init(Hub& hub, SelfTest& st) {
   Frame& f = F();
   g_ctx.hub = &hub;
   g_ctx.st = &st;
+  reset_setup_prompt();
   f.scr = lv_screen_active();
   lv_obj_set_style_bg_color(f.scr, lv_color_hex(col::kBg), 0);
   lv_obj_set_style_text_color(f.scr, lv_color_hex(col::kText), 0);
@@ -394,9 +450,13 @@ void show(Screen s) {
   f.cur = s;
   f.views[i]->on_show();
   f.views[i]->refresh();
+  refresh_banner();  // a setup notice hides on Settings at once
 }
 
 Screen current() { return F().cur; }
+
+void set_setup_style(int s) { g_setup_style = s; }
+int setup_style() { return g_setup_style; }
 
 void refresh() {
   Frame& f = F();

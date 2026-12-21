@@ -12,7 +12,7 @@ measure.
 
 You need: the hub, a USB-C cable to the PC, a multimeter, the sensor
 modules, the hinge cable, the battery pack with the IP5306 board, a phone
-with a sound meter app, and the Contour Next One with control solution.
+with a sound meter app, and the Accu-Chek Instant with control solution.
 
 ## Before you start
 
@@ -27,19 +27,27 @@ Plug only the PC cable into the hub. No sensors. Flash (`docs/FLASHING.md`).
 Hold a finger on the screen while it starts to enter the self-test, or type
 `selftest` on the serial port.
 
-- Port name: `/dev/ttyACM0` (native USB) or `/dev/ttyUSB0` (USB-serial chip)? ______
-  If ttyUSB0, GPIO19 and 20 are free too. Set `kNativeUsb = false` in
-  `firmware/hal/board_zx7d00ce01.h`.
+- Port name: `/dev/ttyACM0` from the port marked "USB" (native USB), and
+  `/dev/ttyUSB0` or `/dev/ttyACM1` from the port marked "UART1"? ______
 - Screen shows colour bars with the right colours and a sharp 1-pixel grid? ______
   If colours are swapped or the picture shifts, the panel timings in the
   board file are estimates [est]; try `kLcdPclkActiveNeg` the other way first.
-- I2C scan on the touch bus finds GT911 (0x5D or 0x14) and AW9523 (0x58 to 0x5B)? ______
-- Does the board have its own microSD slot? If yes, which pins (from the
-  vendor demo or by checking with the multimeter)? ______
-  If it has one, the external breakout is not needed; change `kSd*` pins
-  in the board file and `hardware/design.toml`, then run
-  `python3 hardware/check_design.py`.
-- Power-up with nothing on GPIO4 except the driver: does the buzzer click? ______
+- I2C scan finds GT911 (0x5D) and the CH422G (0x23, 0x24, 0x26, 0x38)? ______
+- Backlight turns on and off (CH422G EXIO2)? It cannot dim on this board. ______
+- Card in the board's TF slot: self-test SD step PASS? ______ (SPI pins
+  11/12/13 come from Waveshare's 4.3B board; if this fails, check the
+  7 inch schematic and fix `kSdMosi`, `kSdSck`, `kSdMiso`.)
+- "I2C 3V3 5V" pads beside the I2C plug: which way are they set? ______
+  They must be on 3V3. Meter between the I2C plug's VCC and GND: 3.3 V? ______
+- Meter from the Sensor AD plug's AD pin to GND while the self-test plays a
+  tone: about 1.6 V average (a 50% square wave)? ______ If it reads 0 V or
+  a fixed level, the AD pin has a divider or filter on the board, and the
+  buzzer needs another pin.
+- Board's own SDA/SCL pull-ups (power off, meter from SDA to VCC on the
+  I2C plug): ______ ohm. The design assumes 2.2k [est]. If it is lower than
+  2k, cut the pull-ups on the DS3231 module (4.7k network) so the bus stays
+  under 3 mA; re-run `python3 hardware/check_design.py` with the number.
+- Power-up with the buzzer driver fitted: does the buzzer click? ______
 
 ## 2. Sensors one at a time
 
@@ -50,7 +58,6 @@ Turn off before each change. After each one, run `i2cscan`.
 | DS3231 module (lid) | 0x68 and 0x57 | ______ |
 | Hinge cable, then SHT31 (base) | 0x44 | ______ |
 | INA219 (base) | 0x40 | ______ |
-| microSD breakout and card | self-test SD step PASS | ______ |
 
 - Set the clock: `time set YYYY-MM-DD HH:MM:SS`. Turn off for a minute, turn
   on: time kept? ______
@@ -75,19 +82,32 @@ Run from the pack and IP5306 through the switch. Read the current with
 - Put the measured values into `current_5v_ma` in `hardware/design.toml` and
   run `python3 hardware/spice/sim.py` for a new runtime estimate.
 
-## 4. Pair the Contour Next One
+## 4. Pair the Accu-Chek Instant
 
-Settings > Glucose meter > Pair meter. On the meter: turn it off, then hold OK until the
-blue light flashes (check the meter's manual). Type the 6-digit PIN shown on
-the meter.
+The group bought the Accu-Chek Instant (21 Dec 2026). It pairs with one
+device at a time. Pairing it to the hub unpairs it from any phone app
+(mySugr), and the other way round.
+
+Settings > Glucose meter > Pair meter. On the meter: turn it off, then hold
+the bottom button until the Bluetooth symbol flashes (Roche quick reference
+guide). The hub lists it as "Accu-Chek, serial ..." (it advertises as
+"meter+<serial>"). Tap it, then type the 6-digit PIN printed on the label
+on the back of the meter. The Instant does not show the PIN on its screen.
 
 - Paired? ______
 - A blood test (finger prick, with consent) arrives on the hub? Time from
   result to hub: ______ s
 - A control solution test arrives and is marked Control? ______
+  The hub treats a record as control if the meter marks it as type
+  "control solution" or location "control solution". Tidepool's uploader
+  also skips Accu-Chek records of type 4 ("unlisted values"). The hub does
+  not skip those yet. If a control test shows up as a normal reading, or
+  does not arrive at all, write down what the hub log shows and tell Apa.
   If control results do not arrive over Bluetooth, testing plan 1.1 needs
-  finger-prick tests. Tell Apa.
+  finger-prick tests.
 - Turn Test mode on, do a control test: alarm and "test mode" in the log? ______
+- The Instant reads down to about 10 mg/dL (Tidepool notes). The hub still
+  shows "LO" under 20 (R4.1.8) and logs the real number.
 
 ## 5. Touch corners
 
@@ -144,6 +164,6 @@ some taps, readings and an alarm.
 
 ## After bench day
 
-- Mark pins and values "confirmed on board" in `firmware/hal/board_zx7d00ce01.h`
+- Mark pins and values "confirmed on board" in `firmware/hal/board_waveshare_lcd7.h`
   and `hardware/design.toml`, then `python3 hardware/check_design.py --docs docs`.
 - Run `scripts/check.sh` and flash the final build.

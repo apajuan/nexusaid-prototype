@@ -223,7 +223,10 @@ int BleMeter::on_gap_event(void* evp) {
       for (int i = 0; i < f.num_uuids16; ++i)
         if (ble_uuid_u16(&f.uuids16[i].u) == kSvcGlucose) glucose = true;
       std::string name(reinterpret_cast<const char*>(f.name ? f.name : reinterpret_cast<const uint8_t*>("")), f.name_len);
-      if (!glucose && name.rfind("Contour", 0) != 0) return 0;
+      // Roche Accu-Chek meters (the Instant, Guide) advertise as "meter+<serial>"
+      // and may leave 0x1808 out of the advert, so they are let in by name.
+      // Sources: Tidepool uploader bluetoothLEDriver.js, xDrip+/Juggluco notes.
+      if (!glucose && name.rfind("meter+", 0) != 0 && name.rfind("Contour", 0) != 0) return 0;
       Addr a;
       a.type = e->disc.addr.type;
       memcpy(a.val, e->disc.addr.val, 6);
@@ -232,7 +235,9 @@ int BleMeter::on_gap_event(void* evp) {
         std::string t = addr_text(a.val);
         if (mode_ == Mode::PairScan || mode_ == Mode::SelfTestScan) {
           seen_[t] = a;
-          if (ev_.found) ev_.found({name.empty() ? std::string("Glucose meter") : name, t, rssi});
+          std::string shown = name.empty() ? std::string("Glucose meter") : name;
+          if (name.rfind("meter+", 0) == 0) shown = "Accu-Chek, serial " + name.substr(6);
+          if (ev_.found) ev_.found({shown, t, rssi});
         } else if (mode_ == Mode::BackgroundScan) {
           // Only a bonded meter is connected to. NimBLE checks this again:
           // encryption fails for a stranger, so a look-alike cannot inject readings.
@@ -499,6 +504,7 @@ void BleMeter::on_measurement(const uint8_t* p, size_t n) {
     newest_ = m.seq;
     return;  // the probe only looks; the record comes again in step b if new
   }
+  if (phase_ == Phase::FetchAll && m.seq <= last_seq_) return;  // already kept
   ++got_;
   if (ev_.measurement) ev_.measurement(m);
 }
@@ -528,7 +534,18 @@ void BleMeter::on_racp(const uint8_t* p, size_t n) {
     racp_write(racp::request_from(last_seq_ + 1));
     return;
   }
-  if (phase_ == Phase::Fetch) finish(fine, fine ? "" : "meter stopped sending records");
+  if (phase_ == Phase::Fetch && !fine && got_ == 0 &&
+      (r.code == racp::kOpNotSupported || r.code == racp::kInvalidOperator ||
+       r.code == racp::kOperatorNotSupported || r.code == racp::kOperandNotSupported ||
+       r.code == racp::kInvalidOperand)) {
+    // Some meters only answer "all records". Ask for those and skip the old ones.
+    ESP_LOGI(TAG, "meter refused the >= filter (code %d), asking for all records", r.code);
+    phase_ = Phase::FetchAll;
+    racp_write(racp::request_from(0));
+    return;
+  }
+  if (phase_ == Phase::Fetch || phase_ == Phase::FetchAll)
+    finish(fine, fine ? "" : "meter stopped sending records");
 }
 
 void BleMeter::finish(bool ok, const std::string& detail) {

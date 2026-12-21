@@ -111,6 +111,9 @@
  * - LV_OS_MQX
  * - LV_OS_SDL2
  * - LV_OS_CUSTOM */
+/* NexusAid: one drawing thread. Two threads (v0.2.3-v0.2.6, LV_OS_FREERTOS
+ * with 2 draw units) scrolled faster but the real board flickered back and
+ * forth while scrolling (Apa, 21 Dec 2026), so it went back to one. */
 #define LV_USE_OS   LV_OS_NONE
 
 #if LV_USE_OS == LV_OS_CUSTOM

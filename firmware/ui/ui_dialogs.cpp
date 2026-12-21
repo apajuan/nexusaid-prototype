@@ -95,6 +95,35 @@ void open_message(const std::string& title, const std::string& text) {
   dlg_button(b, "OK", true, 160, LV_ALIGN_BOTTOM_RIGHT, 0, close_cb, "dlg.ok");
 }
 
+bool g_prompt_shown = false;
+void reset_setup_prompt() { g_prompt_shown = false; }
+
+void maybe_setup_prompt() {
+  // Once per power-on, only if the clock is not set, and never over an
+  // urgent alarm (its banner must stay in view).
+  bool& shown = g_prompt_shown;
+  Hub& hub = *ctx().hub;
+  if (shown || hub.clock_valid() || dialog_open()) return;
+  const ActiveAlarm* top = hub.alarms().top();
+  if (top && (top->c.level == AlarmLevel::High || top->c.level == AlarmLevel::Medium)) return;
+  shown = true;
+  lv_obj_t* b = open_box(Dlg::Message, 600, 300);
+  lv_obj_t* ic = label(b, f_32(), col::kInfo, LV_SYMBOL_SETTINGS);
+  lv_obj_set_pos(ic, 0, 0);
+  lv_obj_t* h = label(b, f_b30(), col::kText, "Set the time first");
+  lv_obj_set_pos(h, 48, 2);
+  lv_obj_t* t = label(b, f_24(), col::kText,
+                      "The hub lost the time. Dose reminders stay off until you set it.");
+  lv_obj_set_pos(t, 0, 56);
+  lv_obj_set_width(t, 560);
+  lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_WRAP);
+  dlg_button(b, "Later", false, 160, LV_ALIGN_BOTTOM_LEFT, 0, close_cb, "dlg.setup.later");
+  dlg_button(b, "Set time", true, 200, LV_ALIGN_BOTTOM_RIGHT, 0, [](lv_event_t*) {
+    close_dialogs();
+    show(Screen::Settings);
+  }, "dlg.setup.go");
+}
+
 void open_record_dialog() {
   Hub& h = *ctx().hub;
   std::string why;
@@ -165,7 +194,12 @@ void open_pair_list() {
 
 void open_passkey_pad() {
   lv_obj_t* b = open_box(Dlg::Passkey, 620, 440);
-  label(b, f_b30(), col::kText, "Type the PIN on the meter");
+  label(b, f_b30(), col::kText, "Type the meter's 6-digit PIN");
+  // The Accu-Chek Instant has no screen for the PIN: it is on the back label.
+  lv_obj_t* hint = label(b, f_20(), col::kMuted, "Accu-Chek: the PIN is printed on the label on the back of the meter.");
+  lv_obj_set_pos(hint, 424, 110);
+  lv_obj_set_width(hint, 160);
+  lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
   S.pin_lab = label(b, f_48(), col::kText, "");
   lv_obj_align(S.pin_lab, LV_ALIGN_TOP_MID, 0, 44);
   const char* keys[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", LV_SYMBOL_BACKSPACE, "0", "OK"};
@@ -244,8 +278,10 @@ void dialogs_refresh() {
       MeterState ms = h.meter_state();
       std::string st = meter_state_text(ms);
       if (ms == MeterState::Scanning)
-        st = "Looking for meters. Put the meter in pairing mode: turn it off, then hold OK until the blue light "
-             "flashes. Tap your meter below.";
+        // Accu-Chek Instant pairing mode (Roche quick reference guide with mySugr):
+        // meter off, hold the bottom button until the Bluetooth symbol shows.
+        st = "Looking for meters. Put the meter in pairing mode: turn it off, then hold the bottom button until "
+             "the Bluetooth symbol flashes. Tap your meter below.";
       if (!h.meter_detail().empty()) st += " (" + h.meter_detail() + ")";
       if (h.meter_bonded() && ms == MeterState::Waiting) st = "Paired. Readings come in after each test.";
       set_text(S.pair_state, st);

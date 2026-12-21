@@ -5,6 +5,7 @@
 //   nexus_sim --script s.txt       run a scenario and check results (R7.5)
 //   nexus_sim --headless --script s.txt   same, no window (CI)
 //   nexus_sim --shots              screenshot all screens to sim_out/ and quit
+//   nexus_sim --splash-frames      screenshot the opening animation every 100 ms and quit
 //
 // It runs the same app/ and ui/ code as the hub. Only hal/ is fake.
 #ifndef __EMSCRIPTEN__
@@ -42,6 +43,7 @@ struct Sim {
   std::string data_dir = "sim_out/data";
   std::string out_dir = "sim_out";
   bool headless = false;
+  bool splash = true;  // play the opening animation at each power-on (off for scripts and shots)
   float zoom = 1.0f;
   double speed = 1.0;
   // fakes
@@ -180,6 +182,7 @@ void build_runtime(const char* reason) {
   ui::init(S.rt->hub(), S.rt->selftest());
   S.rt->step();
   ui::refresh();
+  if (S.splash) ui::play_splash();
 }
 
 void power_cycle(const char* why) {
@@ -624,6 +627,8 @@ void key(SDL_Keycode k, bool shift) {
 int main(int argc, char** argv) {
   std::string script;
   bool do_shots = false;
+  bool do_splash = false;
+  bool do_setup = false;
   bool fresh = false;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
@@ -633,9 +638,11 @@ int main(int argc, char** argv) {
     else if (a == "--out" && i + 1 < argc) S.out_dir = argv[++i];
     else if (a == "--data" && i + 1 < argc) S.data_dir = argv[++i];
     else if (a == "--shots") do_shots = true;
+    else if (a == "--splash-frames") do_splash = true;
+    else if (a == "--setup-mocks") do_setup = true;
     else if (a == "--fresh") fresh = true;
     else {
-      printf("usage: nexus_sim [--headless] [--script file] [--shots] [--zoom 1.5] [--out dir] [--data dir] [--fresh]\n");
+      printf("usage: nexus_sim [--headless] [--script file] [--shots] [--splash-frames] [--zoom 1.5] [--out dir] [--data dir] [--fresh]\n");
       return 2;
     }
   }
@@ -662,6 +669,72 @@ int main(int argc, char** argv) {
     w.rtc_base_mono = w.mono;
   }
 
+  if (!script.empty() || do_shots) S.splash = false;
+  if (do_setup) {
+    // The "Set the time" notice: the power-on prompt and both banner looks.
+    S.headless = true;
+    S.splash = false;
+    sim::world().rtc_lost_power = true;
+    sim::world().sht_present = false;  // a second notice, so the "+1" button shows too
+    int rc = 0;
+    // Power-on as on the board: animation, then the prompt.
+    S.splash = true;
+    build_runtime("poweron");
+    for (int k = 0; k < 300; ++k) {
+      sim::world().mono += 10;
+      lv_timer_handler();
+    }
+    screenshot("setup_prompt");
+    ui::close_dialogs();
+    lv_obj_clean(lv_layer_top());
+    lv_obj_clean(lv_screen_active());
+    S.rt.reset();
+    S.splash = false;
+    for (int style = 1; style <= 2; ++style) {
+      ui::set_setup_style(style);
+      build_runtime("poweron");
+      advance(90000);  // long enough for the missing sensor to raise its notice
+      char n[32];
+      snprintf(n, sizeof n, "setup_style%d", style);
+      if (!screenshot(n)) rc = 1;
+      ui::show(ui::Screen::Settings);
+      advance(500);
+      snprintf(n, sizeof n, "setup_style%d_settings", style);
+      screenshot(n);
+      ui::close_dialogs();
+      lv_obj_clean(lv_layer_top());
+      lv_obj_clean(lv_screen_active());
+      S.rt.reset();
+    }
+    return rc;
+  }
+  if (do_splash) {
+    // Frames of the opening animation every 100 ms, for checking it by eye.
+    S.headless = true;
+    // Count how many pixels LVGL has to redraw: the cost on the real board.
+    static uint64_t g_px = 0;
+    lv_display_add_event_cb(lv_display_get_default(), [](lv_event_t* e) {
+      const lv_area_t* a = static_cast<const lv_area_t*>(lv_event_get_param(e));
+      if (a) g_px += static_cast<uint64_t>(lv_area_get_width(a)) * lv_area_get_height(a);
+      if (a && getenv("NEXUS_SPLASH_AREAS")) printf("    inv %d,%d %dx%d\n", (int)a->x1, (int)a->y1, (int)lv_area_get_width(a), (int)lv_area_get_height(a));
+    }, LV_EVENT_INVALIDATE_AREA, nullptr);
+    build_runtime("poweron");
+    for (int i = 0; i <= 28; ++i) {
+      char n[32];
+      snprintf(n, sizeof n, "splash_%04d", i * 100);
+      uint64_t before = g_px;
+      screenshot(n);
+      // 10 ms ticks, like the board's main loop, so each animation step is seen.
+      for (int k = 0; k < 10; ++k) {
+        sim::world().mono += 10;
+        lv_timer_handler();
+      }
+      if (getenv("NEXUS_SPLASH_DEBUG")) printf("  %s: %.2f screens\n", n, (g_px - before) / double(W * H));
+    }
+    printf("[sim] splash redraw: %.1f full screens in total\n", g_px / double(W * H));
+    printf("[sim] splash gone: %s\n", ui::splash_playing() ? "NO" : "yes");
+    return ui::splash_playing() ? 1 : 0;
+  }
   if (!script.empty()) {
     int rc = run_script(script);
     return rc;

@@ -12,7 +12,9 @@ CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_USE_MALLOC=y
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+# Blocks over 1 KB go to PSRAM, to keep internal RAM for the screen's
+# bounce buffers, task stacks and DMA.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
 # Run code and constants from PSRAM, so flash writes (log, NVS) do not stall
 # the RGB panel and make the picture jump (Espressif RGB LCD advice).
 CONFIG_SPIRAM_XIP_FROM_PSRAM=y
@@ -22,6 +24,16 @@ CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
 # Cache sizes recommended for RGB panels with PSRAM frame buffers
 CONFIG_ESP32S3_DATA_CACHE_64KB=y
 CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+# Code runs from PSRAM (XIP), so a bigger instruction cache means fewer
+# PSRAM reads competing with the screen.
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+
+# 1 ms ticks: LVGL timers and the main loop wake on time (100 Hz rounds
+# every wait to 10 ms).
+CONFIG_FREERTOS_HZ=1000
+# CPU load per core for the "perf" line in the serial log.
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 
 # LVGL: use firmware/ui/lv_conf.h, the same file the simulator uses
 CONFIG_LV_CONF_SKIP=n

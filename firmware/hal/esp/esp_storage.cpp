@@ -2,7 +2,7 @@
 
 #include <cstdio>
 
-#include "board_zx7d00ce01.h"
+#include "board_waveshare_lcd7.h"
 #include "config_defaults.h"
 #include "driver/sdmmc_host.h"
 #include "driver/sdspi_host.h"
@@ -62,11 +62,28 @@ bool SdCard::mount() {
     slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;  // backup only; use 10k externals
     e = esp_vfs_fat_sdmmc_mount(kSdRoot, &host, &slot, &mc, &card);
   } else {
-    // SPI mode (needs 4 pins): kept for boards that wire the slot that way.
+    // SPI mode: the Waveshare board's own TF slot. Its chip select sits on the
+    // CH422G and is held low, so the driver gets no CS pin.
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.max_freq_khz = board::kSdFreqKhz;
+    static bool bus_ready = false;
+    if (!bus_ready) {
+      spi_bus_config_t bus = {};
+      bus.mosi_io_num = board::kSdMosi;
+      bus.miso_io_num = board::kSdMiso;
+      bus.sclk_io_num = board::kSdSck;
+      bus.quadwp_io_num = -1;
+      bus.quadhd_io_num = -1;
+      bus.max_transfer_sz = 4000;
+      esp_err_t be = spi_bus_initialize(static_cast<spi_host_device_t>(host.slot), &bus, SDSPI_DEFAULT_DMA);
+      if (be != ESP_OK && be != ESP_ERR_INVALID_STATE) {
+        ESP_LOGW(TAG, "SPI bus for SD failed (%s)", esp_err_to_name(be));
+        return false;
+      }
+      bus_ready = true;
+    }
     sdspi_device_config_t dev = SDSPI_DEVICE_CONFIG_DEFAULT();
-    dev.gpio_cs = static_cast<gpio_num_t>(board::kSdCs);
+    dev.gpio_cs = static_cast<gpio_num_t>(board::kSdCs);  // -1: no CS pin
     dev.host_id = static_cast<spi_host_device_t>(host.slot);
     e = esp_vfs_fat_sdspi_mount(kSdRoot, &host, &dev, &mc, &card);
   }

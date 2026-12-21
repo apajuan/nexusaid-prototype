@@ -1,0 +1,381 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1914" height="1102.5" viewBox="0 0 1914 1102.5" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+<rect width="1914" height="1102.5" fill="#ffffff"/>
+<rect x="16" y="172" width="895" height="916.5" fill="#f1f8ff" stroke="#a5d8ff" rx="10"/>
+<text x="30" y="196" font-size="16" font-weight="bold" fill="#1864ab">LID (screen side)</text>
+<rect x="1093" y="172" width="807" height="916.5" fill="#fff4e6" stroke="#ffd8a8" rx="10"/>
+<text x="1107" y="196" font-size="16" font-weight="bold" fill="#d9480f">BASE (battery side)</text>
+<text x="1002.0" y="196" font-size="13" font-weight="bold" text-anchor="middle" fill="#868e96">HINGE</text>
+<rect x="897" y="260.5" width="210" height="122.0" fill="#ffe8cc" stroke="#e8590c" stroke-width="1.2" rx="8"/>
+<line x1="897" y1="271.0" x2="1107" y2="271.0" stroke="#e03131" stroke-width="2.6"/>
+<line x1="897" y1="292.0" x2="1107" y2="292.0" stroke="#212529" stroke-width="2.6"/>
+<line x1="897" y1="313.0" x2="1107" y2="313.0" stroke="#1c7ed6" stroke-width="2.6"/>
+<line x1="897" y1="334.0" x2="1107" y2="334.0" stroke="#212529" stroke-width="2.6"/>
+<line x1="897" y1="355.0" x2="1107" y2="355.0" stroke="#d4a106" stroke-width="2.6"/>
+<line x1="897" y1="376.0" x2="1107" y2="376.0" stroke="#ced4da" stroke-width="2.6" stroke-dasharray="5 4"/>
+<text x="1002.0" y="254.5" font-size="11" text-anchor="middle" fill="#d9480f" font-weight="bold">6-core cable, 50 cm</text>
+<rect x="897" y="449.5" width="210" height="38.0" fill="#ffe8cc" stroke="#e8590c" stroke-width="1.2" rx="8"/>
+<line x1="897" y1="460.0" x2="1107" y2="460.0" stroke="#e8590c" stroke-width="2.6"/>
+<line x1="897" y1="481.0" x2="1107" y2="481.0" stroke="#212529" stroke-width="2.6"/>
+<text x="1002.0" y="443.5" font-size="11" text-anchor="middle" fill="#d9480f" font-weight="bold">USB-C lead, 30 cm</text>
+<rect x="30" y="212" width="250" height="210" rx="6" fill="#e7f5ff" stroke="#495057" stroke-width="1.4"/>
+<text x="38" y="227" font-size="13" font-weight="bold">HUB<tspan dx="7" font-weight="normal" font-size="11.5">Waveshare ESP32-S3-Touch-LCD-7</tspan></text>
+<text x="272" y="264.5" font-size="11.5" text-anchor="end">USB-C port &quot;USB&quot; (5 V in)</text>
+<circle cx="280" cy="260.5" r="3" fill="#495057"/>
+<text x="272" y="285.5" font-size="11.5" text-anchor="end">I2C plug VCC (pads on 3V3)</text>
+<circle cx="280" cy="281.5" r="3" fill="#495057"/>
+<text x="272" y="306.5" font-size="11.5" text-anchor="end">I2C plug GND</text>
+<circle cx="280" cy="302.5" r="3" fill="#495057"/>
+<text x="272" y="327.5" font-size="11.5" text-anchor="end">I2C plug SDA (GPIO8)</text>
+<circle cx="280" cy="323.5" r="3" fill="#495057"/>
+<text x="272" y="348.5" font-size="11.5" text-anchor="end">I2C plug SCL (GPIO9)</text>
+<circle cx="280" cy="344.5" r="3" fill="#495057"/>
+<text x="272" y="369.5" font-size="11.5" text-anchor="end">Sensor AD plug 3V3</text>
+<circle cx="280" cy="365.5" r="3" fill="#495057"/>
+<text x="272" y="390.5" font-size="11.5" text-anchor="end">Sensor AD plug GND</text>
+<circle cx="280" cy="386.5" r="3" fill="#495057"/>
+<text x="272" y="411.5" font-size="11.5" text-anchor="end">Sensor AD plug AD (GPIO6)</text>
+<circle cx="280" cy="407.5" r="3" fill="#495057"/>
+<rect x="30" y="443" width="250" height="168" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="38" y="458" font-size="13" font-weight="bold">RTC<tspan dx="7" font-weight="normal" font-size="11.5">DS3231 module (ZS-042)</tspan></text>
+<text x="38" y="471" font-size="10" fill="#495057">remove the 200 ohm charge resistor first</text>
+<text x="272" y="495.5" font-size="11.5" text-anchor="end">32K</text>
+<circle cx="280" cy="491.5" r="3" fill="#495057"/>
+<line x1="280" y1="491.5" x2="294" y2="491.5" stroke="#adb5bd" stroke-width="1.5"/>
+<text x="298" y="495.5" font-size="10" fill="#868e96" text-anchor="start">not connected</text>
+<text x="272" y="516.5" font-size="11.5" text-anchor="end">SQW</text>
+<circle cx="280" cy="512.5" r="3" fill="#495057"/>
+<line x1="280" y1="512.5" x2="294" y2="512.5" stroke="#adb5bd" stroke-width="1.5"/>
+<text x="298" y="516.5" font-size="10" fill="#868e96" text-anchor="start">not connected</text>
+<text x="272" y="537.5" font-size="11.5" text-anchor="end">SCL</text>
+<circle cx="280" cy="533.5" r="3" fill="#495057"/>
+<text x="272" y="558.5" font-size="11.5" text-anchor="end">SDA</text>
+<circle cx="280" cy="554.5" r="3" fill="#495057"/>
+<text x="272" y="579.5" font-size="11.5" text-anchor="end">VCC</text>
+<circle cx="280" cy="575.5" r="3" fill="#495057"/>
+<text x="272" y="600.5" font-size="11.5" text-anchor="end">GND</text>
+<circle cx="280" cy="596.5" r="3" fill="#495057"/>
+<rect x="30" y="632" width="250" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="38" y="647" font-size="13" font-weight="bold">C_BZ1<tspan dx="7" font-weight="normal" font-size="11.5">10 uF capacitor</tspan></text>
+<text x="272" y="684.5" font-size="11.5" text-anchor="end">+ (long leg)</text>
+<circle cx="280" cy="680.5" r="3" fill="#495057"/>
+<text x="272" y="705.5" font-size="11.5" text-anchor="end">- (stripe)</text>
+<circle cx="280" cy="701.5" r="3" fill="#495057"/>
+<rect x="30" y="737" width="250" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="38" y="752" font-size="13" font-weight="bold">C_BZ2<tspan dx="7" font-weight="normal" font-size="11.5">100 nF capacitor</tspan></text>
+<text x="272" y="789.5" font-size="11.5" text-anchor="end">lead 1</text>
+<circle cx="280" cy="785.5" r="3" fill="#495057"/>
+<text x="272" y="810.5" font-size="11.5" text-anchor="end">lead 2</text>
+<circle cx="280" cy="806.5" r="3" fill="#495057"/>
+<rect x="662" y="222.5" width="235" height="168" rx="6" fill="#fff9db" stroke="#495057" stroke-width="1.4"/>
+<text x="670" y="237.5" font-size="13" font-weight="bold">J1<tspan dx="7" font-weight="normal" font-size="11.5">JST-XH 6-pin, 50 cm cable</tspan></text>
+<text x="670" y="250.5" font-size="10" fill="#495057">lid end</text>
+<text x="670" y="275.0" font-size="11.5" text-anchor="start">1  3V3</text>
+<circle cx="662" cy="271.0" r="3" fill="#495057"/>
+<text x="670" y="296.0" font-size="11.5" text-anchor="start">2  GND</text>
+<circle cx="662" cy="292.0" r="3" fill="#495057"/>
+<text x="670" y="317.0" font-size="11.5" text-anchor="start">3  SDA</text>
+<circle cx="662" cy="313.0" r="3" fill="#495057"/>
+<text x="670" y="338.0" font-size="11.5" text-anchor="start">4  GND</text>
+<circle cx="662" cy="334.0" r="3" fill="#495057"/>
+<text x="670" y="359.0" font-size="11.5" text-anchor="start">5  SCL</text>
+<circle cx="662" cy="355.0" r="3" fill="#495057"/>
+<text x="670" y="380.0" font-size="11.5" text-anchor="start">6  spare</text>
+<circle cx="662" cy="376.0" r="3" fill="#495057"/>
+<line x1="662" y1="376.0" x2="648" y2="376.0" stroke="#adb5bd" stroke-width="1.5"/>
+<text x="644" y="380.0" font-size="10" fill="#868e96" text-anchor="end">not connected</text>
+<rect x="662" y="411.5" width="235" height="84" rx="6" fill="#fff9db" stroke="#495057" stroke-width="1.4"/>
+<text x="670" y="426.5" font-size="13" font-weight="bold">J2<tspan dx="7" font-weight="normal" font-size="11.5">USB-C to USB-C lead, 30 cm</tspan></text>
+<text x="670" y="439.5" font-size="10" fill="#495057">plugs into the hub</text>
+<text x="670" y="464.0" font-size="11.5" text-anchor="start">1  5 V</text>
+<circle cx="662" cy="460.0" r="3" fill="#495057"/>
+<text x="670" y="485.0" font-size="11.5" text-anchor="start">2  ground</text>
+<circle cx="662" cy="481.0" r="3" fill="#495057"/>
+<rect x="662" y="516.5" width="235" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="670" y="531.5" font-size="13" font-weight="bold">R_BASE<tspan dx="7" font-weight="normal" font-size="11.5">1k base resistor</tspan></text>
+<text x="670" y="569.0" font-size="11.5" text-anchor="start">lead 1</text>
+<circle cx="662" cy="565.0" r="3" fill="#495057"/>
+<text x="670" y="590.0" font-size="11.5" text-anchor="start">lead 2</text>
+<circle cx="662" cy="586.0" r="3" fill="#495057"/>
+<rect x="662" y="621.5" width="235" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="670" y="636.5" font-size="13" font-weight="bold">R_BPD<tspan dx="7" font-weight="normal" font-size="11.5">10k pull-down</tspan></text>
+<text x="670" y="674.0" font-size="11.5" text-anchor="start">lead 1</text>
+<circle cx="662" cy="670.0" r="3" fill="#495057"/>
+<text x="670" y="695.0" font-size="11.5" text-anchor="start">lead 2</text>
+<circle cx="662" cy="691.0" r="3" fill="#495057"/>
+<rect x="662" y="726.5" width="235" height="105" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="670" y="741.5" font-size="13" font-weight="bold">Q1<tspan dx="7" font-weight="normal" font-size="11.5">2N5551 NPN</tspan></text>
+<text x="670" y="754.5" font-size="10" fill="#495057">flat side facing you, legs down: E B C</text>
+<text x="670" y="779.0" font-size="11.5" text-anchor="start">E (left leg)</text>
+<circle cx="662" cy="775.0" r="3" fill="#495057"/>
+<text x="670" y="800.0" font-size="11.5" text-anchor="start">B (middle)</text>
+<circle cx="662" cy="796.0" r="3" fill="#495057"/>
+<text x="670" y="821.0" font-size="11.5" text-anchor="start">C (right leg)</text>
+<circle cx="662" cy="817.0" r="3" fill="#495057"/>
+<rect x="662" y="852.5" width="235" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="670" y="867.5" font-size="13" font-weight="bold">BZ1<tspan dx="7" font-weight="normal" font-size="11.5">passive piezo, 12 mm</tspan></text>
+<text x="670" y="880.5" font-size="10" fill="#495057">+ mark (if any) to 3V3</text>
+<text x="670" y="905.0" font-size="11.5" text-anchor="start">+ leg</text>
+<circle cx="662" cy="901.0" r="3" fill="#495057"/>
+<text x="670" y="926.0" font-size="11.5" text-anchor="start">- leg</text>
+<circle cx="662" cy="922.0" r="3" fill="#495057"/>
+<rect x="662" y="957.5" width="235" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="670" y="972.5" font-size="13" font-weight="bold">R_BZ<tspan dx="7" font-weight="normal" font-size="11.5">1k across piezo</tspan></text>
+<text x="670" y="1010.0" font-size="11.5" text-anchor="start">lead 1</text>
+<circle cx="662" cy="1006.0" r="3" fill="#495057"/>
+<text x="670" y="1031.0" font-size="11.5" text-anchor="start">lead 2</text>
+<circle cx="662" cy="1027.0" r="3" fill="#495057"/>
+<line x1="280" y1="323.5" x2="397.5" y2="323.5" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="280" y1="554.5" x2="397.5" y2="554.5" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="662" y1="313.0" x2="397.5" y2="313.0" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="397.5" y1="313.0" x2="397.5" y2="554.5" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="397.5" cy="323.5" r="3.6" fill="#1c7ed6"/>
+<circle cx="397.5" cy="554.5" r="3.6" fill="#1c7ed6"/>
+<circle cx="397.5" cy="313.0" r="3.6" fill="#1c7ed6"/>
+<line x1="280" y1="344.5" x2="418.5" y2="344.5" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="280" y1="533.5" x2="418.5" y2="533.5" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="662" y1="355.0" x2="418.5" y2="355.0" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="418.5" y1="344.5" x2="418.5" y2="533.5" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="418.5" cy="344.5" r="3.6" fill="#d4a106"/>
+<circle cx="418.5" cy="533.5" r="3.6" fill="#d4a106"/>
+<circle cx="418.5" cy="355.0" r="3.6" fill="#d4a106"/>
+<line x1="280" y1="281.5" x2="439.5" y2="281.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="365.5" x2="439.5" y2="365.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="575.5" x2="439.5" y2="575.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="680.5" x2="439.5" y2="680.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="785.5" x2="439.5" y2="785.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="271.0" x2="439.5" y2="271.0" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="901.0" x2="439.5" y2="901.0" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="1006.0" x2="439.5" y2="1006.0" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="439.5" y1="271.0" x2="439.5" y2="1006.0" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="439.5" cy="281.5" r="3.6" fill="#e03131"/>
+<circle cx="439.5" cy="365.5" r="3.6" fill="#e03131"/>
+<circle cx="439.5" cy="575.5" r="3.6" fill="#e03131"/>
+<circle cx="439.5" cy="680.5" r="3.6" fill="#e03131"/>
+<circle cx="439.5" cy="785.5" r="3.6" fill="#e03131"/>
+<circle cx="439.5" cy="271.0" r="3.6" fill="#e03131"/>
+<circle cx="439.5" cy="901.0" r="3.6" fill="#e03131"/>
+<circle cx="439.5" cy="1006.0" r="3.6" fill="#e03131"/>
+<line x1="280" y1="260.5" x2="460.5" y2="260.5" stroke="#e8590c" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="460.0" x2="460.5" y2="460.0" stroke="#e8590c" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="460.5" y1="260.5" x2="460.5" y2="460.0" stroke="#e8590c" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="460.5" cy="260.5" r="3.6" fill="#e8590c"/>
+<circle cx="460.5" cy="460.0" r="3.6" fill="#e8590c"/>
+<line x1="280" y1="302.5" x2="481.5" y2="302.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="386.5" x2="481.5" y2="386.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="596.5" x2="481.5" y2="596.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="701.5" x2="481.5" y2="701.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="280" y1="806.5" x2="481.5" y2="806.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="292.0" x2="481.5" y2="292.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="334.0" x2="481.5" y2="334.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="481.0" x2="481.5" y2="481.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="691.0" x2="481.5" y2="691.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="662" y1="775.0" x2="481.5" y2="775.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="481.5" y1="292.0" x2="481.5" y2="806.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="481.5" cy="302.5" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="386.5" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="596.5" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="701.5" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="806.5" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="292.0" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="334.0" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="481.0" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="691.0" r="3.6" fill="#212529"/>
+<circle cx="481.5" cy="775.0" r="3.6" fill="#212529"/>
+<line x1="280" y1="407.5" x2="502.5" y2="407.5" stroke="#2f9e44" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="662" y1="565.0" x2="502.5" y2="565.0" stroke="#2f9e44" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="502.5" y1="407.5" x2="502.5" y2="565.0" stroke="#2f9e44" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="502.5" cy="407.5" r="3.6" fill="#2f9e44"/>
+<circle cx="502.5" cy="565.0" r="3.6" fill="#2f9e44"/>
+<line x1="662" y1="586.0" x2="523.5" y2="586.0" stroke="#66a80f" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="662" y1="670.0" x2="523.5" y2="670.0" stroke="#66a80f" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="662" y1="796.0" x2="523.5" y2="796.0" stroke="#66a80f" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="523.5" y1="586.0" x2="523.5" y2="796.0" stroke="#66a80f" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="523.5" cy="586.0" r="3.6" fill="#66a80f"/>
+<circle cx="523.5" cy="670.0" r="3.6" fill="#66a80f"/>
+<circle cx="523.5" cy="796.0" r="3.6" fill="#66a80f"/>
+<line x1="662" y1="817.0" x2="544.5" y2="817.0" stroke="#0ca678" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="662" y1="922.0" x2="544.5" y2="922.0" stroke="#0ca678" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="662" y1="1027.0" x2="544.5" y2="1027.0" stroke="#0ca678" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="544.5" y1="817.0" x2="544.5" y2="1027.0" stroke="#0ca678" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="544.5" cy="817.0" r="3.6" fill="#0ca678"/>
+<circle cx="544.5" cy="922.0" r="3.6" fill="#0ca678"/>
+<circle cx="544.5" cy="1027.0" r="3.6" fill="#0ca678"/>
+<text transform="translate(401.5,305.0) rotate(-60)" font-size="10.5" fill="#1c7ed6" font-weight="bold">SDA</text>
+<text transform="translate(422.5,336.5) rotate(-60)" font-size="10.5" fill="#d4a106" font-weight="bold">SCL</text>
+<text transform="translate(443.5,263.0) rotate(-60)" font-size="10.5" fill="#e03131" font-weight="bold">3V3</text>
+<text transform="translate(464.5,252.5) rotate(-60)" font-size="10.5" fill="#e8590c" font-weight="bold">5 V into hub</text>
+<text transform="translate(485.5,284.0) rotate(-60)" font-size="10.5" fill="#212529" font-weight="bold">GND</text>
+<text transform="translate(506.5,399.5) rotate(-60)" font-size="10.5" fill="#2f9e44" font-weight="bold">buzzer drive</text>
+<text transform="translate(527.5,578.0) rotate(-60)" font-size="10.5" fill="#66a80f" font-weight="bold">Q1 base</text>
+<text transform="translate(548.5,809.0) rotate(-60)" font-size="10.5" fill="#0ca678" font-weight="bold">Q1 collector</text>
+<rect x="1107" y="222.5" width="235" height="168" rx="6" fill="#fff9db" stroke="#495057" stroke-width="1.4"/>
+<text x="1115" y="237.5" font-size="13" font-weight="bold">J1<tspan dx="7" font-weight="normal" font-size="11.5">JST-XH 6-pin, 50 cm cable</tspan></text>
+<text x="1115" y="250.5" font-size="10" fill="#495057">base end</text>
+<text x="1334" y="275.0" font-size="11.5" text-anchor="end">1  3V3</text>
+<circle cx="1342" cy="271.0" r="3" fill="#495057"/>
+<text x="1334" y="296.0" font-size="11.5" text-anchor="end">2  GND</text>
+<circle cx="1342" cy="292.0" r="3" fill="#495057"/>
+<text x="1334" y="317.0" font-size="11.5" text-anchor="end">3  SDA</text>
+<circle cx="1342" cy="313.0" r="3" fill="#495057"/>
+<text x="1334" y="338.0" font-size="11.5" text-anchor="end">4  GND</text>
+<circle cx="1342" cy="334.0" r="3" fill="#495057"/>
+<text x="1334" y="359.0" font-size="11.5" text-anchor="end">5  SCL</text>
+<circle cx="1342" cy="355.0" r="3" fill="#495057"/>
+<text x="1334" y="380.0" font-size="11.5" text-anchor="end">6  spare</text>
+<circle cx="1342" cy="376.0" r="3" fill="#495057"/>
+<line x1="1342" y1="376.0" x2="1356" y2="376.0" stroke="#adb5bd" stroke-width="1.5"/>
+<text x="1360" y="380.0" font-size="10" fill="#868e96" text-anchor="start">not connected</text>
+<rect x="1107" y="411.5" width="235" height="84" rx="6" fill="#fff9db" stroke="#495057" stroke-width="1.4"/>
+<text x="1115" y="426.5" font-size="13" font-weight="bold">J2<tspan dx="7" font-weight="normal" font-size="11.5">USB-C to USB-C lead, 30 cm</tspan></text>
+<text x="1115" y="439.5" font-size="10" fill="#495057">from the switch</text>
+<text x="1334" y="464.0" font-size="11.5" text-anchor="end">1  5 V</text>
+<circle cx="1342" cy="460.0" r="3" fill="#495057"/>
+<text x="1334" y="485.0" font-size="11.5" text-anchor="end">2  ground</text>
+<circle cx="1342" cy="481.0" r="3" fill="#495057"/>
+<rect x="1634" y="212" width="250" height="168" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="1642" y="227" font-size="13" font-weight="bold">SHT31<tspan dx="7" font-weight="normal" font-size="11.5">GY-SHT31-D module</tspan></text>
+<text x="1642" y="240" font-size="10" fill="#495057">ADR to GND gives address 0x44</text>
+<text x="1642" y="264.5" font-size="11.5" text-anchor="start">VIN</text>
+<circle cx="1634" cy="260.5" r="3" fill="#495057"/>
+<text x="1642" y="285.5" font-size="11.5" text-anchor="start">GND</text>
+<circle cx="1634" cy="281.5" r="3" fill="#495057"/>
+<text x="1642" y="306.5" font-size="11.5" text-anchor="start">SCL</text>
+<circle cx="1634" cy="302.5" r="3" fill="#495057"/>
+<text x="1642" y="327.5" font-size="11.5" text-anchor="start">SDA</text>
+<circle cx="1634" cy="323.5" r="3" fill="#495057"/>
+<text x="1642" y="348.5" font-size="11.5" text-anchor="start">ADR</text>
+<circle cx="1634" cy="344.5" r="3" fill="#495057"/>
+<text x="1642" y="369.5" font-size="11.5" text-anchor="start">ALR</text>
+<circle cx="1634" cy="365.5" r="3" fill="#495057"/>
+<line x1="1634" y1="365.5" x2="1620" y2="365.5" stroke="#adb5bd" stroke-width="1.5"/>
+<text x="1616" y="369.5" font-size="10" fill="#868e96" text-anchor="end">not connected</text>
+<rect x="1634" y="401" width="250" height="168" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="1642" y="416" font-size="13" font-weight="bold">INA219<tspan dx="7" font-weight="normal" font-size="11.5">GY-INA219 module</tspan></text>
+<text x="1642" y="453.5" font-size="11.5" text-anchor="start">VCC</text>
+<circle cx="1634" cy="449.5" r="3" fill="#495057"/>
+<text x="1642" y="474.5" font-size="11.5" text-anchor="start">GND</text>
+<circle cx="1634" cy="470.5" r="3" fill="#495057"/>
+<text x="1642" y="495.5" font-size="11.5" text-anchor="start">SCL</text>
+<circle cx="1634" cy="491.5" r="3" fill="#495057"/>
+<text x="1642" y="516.5" font-size="11.5" text-anchor="start">SDA</text>
+<circle cx="1634" cy="512.5" r="3" fill="#495057"/>
+<text x="1642" y="537.5" font-size="11.5" text-anchor="start">VIN-</text>
+<circle cx="1634" cy="533.5" r="3" fill="#495057"/>
+<text x="1642" y="558.5" font-size="11.5" text-anchor="start">VIN+</text>
+<circle cx="1634" cy="554.5" r="3" fill="#495057"/>
+<rect x="1634" y="590" width="250" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="1642" y="605" font-size="13" font-weight="bold">BAT<tspan dx="7" font-weight="normal" font-size="11.5">3 x 18650 in parallel</tspan></text>
+<text x="1642" y="642.5" font-size="11.5" text-anchor="start">+ (red)</text>
+<circle cx="1634" cy="638.5" r="3" fill="#495057"/>
+<text x="1642" y="663.5" font-size="11.5" text-anchor="start">- (black)</text>
+<circle cx="1634" cy="659.5" r="3" fill="#495057"/>
+<rect x="1634" y="695" width="250" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="1642" y="710" font-size="13" font-weight="bold">F1<tspan dx="7" font-weight="normal" font-size="11.5">T4A slow fuse</tspan></text>
+<text x="1642" y="747.5" font-size="11.5" text-anchor="start">lead 1</text>
+<circle cx="1634" cy="743.5" r="3" fill="#495057"/>
+<text x="1642" y="768.5" font-size="11.5" text-anchor="start">lead 2</text>
+<circle cx="1634" cy="764.5" r="3" fill="#495057"/>
+<rect x="1634" y="800" width="250" height="126" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="1642" y="815" font-size="13" font-weight="bold">PWR<tspan dx="7" font-weight="normal" font-size="11.5">IP5306 charge/boost</tspan></text>
+<text x="1642" y="852.5" font-size="11.5" text-anchor="start">BAT+</text>
+<circle cx="1634" cy="848.5" r="3" fill="#495057"/>
+<text x="1642" y="873.5" font-size="11.5" text-anchor="start">BAT-</text>
+<circle cx="1634" cy="869.5" r="3" fill="#495057"/>
+<text x="1642" y="894.5" font-size="11.5" text-anchor="start">5V OUT</text>
+<circle cx="1634" cy="890.5" r="3" fill="#495057"/>
+<text x="1642" y="915.5" font-size="11.5" text-anchor="start">GND</text>
+<circle cx="1634" cy="911.5" r="3" fill="#495057"/>
+<rect x="1634" y="947" width="250" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
+<text x="1642" y="962" font-size="13" font-weight="bold">SW1<tspan dx="7" font-weight="normal" font-size="11.5">KCD11 rocker</tspan></text>
+<text x="1642" y="999.5" font-size="11.5" text-anchor="start">lead 1</text>
+<circle cx="1634" cy="995.5" r="3" fill="#495057"/>
+<text x="1642" y="1020.5" font-size="11.5" text-anchor="start">lead 2</text>
+<circle cx="1634" cy="1016.5" r="3" fill="#495057"/>
+<line x1="1342" y1="460.0" x2="1404.0" y2="460.0" stroke="#e8590c" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="1016.5" x2="1404.0" y2="1016.5" stroke="#e8590c" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1404.0" y1="460.0" x2="1404.0" y2="1016.5" stroke="#e8590c" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="1404.0" cy="460.0" r="3.6" fill="#e8590c"/>
+<circle cx="1404.0" cy="1016.5" r="3.6" fill="#e8590c"/>
+<line x1="1342" y1="271.0" x2="1425.0" y2="271.0" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="260.5" x2="1425.0" y2="260.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="449.5" x2="1425.0" y2="449.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1425.0" y1="260.5" x2="1425.0" y2="449.5" stroke="#e03131" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="1425.0" cy="271.0" r="3.6" fill="#e03131"/>
+<circle cx="1425.0" cy="260.5" r="3.6" fill="#e03131"/>
+<circle cx="1425.0" cy="449.5" r="3.6" fill="#e03131"/>
+<line x1="1342" y1="292.0" x2="1446.0" y2="292.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1342" y1="334.0" x2="1446.0" y2="334.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1342" y1="481.0" x2="1446.0" y2="481.0" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="281.5" x2="1446.0" y2="281.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="344.5" x2="1446.0" y2="344.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="470.5" x2="1446.0" y2="470.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="659.5" x2="1446.0" y2="659.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="869.5" x2="1446.0" y2="869.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="911.5" x2="1446.0" y2="911.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1446.0" y1="281.5" x2="1446.0" y2="911.5" stroke="#212529" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="1446.0" cy="292.0" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="334.0" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="481.0" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="281.5" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="344.5" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="470.5" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="659.5" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="869.5" r="3.6" fill="#212529"/>
+<circle cx="1446.0" cy="911.5" r="3.6" fill="#212529"/>
+<line x1="1342" y1="355.0" x2="1467.0" y2="355.0" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1634" y1="302.5" x2="1467.0" y2="302.5" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1634" y1="491.5" x2="1467.0" y2="491.5" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1467.0" y1="302.5" x2="1467.0" y2="491.5" stroke="#d4a106" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="1467.0" cy="355.0" r="3.6" fill="#d4a106"/>
+<circle cx="1467.0" cy="302.5" r="3.6" fill="#d4a106"/>
+<circle cx="1467.0" cy="491.5" r="3.6" fill="#d4a106"/>
+<line x1="1342" y1="313.0" x2="1488.0" y2="313.0" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1634" y1="323.5" x2="1488.0" y2="323.5" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1634" y1="512.5" x2="1488.0" y2="512.5" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1488.0" y1="313.0" x2="1488.0" y2="512.5" stroke="#1c7ed6" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="1488.0" cy="313.0" r="3.6" fill="#1c7ed6"/>
+<circle cx="1488.0" cy="323.5" r="3.6" fill="#1c7ed6"/>
+<circle cx="1488.0" cy="512.5" r="3.6" fill="#1c7ed6"/>
+<line x1="1634" y1="533.5" x2="1509.0" y2="533.5" stroke="#862e9c" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="848.5" x2="1509.0" y2="848.5" stroke="#862e9c" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1509.0" y1="533.5" x2="1509.0" y2="848.5" stroke="#862e9c" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="1509.0" cy="533.5" r="3.6" fill="#862e9c"/>
+<circle cx="1509.0" cy="848.5" r="3.6" fill="#862e9c"/>
+<line x1="1634" y1="554.5" x2="1530.0" y2="554.5" stroke="#a61e4d" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="764.5" x2="1530.0" y2="764.5" stroke="#a61e4d" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1530.0" y1="554.5" x2="1530.0" y2="764.5" stroke="#a61e4d" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="1530.0" cy="554.5" r="3.6" fill="#a61e4d"/>
+<circle cx="1530.0" cy="764.5" r="3.6" fill="#a61e4d"/>
+<line x1="1634" y1="638.5" x2="1551.0" y2="638.5" stroke="#c92a2a" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="743.5" x2="1551.0" y2="743.5" stroke="#c92a2a" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1551.0" y1="638.5" x2="1551.0" y2="743.5" stroke="#c92a2a" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="1551.0" cy="638.5" r="3.6" fill="#c92a2a"/>
+<circle cx="1551.0" cy="743.5" r="3.6" fill="#c92a2a"/>
+<line x1="1634" y1="890.5" x2="1572.0" y2="890.5" stroke="#f08c00" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1634" y1="995.5" x2="1572.0" y2="995.5" stroke="#f08c00" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="1572.0" y1="890.5" x2="1572.0" y2="995.5" stroke="#f08c00" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="1572.0" cy="890.5" r="3.6" fill="#f08c00"/>
+<circle cx="1572.0" cy="995.5" r="3.6" fill="#f08c00"/>
+<text transform="translate(1408.0,452.0) rotate(-60)" font-size="10.5" fill="#e8590c" font-weight="bold">5 V after switch</text>
+<text transform="translate(1429.0,252.5) rotate(-60)" font-size="10.5" fill="#e03131" font-weight="bold">3V3 (base)</text>
+<text transform="translate(1450.0,273.5) rotate(-60)" font-size="10.5" fill="#212529" font-weight="bold">GND</text>
+<text transform="translate(1471.0,294.5) rotate(-60)" font-size="10.5" fill="#d4a106" font-weight="bold">SCL (base)</text>
+<text transform="translate(1492.0,305.0) rotate(-60)" font-size="10.5" fill="#1c7ed6" font-weight="bold">SDA (base)</text>
+<text transform="translate(1513.0,525.5) rotate(-60)" font-size="10.5" fill="#862e9c" font-weight="bold">after shunt</text>
+<text transform="translate(1534.0,546.5) rotate(-60)" font-size="10.5" fill="#a61e4d" font-weight="bold">after fuse</text>
+<text transform="translate(1555.0,630.5) rotate(-60)" font-size="10.5" fill="#c92a2a" font-weight="bold">battery +</text>
+<text transform="translate(1576.0,882.5) rotate(-60)" font-size="10.5" fill="#f08c00" font-weight="bold">5 V from IP5306</text>
+<text x="30" y="38" font-size="24" font-weight="bold">NexusAid kit wiring diagram</text>
+<text x="30" y="60" font-size="13" fill="#495057">NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7), design revision C1 (21 Dec 2026, Waveshare board). Drawn by hardware/diagram/make_diagram.py from hardware/design.toml.</text>
+<text x="30" y="84" font-size="12" fill="#343a40">Each coloured line is one wire net. A dot on a line means a joint. Lines that cross without a dot are not joined.</text>
+<text x="30" y="101" font-size="12" fill="#343a40">Pin order on your module may differ from this drawing. Match the pin names, not the positions.</text>
+<text x="30" y="118" font-size="12" fill="#343a40">The board has no GPIO header. Everything goes through its I2C plug and Sensor AD plug, using the leads that came with it.</text>
+<text x="30" y="135" font-size="12" fill="#343a40">The I2C plug&#x27;s VCC is set by the &quot;I2C 3V3 5V&quot; pads next to it. It must be on 3V3, or 5 V reaches GPIO8/9 and the sensors.</text>
+<text x="30" y="152" font-size="12" fill="#343a40">microSD: use the board&#x27;s own TF slot. Nothing to wire.</text>
+<rect x="1354" y="16" width="530" height="98" rx="8" fill="#ebfbee" stroke="#69db7c"/>
+<text x="1366" y="36" font-size="13" font-weight="bold" fill="#2b8a3e">Checked in simulation</text>
+<text x="1366" y="55" font-size="11.5" fill="#2b8a3e">Wiring rule checks (check_design.py): 145 of 145 pass</text>
+<text x="1366" y="72" font-size="11.5" fill="#2b8a3e">Circuit simulation, ngspice (spice/RESULTS.md): 42 of 42 pass</text>
+<text x="1366" y="89" font-size="11.5" fill="#2b8a3e">Virtual bench, real drivers on this wiring (bench/RESULTS.md): 41 of 41 pass</text>
+<text x="1366" y="106" font-size="11.5" fill="#2b8a3e">Planted wiring mistakes caught by the bench: 21 of 21</text>
+</svg>

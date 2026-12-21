@@ -31,7 +31,9 @@ struct GlucoseMeasurement {
   bool has_status = false;
   uint16_t status = 0;
   bool context_follows = false;
-  bool is_control() const { return type == 0x0A; }
+  // Control solution: type 0xA, or sample location 0x4 "control solution"
+  // (Glucose Service 1.0 lists both; a meter may use either).
+  bool is_control() const { return type == 0x0A || location == 0x04; }
 };
 
 // Parse a Glucose Measurement notification. Returns false if the packet is short

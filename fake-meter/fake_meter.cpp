@@ -17,7 +17,7 @@
 //   forget             delete pairing keys
 //   pin                print the PIN
 //
-// The real Contour Next One may behave a little differently (timing, what it
+// The real Accu-Chek Instant may behave a little differently (timing, what it
 // does with control readings, how pairing starts). Test with it on bench day.
 #include <cstdio>
 #include <cstring>

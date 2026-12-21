@@ -2,7 +2,7 @@
 #
 # hardware/check_design.py reads this file to
 #   - run the wiring rule checks (ERC),
-#   - cross-check it against the firmware pin file (hal/board_zx7d00ce01.h),
+#   - cross-check it against the firmware pin file (hal/board_waveshare_lcd7.h),
 #   - write docs/PINMAP.md and docs/WIRING.md.
 # The ngspice decks in hardware/spice/ use the values marked here.
 #
@@ -12,29 +12,34 @@
 #   ours  our design choice
 
 [meta]
-title = "NexusAid kit, 7 inch hub (ZX7D00CE01)"
-revision = "B1 (15 Dec 2026)"
+title = "NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7)"
+revision = "C1 (21 Dec 2026, Waveshare board)"
 
 # ------------------------------------------------------------------ boards
 
 [parts.HUB]
-what = "ZX7D00CE01 7 inch ESP32-S3 display board (WT32-S3-WROVER-N16R8)"
+what = "Waveshare ESP32-S3-Touch-LCD-7 Rev1.2 (ESP32-S3, 7 inch 800x480, GT911 touch, CH422G expander, TF slot)"
 where = "lid"
 gpio_max_v = 3.6                   # ds, ESP32-S3 absolute maximum on any GPIO
-free_gpio = [1, 2, 4, 40, 41, 42, 19, 20]   # ds, header pins not used by the board
+# ws: GPIOs that reach a plug and are not used on the board. The board has no
+# bare header: GPIO6 is the "Sensor AD" plug, GPIO8/9 the "I2C" plug (shared
+# with touch and the CH422G), GPIO43/44 the UART2 plug.
+free_gpio = [6, 8, 9, 43, 44]
+shared_gpio = [8, 9]               # ws, the board's own I2C bus (touch + expander)
 strapping_gpio = [0, 3, 45, 46]    # ds, ESP32-S3 strapping pins
-native_usb_gpio = [19, 20]         # ds, used by the USB port if it is native USB
-current_5v_ma = { screen_on = 520, screen_dim = 260, screen_off = 170 }  # est, no published figure
+native_usb_gpio = [19, 20]         # ws, the "USB" port (switched with CAN)
+board_i2c = [0x5D, 0x14, 0x23, 0x24, 0x26, 0x38]   # ws: GT911 (0x5D, or 0x14) and the CH422G command addresses
+board_pullup_ohm = 2200            # est, the board's own SDA/SCL pull-ups; measure on bench day
+current_5v_ma = { screen_on = 520, screen_dim = 520, screen_off = 170 }  # est; this board cannot dim, so dim = on
 [parts.HUB.pins]
-VBUS = { net = "+5V_HUB", kind = "power_in", vmax = 5.5 }
-GND = { net = "GND", kind = "ground" }
-"3V3" = { net = "+3V3", kind = "power_out", v = 3.3, max_ma = 300 }   # est, spare current from the board LDO
-GPIO4 = { net = "BUZ_DRV", kind = "gpio" }
-GPIO40 = { net = "SDA_S", kind = "gpio" }
-GPIO41 = { net = "SCL_S", kind = "gpio" }
-GPIO1 = { net = "SD_CLK", kind = "gpio" }
-GPIO2 = { net = "SD_CMD", kind = "gpio" }
-GPIO42 = { net = "SD_D0", kind = "gpio" }
+VBUS = { net = "+5V_HUB", kind = "power_in", vmax = 5.5 }       # the USB-C port marked "USB"
+I2C_VCC = { net = "+3V3", kind = "power_out", v = 3.3, max_ma = 300 }   # "I2C" plug VCC; pads set to 3V3 (est spare current)
+I2C_GND = { net = "GND", kind = "ground" }
+GPIO8 = { net = "SDA_S", kind = "gpio" }                        # "I2C" plug SDA
+GPIO9 = { net = "SCL_S", kind = "gpio" }                        # "I2C" plug SCL
+AD_3V3 = { net = "+3V3", kind = "power_out", v = 3.3, max_ma = 0 }      # "Sensor AD" plug 3V3 (same rail)
+AD_GND = { net = "GND", kind = "ground" }
+GPIO6 = { net = "BUZ_DRV", kind = "gpio" }                      # "Sensor AD" plug AD
 
 [parts.RTC]
 what = "DS3231 clock module (ZS-042) with AT24C32 EEPROM and CR2032 holder"
@@ -83,57 +88,7 @@ SCL = { net = "SCL_B", kind = "i2c_scl" }
 "VIN+" = { net = "VBAT_FUSED", kind = "sense", vmax = 26 }
 "VIN-" = { net = "VBAT_SENSED", kind = "sense", vmax = 26 }
 
-[parts.SD]
-what = "microSD breakout, 3.3 V, no level shifter, all lines brought out"
-where = "lid"
-vrange = [2.7, 3.6]                # ds, SD card
-current_ma = 100                   # ds, peak while writing
-[parts.SD.pins]
-VCC = { net = "+3V3", kind = "power_in", vmax = 3.6 }
-GND = { net = "GND", kind = "ground" }
-CLK = { net = "SD_CLK", kind = "sd" }
-CMD = { net = "SD_CMD", kind = "sd" }
-D0 = { net = "SD_D0", kind = "sd" }
-D1 = { net = "SD_D1", kind = "sd" }
-D2 = { net = "SD_D2", kind = "sd" }
-D3 = { net = "SD_D3", kind = "sd" }
-
 # ------------------------------------------------------------------ small parts (lid protoboard)
-
-[parts.R_SDCMD]
-what = "10k pull-up, SD CMD"
-value_ohm = 10000
-[parts.R_SDCMD.pins]
-"1" = { net = "+3V3", kind = "passive" }
-"2" = { net = "SD_CMD", kind = "passive" }
-
-[parts.R_SDD0]
-what = "10k pull-up, SD D0"
-value_ohm = 10000
-[parts.R_SDD0.pins]
-"1" = { net = "+3V3", kind = "passive" }
-"2" = { net = "SD_D0", kind = "passive" }
-
-[parts.R_SDD1]
-what = "10k pull-up, SD D1 (unused in 1-bit mode, must not float)"
-value_ohm = 10000
-[parts.R_SDD1.pins]
-"1" = { net = "+3V3", kind = "passive" }
-"2" = { net = "SD_D1", kind = "passive" }
-
-[parts.R_SDD2]
-what = "10k pull-up, SD D2 (unused in 1-bit mode, must not float)"
-value_ohm = 10000
-[parts.R_SDD2.pins]
-"1" = { net = "+3V3", kind = "passive" }
-"2" = { net = "SD_D2", kind = "passive" }
-
-[parts.R_SDD3]
-what = "10k pull-up, SD D3 (high at power-up selects SD mode, not SPI)"
-value_ohm = 10000
-[parts.R_SDD3.pins]
-"1" = { net = "+3V3", kind = "passive" }
-"2" = { net = "SD_D3", kind = "passive" }
 
 [parts.R_BASE]
 what = "1k base resistor, piezo driver"
@@ -175,6 +130,7 @@ value_ohm = 1000
 
 [parts.C_BZ1]
 what = "10 uF ceramic or electrolytic, 3V3 to GND at the buzzer driver (spice: rail dips to 2.95 V without it)"
+where = "lid protoboard"
 value_uf = 10
 [parts.C_BZ1.pins]
 "1" = { net = "+3V3", kind = "passive" }
@@ -182,6 +138,7 @@ value_uf = 10
 
 [parts.C_BZ2]
 what = "100 nF ceramic, 3V3 to GND at the buzzer driver"
+where = "lid protoboard"
 value_uf = 0.1
 [parts.C_BZ2.pins]
 "1" = { net = "+3V3", kind = "passive" }
@@ -275,4 +232,4 @@ wires = [
 sda = ["SDA_S", "SDA_B"]
 scl = ["SCL_S", "SCL_B"]
 hz = 100000                        # ours, matches kSensorI2cHz
-pin_pf = { HUB = 10, RTC = 10, SHT31 = 10, INA219 = 10 }   # ds, input capacitance incl. module traces (est)
+pin_pf = { HUB = 40, RTC = 10, SHT31 = 10, INA219 = 10 }   # ds, input capacitance incl. module traces (est)

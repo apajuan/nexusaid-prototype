@@ -30,7 +30,7 @@ class RealDesign(unittest.TestCase):
         self.assertEqual(failures(), [])
 
     def test_firmware_file_was_read(self):
-        for key in ("kPiezoGpio", "kSensorSda", "kSensorScl", "kSdClk", "kSdCmd", "kSdD0"):
+        for key in ("kPiezoGpio", "kSensorSda", "kSensorScl", "kSdMode", "kTouchIntGpio", "kSensorsOnTouchBus"):
             self.assertIn(key, FW)
 
 
@@ -56,23 +56,36 @@ class PlantedMistakes(unittest.TestCase):
     def test_no_base_resistor(self):
         d = mutate()
         del d["parts"]["R_BASE"]
-        d["parts"]["HUB"]["pins"]["GPIO4"]["net"] = "BUZ_B"
+        d["parts"]["HUB"]["pins"]["GPIO6"]["net"] = "BUZ_B"
         f = failures(d)
         self.assertCaught(f, "base resistor")
 
     def test_firmware_pin_differs_from_wiring(self):
         fw = dict(FW, kPiezoGpio=5)
-        self.assertCaught(failures(fw=fw), "GPIO4", "kPiezoGpio")
+        self.assertCaught(failures(fw=fw), "GPIO6", "kPiezoGpio")
 
     def test_firmware_i2c_speed_differs(self):
         fw = dict(FW, kSensorI2cHz=400000)
         self.assertCaught(failures(fw=fw), "bus speed")
 
-    def test_missing_sd_d3_pullup(self):
+    def test_shared_bus_left_at_400k(self):
+        fw = dict(FW, kTouchI2cHz=400000)
+        self.assertCaught(failures(fw=fw), "shared bus runs at 400000")
+
+    def test_firmware_thinks_sensors_have_own_bus(self):
+        fw = dict(FW, kSensorsOnTouchBus=False)
+        self.assertCaught(failures(fw=fw), "kSensorsOnTouchBus")
+
+    def test_firmware_still_on_sd_breakout(self):
+        fw = dict(FW, kSdMode="SdMode::Sdmmc1Bit")
+        self.assertCaught(failures(fw=fw), "TF slot")
+
+    def test_buzzer_on_touch_int_pin(self):
         d = mutate()
-        del d["parts"]["R_SDD3"]
-        f = failures(d)
-        self.assertCaught(f, "SD_D3 has a pull-up")
+        pins = d["parts"]["HUB"]["pins"]
+        pins["GPIO4"] = pins.pop("GPIO6")
+        f = failures(d, dict(FW, kPiezoGpio=4))
+        self.assertCaught(f, "GPIO4 is not used by the screen")
 
     def test_5v_on_hinge_spare(self):
         d = mutate()
@@ -82,21 +95,21 @@ class PlantedMistakes(unittest.TestCase):
     def test_buzzer_on_strapping_pin(self):
         d = mutate()
         pins = d["parts"]["HUB"]["pins"]
-        pins["GPIO0"] = pins.pop("GPIO4")
+        pins["GPIO0"] = pins.pop("GPIO6")
         f = failures(d, dict(FW, kPiezoGpio=0))
         self.assertCaught(f, "GPIO0 is not a strapping pin")
 
     def test_buzzer_on_native_usb_pin(self):
         d = mutate()
         pins = d["parts"]["HUB"]["pins"]
-        pins["GPIO19"] = pins.pop("GPIO4")
+        pins["GPIO19"] = pins.pop("GPIO6")
         f = failures(d, dict(FW, kPiezoGpio=19))
         self.assertCaught(f, "GPIO19 is not used by native USB")
 
     def test_buzzer_on_screen_pin(self):
         d = mutate()
         pins = d["parts"]["HUB"]["pins"]
-        pins["GPIO5"] = pins.pop("GPIO4")
+        pins["GPIO5"] = pins.pop("GPIO6")
         f = failures(d, dict(FW, kPiezoGpio=5))
         self.assertCaught(f, "GPIO5 is not used by the screen")
 
@@ -118,14 +131,14 @@ class PlantedMistakes(unittest.TestCase):
 
     def test_bus_too_long(self):
         d = mutate()
-        d["cables"]["HINGE"]["length_m"] = 6.0
+        d["cables"]["HINGE"]["length_m"] = 5.0
         f = failures(d)
         self.assertCaught(f, "bus capacitance")
 
     def test_bus_too_fast_for_pullups(self):
         d = mutate()
         d["buses"]["sensor_i2c"]["hz"] = 400000
-        d["cables"]["HINGE"]["length_m"] = 2.0
+        d["cables"]["HINGE"]["length_m"] = 4.0
         f = failures(d)
         self.assertCaught(f, "rise time")
         self.assertCaught(f, "bus speed")
