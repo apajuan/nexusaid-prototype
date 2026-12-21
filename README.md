@@ -2,7 +2,7 @@
 
 Firmware, tests, simulator and wiring checks for the NexusAid diabetes kit
 hub: a 7 inch ESP32-S3 touch screen board (Waveshare ESP32-S3-Touch-LCD-7 Rev1.2, 800 x 480) that
-collects glucose readings from a Contour Next One over Bluetooth, keeps the
+collects glucose readings from an Accu-Chek Instant over Bluetooth, keeps the
 insulin dose schedule, watches the insulin pocket temperature and sounds
 alarms.
 
@@ -109,8 +109,8 @@ cd firmware && idf.py set-target esp32s3 && idf.py build
 
 ## Fake meter
 
-The fake meter speaks the same Bluetooth Glucose Service as the Contour Next
-One, so the whole reading path can be tested before the real meter is
+The fake meter speaks the same Bluetooth Glucose Service as the Accu-Chek
+Instant, so the whole reading path can be tested before the real meter is
 paired. The real meter may behave a little differently (pairing steps,
 timing, how it flags control solution), so it must still be tested on bench
 day (step 4).

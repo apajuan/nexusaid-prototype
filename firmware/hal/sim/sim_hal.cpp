@@ -127,7 +127,7 @@ void Meter::selftest_scan(int seconds) {
 void Meter::poll() {
   World& w = world();
   if (st_ == Scanning && w.mono >= step_at_ && w.meter_on) {
-    if (ev_.found) ev_.found({"Contour7830H6612345", "C8:2E:47:12:34:56", -58});
+    if (ev_.found) ev_.found({"Accu-Chek, serial 06123456", "C8:2E:47:12:34:56", -58});
     step_at_ = w.mono + 2000;
   }
   if (st_ == Scanning && w.mono >= scan_until_) {

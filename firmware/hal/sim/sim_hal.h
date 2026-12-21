@@ -71,7 +71,7 @@ class Backlight : public hal::Backlight {
   void set_percent(int p) override { world().backlight = p; }
 };
 
-// Acts like the Contour Next One: sends every record newer than the hub's
+// Acts like a standard Glucose Profile meter (the Accu-Chek Instant): sends every record newer than the hub's
 // last sequence number about 1.5 s after it "advertises".
 class Meter : public hal::MeterLink {
  public:

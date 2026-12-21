@@ -52,10 +52,21 @@ run it again. The new name is the hub.
 
 With esptool:
 
+For the Waveshare ESP32-S3-Touch-LCD-7 Rev1.2 (the real board):
+
 ```sh
+esptool --chip esp32s3 --port /dev/ttyACM0 erase-flash
 esptool --chip esp32s3 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x0 release/nexusaid_hub_v0.1.1.bin
+  write-flash 0x0 release/nexusaid_hub_waveshare_v0.2.0.bin
 ```
+
+The erase clears what the touch test left behind. It also clears the hub's
+saved settings and log, so only do it the first time.
+`release/nexusaid_hub_v0.1.1.bin` is for the old ZX7D00CE01 board. Do not
+put it on the Waveshare board.
+
+To build the .bin yourself: `scripts/build_hub_cmake.sh` (see the notes in
+the script).
 
 (Older esptool 4.x spells it `write_flash`.)
 
