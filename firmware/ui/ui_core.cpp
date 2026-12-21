@@ -164,7 +164,6 @@ void build_banner(lv_obj_t* parent) {
   lv_obj_align(f.ban_action, LV_ALIGN_RIGHT_MID, -12, 0);
   lv_obj_add_event_cb(f.ban_action, setup_cb, LV_EVENT_CLICKED, nullptr);
   f.ban_chev = label(f.banner, f_28(), col::kInfo, LV_SYMBOL_RIGHT);
-  lv_obj_align(f.ban_chev, LV_ALIGN_RIGHT_MID, -20, 0);
   lv_obj_add_event_cb(f.banner, [](lv_event_t*) {
     const auto& act = ctx().hub->alarms().active();
     if (g_setup_style == 2 && !act.empty() && is_setup(act.front())) show(Screen::Settings);
@@ -287,7 +286,9 @@ void refresh_banner() {
   Frame& f = F();
   Hub& h = *ctx().hub;
   const auto& act = h.alarms().active();
-  bool show_it = !act.empty();
+  // A setup notice ("Set the time") hides while Settings is open: the user is
+  // already where it points, and the banner would cover settings rows.
+  bool show_it = !act.empty() && !(is_setup(act.front()) && f.cur == Screen::Settings);
   if (show_it != f.banner_on) {
     f.banner_on = show_it;
     set_hidden(f.banner, !show_it);
@@ -352,6 +353,8 @@ void refresh_banner() {
   }
   (void)anchor;
   if (a.c.offer_record) lv_obj_align(f.ban_record, LV_ALIGN_RIGHT_MID, x, 0);
+  // The arrow sits left of the "+N" button, never on top of it.
+  if (st == 2) lv_obj_align(f.ban_chev, LV_ALIGN_RIGHT_MID, more > 0 ? -94 : -20, 0);
   int right = -x + (a.c.offer_record ? 130 : 0);
   if (st == 1 || st == 3) right += 160;
   if (st == 2) right += 40;
@@ -447,6 +450,7 @@ void show(Screen s) {
   f.cur = s;
   f.views[i]->on_show();
   f.views[i]->refresh();
+  refresh_banner();  // a setup notice hides on Settings at once
 }
 
 Screen current() { return F().cur; }

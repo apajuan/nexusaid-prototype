@@ -675,6 +675,7 @@ int main(int argc, char** argv) {
     S.headless = true;
     S.splash = false;
     sim::world().rtc_lost_power = true;
+    sim::world().sht_present = false;  // a second notice, so the "+1" button shows too
     int rc = 0;
     // Power-on as on the board: animation, then the prompt.
     S.splash = true;
@@ -692,10 +693,14 @@ int main(int argc, char** argv) {
     for (int style = 1; style <= 2; ++style) {
       ui::set_setup_style(style);
       build_runtime("poweron");
-      advance(3000);
+      advance(90000);  // long enough for the missing sensor to raise its notice
       char n[32];
       snprintf(n, sizeof n, "setup_style%d", style);
       if (!screenshot(n)) rc = 1;
+      ui::show(ui::Screen::Settings);
+      advance(500);
+      snprintf(n, sizeof n, "setup_style%d_settings", style);
+      screenshot(n);
       ui::close_dialogs();
       lv_obj_clean(lv_layer_top());
       lv_obj_clean(lv_screen_active());

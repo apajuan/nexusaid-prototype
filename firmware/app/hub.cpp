@@ -175,7 +175,7 @@ std::vector<AlarmCondition> Hub::conditions() const {
     }
   } else {
     v.push_back({"CLOCK_NOT_SET", AlarmKind::ClockNotSet, AlarmLevel::Low, "Set the time",
-                 "Dose reminders are off until the clock is set (Settings)."});
+                 "Dose reminders are off until the clock is set. Tap here."});
   }
   // 4. Battery (decision 5).
   if (batt_.ok() && batt_.low())
