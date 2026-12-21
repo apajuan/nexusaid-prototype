@@ -89,11 +89,14 @@ void perf_log(int64_t now) {
     return v < 0 ? 0.0 : v;
   };
   display::Perf p = display::take_perf();
-  ESP_LOGI(TAG, "perf: %.0f fps, render %u ms avg %u max, lvgl %.0f%% (touch %.0f%%), hub %.0f%%, ui %.0f%%, "
-                "cpu0 %.0f%% cpu1 %.0f%%, ram %uk psram %uk",
-           p.frames * 1e6 / span, p.frames ? static_cast<unsigned>(p.render_us / p.frames / 1000) : 0,
-           static_cast<unsigned>(p.render_max_us / 1000), 100.0 * g_lt.lvgl / span, 100.0 * p.touch_us / span,
-           100.0 * g_lt.hub / span, 100.0 * g_lt.ui / span, busy(i0, li0), busy(i1, li1),
+  auto pct = [&](int64_t us) { return static_cast<int>(100 * us / span); };
+  // Whole numbers only, so the line looks the same whatever printf the libc has.
+  ESP_LOGI(TAG, "perf: %d fps, render %u ms avg %u max, lvgl %d%% (touch %d%%), hub %d%%, ui %d%%, "
+                "cpu0 %d%% cpu1 %d%%, ram %uk psram %uk",
+           static_cast<int>((static_cast<int64_t>(p.frames) * 1000000 + span / 2) / span),
+           p.frames ? static_cast<unsigned>(p.render_us / p.frames / 1000) : 0,
+           static_cast<unsigned>(p.render_max_us / 1000), pct(g_lt.lvgl), pct(p.touch_us), pct(g_lt.hub),
+           pct(g_lt.ui), static_cast<int>(busy(i0, li0) + 0.5), static_cast<int>(busy(i1, li1) + 0.5),
            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
   g_lt = LoopTimes{};
