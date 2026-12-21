@@ -1,6 +1,7 @@
 # Two apps from one project (R2.1, R2.4):
 #   hub (default)          ESP32-S3 board, everything in firmware/
 #   fake_meter             any spare ESP32, sources in ../fake-meter/
+#   touch_test             screen and touch check for the 7" board, touch_test/
 # Pick with -DNEXUS_APP=fake_meter (PlatformIO env "fake_meter" does this).
 set(FW ${CMAKE_CURRENT_LIST_DIR}/..)
 idf_build_get_property(nx_app NEXUS_APP)
@@ -9,6 +10,11 @@ if(nx_app STREQUAL "fake_meter")
     SRCS ${FW}/../fake-meter/fake_meter.cpp ${FW}/app/glucose.cpp ${FW}/app/timeutil.cpp
     INCLUDE_DIRS ${FW}/app
     REQUIRES bt nvs_flash esp_driver_uart esp_timer)
+elseif(nx_app STREQUAL "touch_test")
+  idf_component_register(
+    SRCS ${FW}/touch_test/touch_test.cpp
+    INCLUDE_DIRS ${FW}/hal
+    REQUIRES esp_lcd esp_driver_i2c esp_driver_gpio esp_timer esp_psram)
 else()
   file(GLOB APP_SRC ${FW}/app/*.cpp)
   file(GLOB ESP_SRC ${FW}/hal/esp/*.cpp)

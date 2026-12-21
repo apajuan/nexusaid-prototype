@@ -1,0 +1,29 @@
+# NexusAid touch test: Waveshare ESP32-S3-Touch-LCD-7 (ESP32-S3, 16 MB flash,
+# 8 MB octal PSRAM). Same flash, PSRAM and RGB panel settings as the hub;
+# nothing else (no Bluetooth, no LVGL, no SD).
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+# DIO, not QIO: the QIO image failed to boot on the real board (ROM stops
+# at ets_loader.c 78, watchdog reset loop), 21 Dec 2026.
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+# Same partition table as the hub, so going from this test to the hub
+# firmware later does not move anything around.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
+CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+
+# Log goes to the USB-C port marked USB (shows up as /dev/ttyACM0).
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_COMPILER_CXX_EXCEPTIONS=n
