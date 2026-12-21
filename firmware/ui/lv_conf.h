@@ -111,16 +111,10 @@
  * - LV_OS_MQX
  * - LV_OS_SDL2
  * - LV_OS_CUSTOM */
-/* NexusAid: on the board, LVGL renders with two threads so both ESP32-S3
- * cores draw (real-board numbers on 21 Dec 2026: one core rendering gave
- * 45-55 ms frames and 10-13 fps while scrolling, with core 0 idle).
- * The simulator stays single-threaded. All LVGL calls still come from the
- * hub's main task; only the drawing is shared out. */
-#ifdef ESP_PLATFORM
-#define LV_USE_OS   LV_OS_FREERTOS
-#else
+/* NexusAid: one drawing thread. Two threads (v0.2.3-v0.2.6, LV_OS_FREERTOS
+ * with 2 draw units) scrolled faster but the real board flickered back and
+ * forth while scrolling (Apa, 21 Dec 2026), so it went back to one. */
 #define LV_USE_OS   LV_OS_NONE
-#endif
 
 #if LV_USE_OS == LV_OS_CUSTOM
     #define LV_OS_CUSTOM_INCLUDE <stdint.h>
@@ -205,11 +199,7 @@
     /** Set number of draw units.
      *  - > 1 requires operating system to be enabled in `LV_USE_OS`.
      *  - > 1 means multiple threads will render the screen in parallel. */
-    #ifdef ESP_PLATFORM
-    #define LV_DRAW_SW_DRAW_UNIT_CNT    2
-    #else
     #define LV_DRAW_SW_DRAW_UNIT_CNT    1
-    #endif
 
     /** Use Arm-2D to accelerate software (sw) rendering. */
     #define LV_USE_DRAW_ARM2D_SYNC      0
