@@ -7,6 +7,7 @@
 #include "driver/gpio.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -178,8 +179,26 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
       },
       "lcd_init", 4096, &job, 5, nullptr, 0);
   xSemaphoreTake(job.done, portMAX_DELAY);
+  if (job.e == ESP_ERR_NO_MEM && board::kLcdBounceLinesFallback < board::kLcdBounceLines) {
+    // Not enough internal RAM for the big bounce buffers: use the small ones.
+    ESP_LOGW(TAG, "bounce buffers: no room for %d lines, using %d", board::kLcdBounceLines,
+             board::kLcdBounceLinesFallback);
+    c.bounce_buffer_size_px = static_cast<size_t>(board::kLcdWidth) * board::kLcdBounceLinesFallback;
+    xTaskCreatePinnedToCore(
+        [](void* arg) {
+          Job* j = static_cast<Job*>(arg);
+          j->e = esp_lcd_new_rgb_panel(j->c, &g_panel);
+          xSemaphoreGive(j->done);
+          vTaskDelete(nullptr);
+        },
+        "lcd_init", 4096, &job, 5, nullptr, 0);
+    xSemaphoreTake(job.done, portMAX_DELAY);
+  }
   vSemaphoreDelete(job.done);
   esp_err_t e = job.e;
+  ESP_LOGI(TAG, "RGB panel: bounce buffers %u lines, internal RAM free %uk",
+           static_cast<unsigned>(c.bounce_buffer_size_px / board::kLcdWidth),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
   if (e != ESP_OK) {
     detail += std::string("RGB panel failed: ") + esp_err_to_name(e);
     return false;

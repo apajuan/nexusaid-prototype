@@ -40,7 +40,8 @@ constexpr int kLcdVsyncFront = 4;
 constexpr bool kLcdPclkActiveNeg = true;
 // Bounce buffer in internal RAM, so PSRAM traffic does not make the picture
 // drift while the CPU draws (Espressif's advice for 800x480 RGB panels).
-constexpr int kLcdBounceLines = 10;  // [est]
+constexpr int kLcdBounceLines = 20;  // [est] was 10; flicker while scrolling with 2 draw threads (21 Dec)
+constexpr int kLcdBounceLinesFallback = 10;  // used if internal RAM is too short for 20
 
 // ---------------------------------------------------------------- I2C bus
 // One I2C bus on GPIO8/9. On the board it carries the GT911 touch chip and the
