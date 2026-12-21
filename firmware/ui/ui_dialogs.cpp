@@ -95,6 +95,25 @@ void open_message(const std::string& title, const std::string& text) {
   dlg_button(b, "OK", true, 160, LV_ALIGN_BOTTOM_RIGHT, 0, close_cb, "dlg.ok");
 }
 
+void maybe_setup_prompt() {
+  if (setup_style() != 3 || ctx().hub->clock_valid()) return;
+  lv_obj_t* b = open_box(Dlg::Message, 600, 300);
+  lv_obj_t* ic = label(b, f_32(), col::kInfo, LV_SYMBOL_SETTINGS);
+  lv_obj_set_pos(ic, 0, 0);
+  lv_obj_t* h = label(b, f_b30(), col::kText, "Set the time first");
+  lv_obj_set_pos(h, 48, 2);
+  lv_obj_t* t = label(b, f_24(), col::kText,
+                      "The hub lost the time. Dose reminders stay off until you set it.");
+  lv_obj_set_pos(t, 0, 56);
+  lv_obj_set_width(t, 560);
+  lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_WRAP);
+  dlg_button(b, "Later", false, 160, LV_ALIGN_BOTTOM_LEFT, 0, close_cb, "dlg.setup.later");
+  dlg_button(b, "Set time", true, 200, LV_ALIGN_BOTTOM_RIGHT, 0, [](lv_event_t*) {
+    close_dialogs();
+    show(Screen::Settings);
+  }, "dlg.setup.go");
+}
+
 void open_record_dialog() {
   Hub& h = *ctx().hub;
   std::string why;

@@ -23,6 +23,13 @@ void close_dialogs();
 void play_splash();
 bool splash_playing();
 void end_splash();
+// Look of setup notices such as "Set the time": 1 = gear + "Set time" button,
+// 2 = bell + "SETUP NEEDED" tag, whole banner tappable, 3 = like 1 plus a
+// prompt at power-on.
+void set_setup_style(int s);
+int setup_style();
+// Style 3: the power-on prompt, if the clock is not set. Call after init.
+void maybe_setup_prompt();
 // The touch driver can report the last raw (unmapped) point for the
 // self-test touch step (R6.2 step 6).
 void set_touch_raw_source(bool (*fn)(int* x, int* y));

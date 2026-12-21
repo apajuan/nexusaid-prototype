@@ -628,6 +628,7 @@ int main(int argc, char** argv) {
   std::string script;
   bool do_shots = false;
   bool do_splash = false;
+  bool do_setup = false;
   bool fresh = false;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
@@ -638,6 +639,7 @@ int main(int argc, char** argv) {
     else if (a == "--data" && i + 1 < argc) S.data_dir = argv[++i];
     else if (a == "--shots") do_shots = true;
     else if (a == "--splash-frames") do_splash = true;
+    else if (a == "--setup-mocks") do_setup = true;
     else if (a == "--fresh") fresh = true;
     else {
       printf("usage: nexus_sim [--headless] [--script file] [--shots] [--splash-frames] [--zoom 1.5] [--out dir] [--data dir] [--fresh]\n");
@@ -668,6 +670,32 @@ int main(int argc, char** argv) {
   }
 
   if (!script.empty() || do_shots) S.splash = false;
+  if (do_setup) {
+    // The "Set the time" notice in each of its three looks, clock not set.
+    S.headless = true;
+    S.splash = false;
+    sim::world().rtc_lost_power = true;
+    int rc = 0;
+    for (int style = 1; style <= 3; ++style) {
+      ui::set_setup_style(style);
+      build_runtime("poweron");
+      ui::maybe_setup_prompt();
+      advance(3000);
+      char n[32];
+      if (style == 3) {
+        screenshot("setup_style3_prompt");
+        ui::close_dialogs();
+        advance(1000);
+      }
+      snprintf(n, sizeof n, "setup_style%d", style);
+      if (!screenshot(n)) rc = 1;
+      ui::close_dialogs();
+      lv_obj_clean(lv_layer_top());
+      lv_obj_clean(lv_screen_active());
+      S.rt.reset();
+    }
+    return rc;
+  }
   if (do_splash) {
     // Frames of the opening animation every 100 ms, for checking it by eye.
     S.headless = true;
