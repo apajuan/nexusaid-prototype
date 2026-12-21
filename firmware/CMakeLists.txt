@@ -19,6 +19,15 @@ if(NEXUS_APP STREQUAL "fake_meter")
   endif()
 endif()
 
+# Touch test: the board's screen and touch only, nothing else.
+if(NEXUS_APP STREQUAL "touch_test")
+  set(SDKCONFIG_DEFAULTS ${CMAKE_CURRENT_LIST_DIR}/touch_test/sdkconfig.defaults)
+  set(COMPONENTS main)  # no LVGL, no LittleFS, no Bluetooth
+  if(EXISTS "$ENV{IDF_PATH}/components/__pio_env")
+    list(APPEND COMPONENTS __pio_env)
+  endif()
+endif()
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # main/CMakeLists.txt reads this (plain variables are not visible there
 # while ESP-IDF works out component requirements).
@@ -31,6 +40,8 @@ idf_build_set_property(COMPILE_OPTIONS "-I${CMAKE_CURRENT_LIST_DIR}/ui" APPEND)
 idf_build_set_property(COMPILE_OPTIONS "-DLV_LVGL_H_INCLUDE_SIMPLE" APPEND)
 if(NEXUS_APP STREQUAL "fake_meter")
   project(nexusaid_fake_meter)
+elseif(NEXUS_APP STREQUAL "touch_test")
+  project(nexusaid_touch_test)
 else()
   project(nexusaid_hub)
 endif()
