@@ -5,6 +5,7 @@
 // lines. Other tasks (NimBLE host, console reader) only queue work for it,
 // so no locks are needed around the app code.
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -13,6 +14,7 @@
 #include "esp_ch422g.h"
 #include "esp_console_io.h"
 #include "esp_display.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_meter_ble.h"
 #include "esp_outputs.h"
@@ -47,6 +49,58 @@ std::unique_ptr<Runtime> g_rt;
 
 uint32_t tick_ms() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
 void print(const std::string& s) { console_io::print(s); }
+
+// ---- perf line: every 5 s, one line in the serial log, so drawing speed
+// can be reported from the real board. Example:
+//   perf: 28 fps, render 9 ms avg 31 max, lvgl 34% (touch 3%), hub 2%, ui 1%, cpu0 18% cpu1 41%, ram 96k psram 5980k
+struct LoopTimes {
+  int64_t lvgl = 0, hub = 0, ui = 0;
+} g_lt;
+
+// Idle task run time in microseconds (esp_timer clock, 32-bit counters).
+void idle_times(uint32_t& idle0, uint32_t& idle1) {
+  idle0 = idle1 = 0;
+  UBaseType_t n = uxTaskGetNumberOfTasks();
+  std::unique_ptr<TaskStatus_t[]> t(new TaskStatus_t[n + 4]);
+  configRUN_TIME_COUNTER_TYPE tot = 0;
+  n = uxTaskGetSystemState(t.get(), n + 4, &tot);
+  for (UBaseType_t i = 0; i < n; ++i) {
+    if (strcmp(t[i].pcTaskName, "IDLE0") == 0) idle0 = t[i].ulRunTimeCounter;
+    if (strcmp(t[i].pcTaskName, "IDLE1") == 0) idle1 = t[i].ulRunTimeCounter;
+  }
+}
+
+void perf_log(int64_t now) {
+  static int64_t last = 0;
+  static uint32_t li0 = 0, li1 = 0;
+  if (last == 0) {
+    last = now;
+    idle_times(li0, li1);
+    return;
+  }
+  const int64_t span = now - last;
+  if (span < 5000000) return;
+  uint32_t i0, i1;
+  idle_times(i0, i1);
+  // Busy = the part of the 5 s that core's idle task did not get.
+  auto busy = [&](uint32_t a, uint32_t b) {
+    double idle = static_cast<double>(static_cast<uint32_t>(a - b));  // wraps safely
+    double v = 100.0 - 100.0 * idle / static_cast<double>(span);
+    return v < 0 ? 0.0 : v;
+  };
+  display::Perf p = display::take_perf();
+  ESP_LOGI(TAG, "perf: %.0f fps, render %u ms avg %u max, lvgl %.0f%% (touch %.0f%%), hub %.0f%%, ui %.0f%%, "
+                "cpu0 %.0f%% cpu1 %.0f%%, ram %uk psram %uk",
+           p.frames * 1e6 / span, p.frames ? static_cast<unsigned>(p.render_us / p.frames / 1000) : 0,
+           static_cast<unsigned>(p.render_max_us / 1000), 100.0 * g_lt.lvgl / span, 100.0 * p.touch_us / span,
+           100.0 * g_lt.hub / span, 100.0 * g_lt.ui / span, busy(i0, li0), busy(i1, li1),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+  g_lt = LoopTimes{};
+  last = now;
+  li0 = i0;
+  li1 = i1;
+}
 
 void main_task(void*) {
   esp_task_wdt_add(nullptr);  // a hang here restarts the hub; the log is safe in flash
@@ -139,16 +193,24 @@ void main_task(void*) {
   for (;;) {
     esp_task_wdt_reset();
     while (console_io::take_line(line)) g_rt->console_line(line);
+    int64_t t0 = esp_timer_get_time();
     g_rt->step();
     if (g_rt->reboot_requested()) g_board.reboot();
     const int64_t now = esp_timer_get_time();
+    g_lt.hub += now - t0;
     if (now >= next_ui) {
       ui::refresh();
       next_ui = now + 250000;  // 4 times a second
     }
+    const int64_t t1 = esp_timer_get_time();
+    g_lt.ui += t1 - now;
     uint32_t wait = lv_timer_handler();
+    const int64_t t2 = esp_timer_get_time();
+    g_lt.lvgl += t2 - t1;
+    perf_log(t2);
     if (wait > 10) wait = 10;
-    vTaskDelay(pdMS_TO_TICKS(wait ? wait : 1));
+    if (wait < 1) wait = 1;
+    vTaskDelay(pdMS_TO_TICKS(wait));  // at least one 1 ms tick, so the idle task runs
   }
 }
 }  // namespace

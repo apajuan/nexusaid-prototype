@@ -671,14 +671,27 @@ int main(int argc, char** argv) {
   if (do_splash) {
     // Frames of the opening animation every 100 ms, for checking it by eye.
     S.headless = true;
+    // Count how many pixels LVGL has to redraw: the cost on the real board.
+    static uint64_t g_px = 0;
+    lv_display_add_event_cb(lv_display_get_default(), [](lv_event_t* e) {
+      const lv_area_t* a = static_cast<const lv_area_t*>(lv_event_get_param(e));
+      if (a) g_px += static_cast<uint64_t>(lv_area_get_width(a)) * lv_area_get_height(a);
+      if (a && getenv("NEXUS_SPLASH_AREAS")) printf("    inv %d,%d %dx%d\n", (int)a->x1, (int)a->y1, (int)lv_area_get_width(a), (int)lv_area_get_height(a));
+    }, LV_EVENT_INVALIDATE_AREA, nullptr);
     build_runtime("poweron");
     for (int i = 0; i <= 28; ++i) {
       char n[32];
       snprintf(n, sizeof n, "splash_%04d", i * 100);
+      uint64_t before = g_px;
       screenshot(n);
-      sim::world().mono += 100;
-      lv_timer_handler();
+      // 10 ms ticks, like the board's main loop, so each animation step is seen.
+      for (int k = 0; k < 10; ++k) {
+        sim::world().mono += 10;
+        lv_timer_handler();
+      }
+      if (getenv("NEXUS_SPLASH_DEBUG")) printf("  %s: %.2f screens\n", n, (g_px - before) / double(W * H));
     }
+    printf("[sim] splash redraw: %.1f full screens in total\n", g_px / double(W * H));
     printf("[sim] splash gone: %s\n", ui::splash_playing() ? "NO" : "yes");
     return ui::splash_playing() ? 1 : 0;
   }

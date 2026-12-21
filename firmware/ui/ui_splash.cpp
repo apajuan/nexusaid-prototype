@@ -11,7 +11,7 @@
 //   700-1300  "NexusAid" rises and fades in
 //   1100-1500 "Diabetes care kit" fades in
 //   900-2200  thin progress line fills
-//   2300-2600 everything fades out, then the overlay is deleted
+//   2300-2600 the pieces fade out, then the overlay is deleted
 #include "ui_internal.h"
 
 namespace ui {
@@ -61,38 +61,74 @@ int32_t step_back(uint32_t t, uint32_t a, uint32_t b) {
 
 lv_opa_t opa_of(int32_t p) { return static_cast<lv_opa_t>(clamp01k(p) * 255 / 1024); }
 
+// Each frame only touches what changed. Setting a style, even to the same
+// value, makes LVGL redraw that object, and a redraw of the full-screen
+// overlay every frame is what made the first version stutter on the board.
+struct Last {
+  int32_t ring = -1, disc = -1, title = -1, tag = -1, line = -1, fade = -1;
+  lv_opa_t cross = 1;
+} L;
+
 void destroy() {
+  L = Last{};
   if (S.watch) lv_timer_delete(S.watch);
   if (S.ov) lv_obj_delete(S.ov);
   S = Splash{};
 }
 
+void set_opa_tree(lv_opa_t o) {
+  // Fade the pieces, never the overlay itself (that would redraw 800 x 480).
+  for (lv_obj_t* x : {S.ring, S.disc, S.bar_h, S.bar_v, S.title, S.tag, lv_obj_get_parent(S.line)})
+    lv_obj_set_style_opa(x, o, 0);
+}
+
 void frame(int32_t t_ms) {
   const uint32_t t = static_cast<uint32_t>(t_ms);
-  // Ring.
-  int32_t r = step(t, 0, 900);
-  lv_arc_set_angles(S.ring, 0, static_cast<lv_value_precise_t>(r * 360 / 1024));
-  lv_arc_set_rotation(S.ring, static_cast<int32_t>(270 + (1024 - r) * 90 / 1024));
+  // Ring: whole degrees only.
+  int32_t r = step(t, 0, 900) * 360 / 1024;
+  if (r != L.ring) {
+    L.ring = r;
+    lv_arc_set_angles(S.ring, 0, static_cast<lv_value_precise_t>(r));
+    lv_arc_set_rotation(S.ring, 270 + (360 - r) / 4);
+  }
   // Disc and cross.
-  int32_t d = step_back(t, 250, 850);
-  int32_t size = d * kDisc / 1024;
+  int32_t size = step_back(t, 250, 850) * kDisc / 1024;
   if (size < 1) size = 1;
-  lv_obj_set_size(S.disc, size, size);
-  lv_obj_align(S.disc, LV_ALIGN_TOP_MID, 0, kRingY - size / 2);
+  if (size != L.disc) {
+    L.disc = size;
+    lv_obj_set_size(S.disc, size, size);
+    lv_obj_align(S.disc, LV_ALIGN_TOP_MID, 0, kRingY - size / 2);
+  }
   lv_opa_t cross = opa_of(step(t, 550, 900));
-  lv_obj_set_style_opa(S.bar_h, cross, 0);
-  lv_obj_set_style_opa(S.bar_v, cross, 0);
-  // Title rises 24 px; letters close up from wide to normal.
-  int32_t ti = step(t, 700, 1300);
-  lv_obj_set_style_opa(S.title, opa_of(ti), 0);
-  lv_obj_align(S.title, LV_ALIGN_TOP_MID, 0, 262 + (1024 - ti) * 24 / 1024);
-  lv_obj_set_style_text_letter_space(S.title, 2 + (1024 - ti) * 14 / 1024, 0);
-  // Tagline.
-  lv_obj_set_style_opa(S.tag, opa_of(step(t, 1100, 1500)), 0);
-  // Progress line.
-  lv_obj_set_width(S.line, 1 + step(t, 900, 2200) * 239 / 1024);
-  // Fade out the whole overlay at the end.
-  lv_obj_set_style_opa(S.ov, static_cast<lv_opa_t>(255 - opa_of(step(t, kFadeOutAt, kTotalMs))), 0);
+  if (cross != L.cross) {
+    L.cross = cross;
+    lv_obj_set_style_opa(S.bar_h, cross, 0);
+    lv_obj_set_style_opa(S.bar_v, cross, 0);
+  }
+  // Title rises 24 px while it fades in.
+  int32_t ti = step(t, 700, 1300) / 16;  // 0..64 steps
+  if (ti != L.title) {
+    L.title = ti;
+    lv_obj_set_style_opa(S.title, opa_of(ti * 16), 0);
+    lv_obj_align(S.title, LV_ALIGN_TOP_MID, 0, 262 + (64 - ti) * 24 / 64);
+  }
+  int32_t tg = step(t, 1100, 1500) / 32;
+  if (tg != L.tag) {
+    L.tag = tg;
+    lv_obj_set_style_opa(S.tag, opa_of(tg * 32), 0);
+  }
+  int32_t w = 1 + step(t, 900, 2200) * 239 / 1024;
+  if (w != L.line) {
+    L.line = w;
+    lv_obj_set_width(S.line, w);
+  }
+  // Fade the pieces out at the end; the plain background stays until the
+  // overlay is deleted, which is one full redraw into the home screen.
+  int32_t f = step(t, kFadeOutAt, kTotalMs) / 32;
+  if (f != L.fade && f > 0) {
+    L.fade = f;
+    set_opa_tree(static_cast<lv_opa_t>(255 - opa_of(f * 32)));
+  }
 }
 
 void anim_exec(void*, int32_t v) {
@@ -109,10 +145,10 @@ void fade_out_now() {
   lv_anim_init(&a);
   lv_anim_set_var(&a, &S);
   lv_anim_set_exec_cb(&a, [](void*, int32_t v) {
-    if (S.ov) lv_obj_set_style_opa(S.ov, static_cast<lv_opa_t>(v), 0);
+    if (S.ov) set_opa_tree(static_cast<lv_opa_t>(v));
   });
-  lv_anim_set_values(&a, lv_obj_get_style_opa(S.ov, LV_PART_MAIN), 0);
-  lv_anim_set_duration(&a, 200);
+  lv_anim_set_values(&a, 255, 0);
+  lv_anim_set_duration(&a, 150);
   lv_anim_set_completed_cb(&a, anim_done);
   lv_anim_start(&a);
 }

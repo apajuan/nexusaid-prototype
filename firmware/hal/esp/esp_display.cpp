@@ -8,6 +8,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -23,6 +24,8 @@ bool g_gt_ok = false;
 std::function<bool(bool)> g_gate;
 int g_raw_x = 0, g_raw_y = 0;
 bool g_raw_down = false;
+Perf g_perf;
+int64_t g_render_t0 = 0;
 
 // ---------------------------------------------------------------- resets
 // Waveshare's sequence: LCD and touch resets low through the CH422G, touch
@@ -81,7 +84,9 @@ bool gt911_read(int& x, int& y) {
 
 void touch_read_cb(lv_indev_t*, lv_indev_data_t* data) {
   int x = g_raw_x, y = g_raw_y;
+  const int64_t t0 = esp_timer_get_time();
   bool down = g_gt_ok && gt911_read(x, y);
+  g_perf.touch_us += static_cast<uint32_t>(esp_timer_get_time() - t0);
   if (down) {
     g_raw_x = x;
     g_raw_y = y;
@@ -115,6 +120,7 @@ void flush_cb(lv_display_t* disp, const lv_area_t*, uint8_t* px) {
     xSemaphoreTake(g_vsync, 0);
     esp_lcd_panel_draw_bitmap(g_panel, 0, 0, board::kLcdWidth, board::kLcdHeight, px);
     xSemaphoreTake(g_vsync, pdMS_TO_TICKS(100));
+    ++g_perf.frames;
   }
   lv_display_flush_ready(disp);
 }
@@ -155,7 +161,25 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
   c.disp_gpio_num = GPIO_NUM_NC;
   for (int i = 0; i < 16; ++i) c.data_gpio_nums[i] = static_cast<gpio_num_t>(board::kLcdData[i]);
   c.flags.fb_in_psram = 1;
-  esp_err_t e = esp_lcd_new_rgb_panel(&c, &g_panel);
+  // Create the panel from a task on core 0: its interrupt (which copies the
+  // picture from PSRAM through the bounce buffers) then runs on core 0, and
+  // core 1 is left for LVGL and the hub.
+  struct Job {
+    const esp_lcd_rgb_panel_config_t* c;
+    esp_err_t e;
+    SemaphoreHandle_t done;
+  } job = {&c, ESP_FAIL, xSemaphoreCreateBinary()};
+  xTaskCreatePinnedToCore(
+      [](void* arg) {
+        Job* j = static_cast<Job*>(arg);
+        j->e = esp_lcd_new_rgb_panel(j->c, &g_panel);
+        xSemaphoreGive(j->done);
+        vTaskDelete(nullptr);
+      },
+      "lcd_init", 4096, &job, 5, nullptr, 0);
+  xSemaphoreTake(job.done, portMAX_DELAY);
+  vSemaphoreDelete(job.done);
+  esp_err_t e = job.e;
   if (e != ESP_OK) {
     detail += std::string("RGB panel failed: ") + esp_err_to_name(e);
     return false;
@@ -176,6 +200,15 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
   lv_display_set_buffers(disp, fb0, fb1, static_cast<uint32_t>(board::kLcdWidth) * board::kLcdHeight * 2,
                          LV_DISPLAY_RENDER_MODE_DIRECT);
   lv_display_set_flush_cb(disp, flush_cb);
+  lv_display_add_event_cb(disp, [](lv_event_t*) { g_render_t0 = esp_timer_get_time(); }, LV_EVENT_RENDER_START,
+                          nullptr);
+  lv_display_add_event_cb(disp, [](lv_event_t*) {
+    if (!g_render_t0) return;
+    uint32_t us = static_cast<uint32_t>(esp_timer_get_time() - g_render_t0);
+    g_render_t0 = 0;
+    g_perf.render_us += us;
+    if (us > g_perf.render_max_us) g_perf.render_max_us = us;
+  }, LV_EVENT_RENDER_READY, nullptr);
 
   lv_indev_t* tp = lv_indev_create();
   lv_indev_set_type(tp, LV_INDEV_TYPE_POINTER);
@@ -189,6 +222,12 @@ bool raw_touch(int* x, int* y) {
   *x = g_raw_x;
   *y = g_raw_y;
   return g_raw_down;
+}
+
+Perf take_perf() {
+  Perf p = g_perf;
+  g_perf = Perf{};
+  return p;
 }
 
 bool touched_now() {

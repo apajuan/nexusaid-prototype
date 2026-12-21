@@ -22,4 +22,13 @@ bool raw_touch(int* x, int* y);
 // True while a finger is on the glass (no gate), for the boot-hold check.
 bool touched_now();
 
+// Drawing numbers since the last call, for the perf line in the log.
+struct Perf {
+  uint32_t frames = 0;      // frames sent to the panel
+  uint32_t render_us = 0;   // total LVGL render time
+  uint32_t render_max_us = 0;
+  uint32_t touch_us = 0;    // total time reading the GT911
+};
+Perf take_perf();
+
 }  // namespace display
