@@ -5,8 +5,13 @@ touch the screen. It checks the screen, the touch chip and our pin file, and
 nothing else. You only need the board and a USB-C data cable. Nothing else
 gets plugged in.
 
-File to flash: `release/nexusaid_touch_test_v1.bin` (270 KB).
-SHA-256: `a82b923cedfc0f8b9ced9dacd8cf428f53430b6b0f31eb331b15cd52be8f2f84`
+File to flash: `release/nexusaid_touch_test_v2.bin` (269 KB).
+SHA-256: `e067153d54cd0295073eccae82e70248bd1cbf361eb8c9d183162e7ac8938a90`
+
+v1 of this file was built for QIO flash mode and does not boot on this board
+(the log stops at `ets_loader.c 78` and restarts over and over). v2 uses DIO.
+If v1 is on your board, flash v2 over it. If esptool cannot connect while the
+board is restarting, use download mode first (step 9).
 
 Total time: about 15 minutes, most of it waiting for the backup.
 
@@ -118,8 +123,8 @@ sha256sum waveshare_lcd7_factory.bin > waveshare_lcd7_factory.bin.sha256
 From the repository folder:
 
 ```sh
-sha256sum release/nexusaid_touch_test_v1.bin
-esptool --port /dev/ttyACM0 write-flash 0x0 release/nexusaid_touch_test_v1.bin
+sha256sum release/nexusaid_touch_test_v2.bin
+esptool --port /dev/ttyACM0 write-flash 0x0 release/nexusaid_touch_test_v2.bin
 ```
 
 The checksum should match the one at the top of this page. esptool checks
