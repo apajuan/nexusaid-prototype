@@ -18,6 +18,11 @@ Screen current();
 const char* screen_name(Screen s);
 // Close any dialog.
 void close_dialogs();
+// Opening animation at power-on (about 2.6 s, on the top layer). The hub keeps
+// running under it. A tap or a high/medium alarm ends it early.
+void play_splash();
+bool splash_playing();
+void end_splash();
 // The touch driver can report the last raw (unmapped) point for the
 // self-test touch step (R6.2 step 6).
 void set_touch_raw_source(bool (*fn)(int* x, int* y));

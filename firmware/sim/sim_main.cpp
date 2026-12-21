@@ -5,6 +5,7 @@
 //   nexus_sim --script s.txt       run a scenario and check results (R7.5)
 //   nexus_sim --headless --script s.txt   same, no window (CI)
 //   nexus_sim --shots              screenshot all screens to sim_out/ and quit
+//   nexus_sim --splash-frames      screenshot the opening animation every 100 ms and quit
 //
 // It runs the same app/ and ui/ code as the hub. Only hal/ is fake.
 #ifndef __EMSCRIPTEN__
@@ -42,6 +43,7 @@ struct Sim {
   std::string data_dir = "sim_out/data";
   std::string out_dir = "sim_out";
   bool headless = false;
+  bool splash = true;  // play the opening animation at each power-on (off for scripts and shots)
   float zoom = 1.0f;
   double speed = 1.0;
   // fakes
@@ -180,6 +182,7 @@ void build_runtime(const char* reason) {
   ui::init(S.rt->hub(), S.rt->selftest());
   S.rt->step();
   ui::refresh();
+  if (S.splash) ui::play_splash();
 }
 
 void power_cycle(const char* why) {
@@ -624,6 +627,7 @@ void key(SDL_Keycode k, bool shift) {
 int main(int argc, char** argv) {
   std::string script;
   bool do_shots = false;
+  bool do_splash = false;
   bool fresh = false;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
@@ -633,9 +637,10 @@ int main(int argc, char** argv) {
     else if (a == "--out" && i + 1 < argc) S.out_dir = argv[++i];
     else if (a == "--data" && i + 1 < argc) S.data_dir = argv[++i];
     else if (a == "--shots") do_shots = true;
+    else if (a == "--splash-frames") do_splash = true;
     else if (a == "--fresh") fresh = true;
     else {
-      printf("usage: nexus_sim [--headless] [--script file] [--shots] [--zoom 1.5] [--out dir] [--data dir] [--fresh]\n");
+      printf("usage: nexus_sim [--headless] [--script file] [--shots] [--splash-frames] [--zoom 1.5] [--out dir] [--data dir] [--fresh]\n");
       return 2;
     }
   }
@@ -662,6 +667,21 @@ int main(int argc, char** argv) {
     w.rtc_base_mono = w.mono;
   }
 
+  if (!script.empty() || do_shots) S.splash = false;
+  if (do_splash) {
+    // Frames of the opening animation every 100 ms, for checking it by eye.
+    S.headless = true;
+    build_runtime("poweron");
+    for (int i = 0; i <= 28; ++i) {
+      char n[32];
+      snprintf(n, sizeof n, "splash_%04d", i * 100);
+      screenshot(n);
+      sim::world().mono += 100;
+      lv_timer_handler();
+    }
+    printf("[sim] splash gone: %s\n", ui::splash_playing() ? "NO" : "yes");
+    return ui::splash_playing() ? 1 : 0;
+  }
   if (!script.empty()) {
     int rc = run_script(script);
     return rc;

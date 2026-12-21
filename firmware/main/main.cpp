@@ -111,6 +111,7 @@ void main_task(void*) {
   ui::init(g_rt->hub(), g_rt->selftest());
   g_rt->step();
   ui::refresh();
+  ui::play_splash();  // opening animation; the hub runs underneath it
   lv_timer_handler();
 
   // R6.1: hold a finger on the screen while switching on (3 s) to open the
@@ -128,6 +129,7 @@ void main_task(void*) {
     }
     if (held) {
       ESP_LOGI(TAG, "boot touch held: self-test");
+      ui::end_splash();
       ui::show(ui::Screen::SelfTest);
     }
   }
