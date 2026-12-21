@@ -17,6 +17,6 @@ else()
     SRCS main.cpp ${APP_SRC} ${ESP_SRC} ${UI_SRC} ${FW}/hal/runtime.cpp ${FW}/hal/common/posix_fs.cpp
     INCLUDE_DIRS . ${FW}/app ${FW}/hal ${FW}/hal/common ${FW}/hal/esp ${FW}/ui
     REQUIRES lvgl littlefs bt nvs_flash fatfs sdmmc esp_driver_sdmmc esp_driver_sdspi esp_driver_i2c
-             esp_driver_ledc esp_driver_uart esp_driver_usb_serial_jtag esp_lcd esp_timer esp_psram)
+             esp_driver_ledc esp_driver_gpio esp_driver_spi esp_driver_uart esp_driver_usb_serial_jtag esp_lcd esp_timer esp_psram)
 endif()
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-missing-field-initializers)

@@ -8,8 +8,9 @@
 #include <memory>
 #include <string>
 
-#include "board_zx7d00ce01.h"
+#include "board_waveshare_lcd7.h"
 #include "esp_board.h"
+#include "esp_ch422g.h"
 #include "esp_console_io.h"
 #include "esp_display.h"
 #include "esp_log.h"
@@ -35,7 +36,8 @@ Sht31 g_sht;
 Ds3231 g_rtc;
 Ina219 g_ina;
 PiezoSound g_piezo;
-PwmBacklight g_bl;
+Ch422g g_ex;
+ExpanderBacklight g_bl;
 BleMeter g_meter;
 EspBoard g_board;
 SdCard g_sd;
@@ -74,14 +76,17 @@ void main_task(void*) {
   g_board.sensor_bus = sensors;
   g_board.sd = &g_sd;
   g_piezo.begin(board::kPiezoGpio);
-  g_bl.begin(board::kBacklightGpio, board::kBacklightPwmHz, board::kBacklightActiveHigh);
+  // The CH422G holds the resets, backlight and SD chip select: start it
+  // before the display and before the first SD mount.
+  if (!g_ex.begin(g_touch_bus)) ESP_LOGE(TAG, "CH422G expander not answering");
+  g_bl.attach(g_ex, board::kExBacklightBit);
   g_bl.set_percent(0);  // dark until the first frame is drawn
 
   // ---- display
   lv_init();
   lv_tick_set_cb(tick_ms);
   std::string disp_detail;
-  if (!display::begin(g_touch_bus, disp_detail)) ESP_LOGE(TAG, "display: %s", disp_detail.c_str());
+  if (!display::begin(g_touch_bus, g_ex, disp_detail)) ESP_LOGE(TAG, "display: %s", disp_detail.c_str());
   else if (!disp_detail.empty()) ESP_LOGW(TAG, "display: %s", disp_detail.c_str());
 
   // ---- app

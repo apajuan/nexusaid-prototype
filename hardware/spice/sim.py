@@ -102,12 +102,25 @@ class Results:
 
 # ---------------------------------------------------------------- I2C
 
-def i2c_deck(d, case, cable_m, pin_pf, pf_per_m):
+def buz_gpio(d):
+    return next((p for p, a in d["parts"]["HUB"]["pins"].items() if a["net"] == "BUZ_DRV"), "GPIO?")
+
+
+def board_pullup(d):
+    """The hub board's own SDA/SCL pull-up, if its I2C bus is the sensor bus."""
+    return d["parts"]["HUB"].get("board_pullup_ohm")
+
+
+def hub_pf(d, scale):
+    return d["buses"]["sensor_i2c"]["pin_pf"].get("HUB", 10) * scale
+
+
+def i2c_deck(d, case, cable_m, pin_pf, pf_per_m, scale=1):
     parts = d["parts"]
     seg = 5
     r_seg = d["cables"]["HINGE"]["ohm_per_m_each"] * cable_m / seg
     c_seg = pf_per_m * cable_m / seg
-    c_lid = pin_pf * 2      # hub + DS3231
+    c_lid = hub_pf(d, scale) + pin_pf   # hub board (touch, expander, traces) + DS3231
     c_base = pin_pf * 2     # SHT31 + INA219
     lines = [f"* I2C sensor bus, {case}", MODELS,
              "V3 vdd 0 3.3",
@@ -115,6 +128,8 @@ def i2c_deck(d, case, cable_m, pin_pf, pf_per_m):
              f"Rsht vdd b {parts['SHT31']['pullup_ohm']}",
              f"Rina vdd b {parts['INA219']['pullup_ohm']}",
              f"Chub hub 0 {c_lid}p"]
+    if board_pullup(d):
+        lines.append(f"Rbrd vdd hub {board_pullup(d)}")
     prev = "hub"
     for i in range(seg):
         nxt = "b" if i == seg - 1 else f"n{i}"
@@ -146,10 +161,13 @@ def i2c_xtalk_deck(d, cable_m, pin_pf, pf_per_m, cc_pf_m):
     r_seg = d["cables"]["HINGE"]["ohm_per_m_each"] * cable_m / seg
     c_seg = pf_per_m * cable_m / seg
     cc_seg = cc_pf_m * cable_m / seg
-    rp = 1 / (1 / parts["RTC"]["pullup_ohm"] + 1 / parts["SHT31"]["pullup_ohm"] + 1 / parts["INA219"]["pullup_ohm"])
+    g = 1 / parts["RTC"]["pullup_ohm"] + 1 / parts["SHT31"]["pullup_ohm"] + 1 / parts["INA219"]["pullup_ohm"]
+    if board_pullup(d):
+        g += 1 / board_pullup(d)
+    rp = 1 / g
     L = ["* I2C crosstalk: SCL edge into a high SDA line", "V3 vdd 0 3.3"]
     for line in ("sda", "scl"):
-        L += [f"R{line}p vdd {line}0 {rp}", f"C{line}h {line}0 0 {pin_pf*2}p"]
+        L += [f"R{line}p vdd {line}0 {rp}", f"C{line}h {line}0 0 {hub_pf(d, 1) + pin_pf}p"]
         for i in range(seg):
             L += [f"R{line}{i} {line}{i} {line}{i+1} {r_seg}", f"C{line}{i} {line}{i+1} 0 {c_seg}p"]
         L += [f"C{line}b {line}{seg} 0 {pin_pf*2}p"]
@@ -169,13 +187,13 @@ def i2c_xtalk_deck(d, cable_m, pin_pf, pf_per_m, cc_pf_m):
 
 def sim_i2c(d, R):
     bus = d["buses"]["sensor_i2c"]
-    pin_pf = max(bus["pin_pf"].values())
+    pin_pf = max(v for k, v in bus["pin_pf"].items() if k != "HUB")
     cable = d["cables"]["HINGE"]
-    cases = [("nominal", cable["length_m"], pin_pf, cable["pf_per_m"]),
-             ("worst", 1.0, 20, 150)]   # [est] twice the cable, double pin capacitance, poor cable
+    cases = [("nominal", cable["length_m"], pin_pf, cable["pf_per_m"], 1),
+             ("worst", 1.0, 2 * pin_pf, 150, 2)]   # [est] twice the cable, double pin and board capacitance, poor cable
     sec = "I2C sensor bus"
-    for case, m, pf, ppm in cases:
-        v = run(f"i2c_{case}", i2c_deck(d, case, m, pf, ppm))
+    for case, m, pf, ppm, scale in cases:
+        v = run(f"i2c_{case}", i2c_deck(d, case, m, pf, ppm, scale))
         tr = max(v["tr_hub"], v["tr_far"]) * 1e9
         tf = v["tf_hub"] * 1e9
         label = f"{case} ({m} m cable, {pf} pF per pin, {ppm} pF/m)"
@@ -262,7 +280,7 @@ def sim_piezo(d, R):
             continue
         ib = v["ib_max"] * 1000
         icp = v["ic_peak"] * 1000
-        R.check(sec, ib <= LIMITS["gpio_ma"], f"{f} Hz: GPIO4 gives {ib:.1f} mA to the base (limit {LIMITS['gpio_ma']:.0f} mA)")
+        R.check(sec, ib <= LIMITS["gpio_ma"], f"{f} Hz: {buz_gpio(d)} gives {ib:.1f} mA to the base (limit {LIMITS['gpio_ma']:.0f} mA)")
         R.check(sec, icp <= LIMITS["q1_ic_ma"], f"{f} Hz: collector peak {icp:.0f} mA while the piezo charges (2N5551 max {LIMITS['q1_ic_ma']:.0f} mA)")
         R.check(sec, v["vce_on"] <= 0.3, f"{f} Hz: transistor fully on, Vce {v['vce_on']*1000:.0f} mV")
         R.check(sec, swing >= 3.0, f"{f} Hz: piezo sees {swing:.2f} V peak to peak each cycle")
@@ -272,7 +290,7 @@ def sim_piezo(d, R):
         v = run(f"piezo_boot_{rpd//1000}k", piezo_deck(d, f"boot_{rpd//1000}k", 2700, rpd=rpd, boot=True))
         ic = v["ic_boot"] * 1000
         ok = ic < 0.05
-        txt = (f"boot, GPIO4 not driven and (worst case) its weak pull-up on, {rpd//1000}k pull-down: "
+        txt = (f"boot, {buz_gpio(d)} not driven and (worst case) its weak pull-up on, {rpd//1000}k pull-down: "
                f"base at {v['vb_boot']:.2f} V, collector current {ic:.3f} mA")
         if rpd == d["parts"]["R_BPD"]["value_ohm"]:
             R.check(sec, ok, txt + " (silent)")

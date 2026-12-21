@@ -1,128 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="954" viewBox="0 0 1240 954" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
-<rect width="1240" height="954" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="766" viewBox="0 0 1240 766" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+<rect width="1240" height="766" fill="#ffffff"/>
 <text x="30" y="40" font-size="22" font-weight="bold">Wiring checklist</text>
 <text x="30" y="62" font-size="12.5" fill="#495057">Join everything on one row together, and nothing else. The lid GND and base GND rows meet through the cables. Tick the box when the row is done and checked with a meter.</text>
 <rect x="30" y="77" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
 <rect x="54" y="78" width="22" height="12" fill="#e8590c"/>
 <text x="86" y="90" font-size="12.5" font-weight="bold">5 V into hub</text>
-<text x="250" y="90" font-size="12">HUB USB-C port (5 V in)   ·   J2 pin 1 (lid end)</text>
+<text x="250" y="90" font-size="12">HUB USB-C port &quot;USB&quot; (5 V in)   ·   J2 pin 1 (lid end)</text>
 <line x1="30" y1="106" x2="1210" y2="106" stroke="#e9ecef"/>
 <rect x="30" y="105" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
 <rect x="54" y="106" width="22" height="12" fill="#e03131"/>
 <text x="86" y="118" font-size="12.5" font-weight="bold">3V3</text>
-<text x="250" y="118" font-size="12">HUB 3V3 (header)   ·   RTC VCC   ·   SD VCC   ·   R_SDCMD lead 1   ·   R_SDD0 lead 1   ·   R_SDD1 lead 1</text>
-<text x="250" y="138" font-size="12">R_SDD2 lead 1   ·   R_SDD3 lead 1   ·   BZ1 + leg   ·   R_BZ lead 1   ·   C_BZ1 + (long leg)   ·   C_BZ2 lead 1</text>
-<text x="250" y="158" font-size="12">J1 pin 1 (lid end)</text>
-<line x1="30" y1="174" x2="1210" y2="174" stroke="#e9ecef"/>
-<rect x="30" y="173" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="174" width="22" height="12" fill="#212529"/>
-<text x="86" y="186" font-size="12.5" font-weight="bold">GND (lid)</text>
-<text x="250" y="186" font-size="12">HUB GND (header)   ·   RTC GND   ·   SD GND   ·   R_BPD lead 2   ·   Q1 E (left leg)   ·   C_BZ1 - (stripe)</text>
-<text x="250" y="206" font-size="12">C_BZ2 lead 2   ·   J2 pin 2 (lid end)   ·   J1 pin 2 (lid end)   ·   J1 pin 4 (lid end)</text>
-<line x1="30" y1="222" x2="1210" y2="222" stroke="#e9ecef"/>
-<rect x="30" y="221" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="222" width="22" height="12" fill="#1c7ed6"/>
-<text x="86" y="234" font-size="12.5" font-weight="bold">SDA</text>
-<text x="250" y="234" font-size="12">HUB GPIO40   ·   RTC SDA   ·   J1 pin 3 (lid end)</text>
-<line x1="30" y1="250" x2="1210" y2="250" stroke="#e9ecef"/>
-<rect x="30" y="249" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="250" width="22" height="12" fill="#d4a106"/>
-<text x="86" y="262" font-size="12.5" font-weight="bold">SCL</text>
-<text x="250" y="262" font-size="12">HUB GPIO41   ·   RTC SCL   ·   J1 pin 5 (lid end)</text>
-<line x1="30" y1="278" x2="1210" y2="278" stroke="#e9ecef"/>
-<rect x="30" y="277" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="278" width="22" height="12" fill="#2f9e44"/>
-<text x="86" y="290" font-size="12.5" font-weight="bold">buzzer drive</text>
-<text x="250" y="290" font-size="12">HUB GPIO4   ·   R_BASE lead 1</text>
-<line x1="30" y1="306" x2="1210" y2="306" stroke="#e9ecef"/>
-<rect x="30" y="305" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="306" width="22" height="12" fill="#66a80f"/>
-<text x="86" y="318" font-size="12.5" font-weight="bold">Q1 base</text>
-<text x="250" y="318" font-size="12">R_BASE lead 2   ·   R_BPD lead 1   ·   Q1 B (middle)</text>
-<line x1="30" y1="334" x2="1210" y2="334" stroke="#e9ecef"/>
-<rect x="30" y="333" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="334" width="22" height="12" fill="#0ca678"/>
-<text x="86" y="346" font-size="12.5" font-weight="bold">Q1 collector</text>
-<text x="250" y="346" font-size="12">Q1 C (right leg)   ·   BZ1 - leg   ·   R_BZ lead 2</text>
-<line x1="30" y1="362" x2="1210" y2="362" stroke="#e9ecef"/>
-<rect x="30" y="361" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="362" width="22" height="12" fill="#ae3ec9"/>
-<text x="86" y="374" font-size="12.5" font-weight="bold">SD CLK</text>
-<text x="250" y="374" font-size="12">HUB GPIO1   ·   SD CLK (SCK)</text>
-<line x1="30" y1="390" x2="1210" y2="390" stroke="#e9ecef"/>
-<rect x="30" y="389" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="390" width="22" height="12" fill="#7048e8"/>
-<text x="86" y="402" font-size="12.5" font-weight="bold">SD CMD</text>
-<text x="250" y="402" font-size="12">HUB GPIO2   ·   SD CMD (DI)   ·   R_SDCMD lead 2</text>
+<text x="250" y="118" font-size="12">HUB I2C plug VCC (pads on 3V3)   ·   HUB Sensor AD plug 3V3   ·   RTC VCC   ·   BZ1 + leg   ·   R_BZ lead 1</text>
+<text x="250" y="138" font-size="12">C_BZ1 + (long leg)   ·   C_BZ2 lead 1   ·   J1 pin 1 (lid end)</text>
+<line x1="30" y1="154" x2="1210" y2="154" stroke="#e9ecef"/>
+<rect x="30" y="153" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="154" width="22" height="12" fill="#212529"/>
+<text x="86" y="166" font-size="12.5" font-weight="bold">GND (lid)</text>
+<text x="250" y="166" font-size="12">HUB I2C plug GND   ·   HUB Sensor AD plug GND   ·   RTC GND   ·   R_BPD lead 2   ·   Q1 E (left leg)</text>
+<text x="250" y="186" font-size="12">C_BZ1 - (stripe)   ·   C_BZ2 lead 2   ·   J2 pin 2 (lid end)   ·   J1 pin 2 (lid end)   ·   J1 pin 4 (lid end)</text>
+<line x1="30" y1="202" x2="1210" y2="202" stroke="#e9ecef"/>
+<rect x="30" y="201" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="202" width="22" height="12" fill="#1c7ed6"/>
+<text x="86" y="214" font-size="12.5" font-weight="bold">SDA</text>
+<text x="250" y="214" font-size="12">HUB I2C plug SDA (GPIO8)   ·   RTC SDA   ·   J1 pin 3 (lid end)</text>
+<line x1="30" y1="230" x2="1210" y2="230" stroke="#e9ecef"/>
+<rect x="30" y="229" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="230" width="22" height="12" fill="#d4a106"/>
+<text x="86" y="242" font-size="12.5" font-weight="bold">SCL</text>
+<text x="250" y="242" font-size="12">HUB I2C plug SCL (GPIO9)   ·   RTC SCL   ·   J1 pin 5 (lid end)</text>
+<line x1="30" y1="258" x2="1210" y2="258" stroke="#e9ecef"/>
+<rect x="30" y="257" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="258" width="22" height="12" fill="#2f9e44"/>
+<text x="86" y="270" font-size="12.5" font-weight="bold">buzzer drive</text>
+<text x="250" y="270" font-size="12">HUB Sensor AD plug AD (GPIO6)   ·   R_BASE lead 1</text>
+<line x1="30" y1="286" x2="1210" y2="286" stroke="#e9ecef"/>
+<rect x="30" y="285" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="286" width="22" height="12" fill="#66a80f"/>
+<text x="86" y="298" font-size="12.5" font-weight="bold">Q1 base</text>
+<text x="250" y="298" font-size="12">R_BASE lead 2   ·   R_BPD lead 1   ·   Q1 B (middle)</text>
+<line x1="30" y1="314" x2="1210" y2="314" stroke="#e9ecef"/>
+<rect x="30" y="313" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="314" width="22" height="12" fill="#0ca678"/>
+<text x="86" y="326" font-size="12.5" font-weight="bold">Q1 collector</text>
+<text x="250" y="326" font-size="12">Q1 C (right leg)   ·   BZ1 - leg   ·   R_BZ lead 2</text>
+<line x1="30" y1="342" x2="1210" y2="342" stroke="#e9ecef"/>
+<rect x="30" y="341" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="342" width="22" height="12" fill="#e03131"/>
+<text x="86" y="354" font-size="12.5" font-weight="bold">3V3 (base)</text>
+<text x="250" y="354" font-size="12">SHT31 VIN   ·   INA219 VCC   ·   J1 pin 1 (base end)</text>
+<line x1="30" y1="370" x2="1210" y2="370" stroke="#e9ecef"/>
+<rect x="30" y="369" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="370" width="22" height="12" fill="#212529"/>
+<text x="86" y="382" font-size="12.5" font-weight="bold">GND (base)</text>
+<text x="250" y="382" font-size="12">SHT31 GND   ·   SHT31 ADR   ·   INA219 GND   ·   BAT - (black)   ·   PWR BAT-   ·   PWR GND</text>
+<text x="250" y="402" font-size="12">J2 pin 2 (base end)   ·   J1 pin 2 (base end)   ·   J1 pin 4 (base end)</text>
 <line x1="30" y1="418" x2="1210" y2="418" stroke="#e9ecef"/>
 <rect x="30" y="417" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="418" width="22" height="12" fill="#4263eb"/>
-<text x="86" y="430" font-size="12.5" font-weight="bold">SD D0</text>
-<text x="250" y="430" font-size="12">HUB GPIO42   ·   SD D0 (DO)   ·   R_SDD0 lead 2</text>
+<rect x="54" y="418" width="22" height="12" fill="#1c7ed6"/>
+<text x="86" y="430" font-size="12.5" font-weight="bold">SDA (base)</text>
+<text x="250" y="430" font-size="12">SHT31 SDA   ·   INA219 SDA   ·   J1 pin 3 (base end)</text>
 <line x1="30" y1="446" x2="1210" y2="446" stroke="#e9ecef"/>
 <rect x="30" y="445" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="446" width="22" height="12" fill="#868e96"/>
-<text x="86" y="458" font-size="12.5" font-weight="bold">SD D1</text>
-<text x="250" y="458" font-size="12">SD D1   ·   R_SDD1 lead 2</text>
+<rect x="54" y="446" width="22" height="12" fill="#d4a106"/>
+<text x="86" y="458" font-size="12.5" font-weight="bold">SCL (base)</text>
+<text x="250" y="458" font-size="12">SHT31 SCL   ·   INA219 SCL   ·   J1 pin 5 (base end)</text>
 <line x1="30" y1="474" x2="1210" y2="474" stroke="#e9ecef"/>
 <rect x="30" y="473" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="474" width="22" height="12" fill="#868e96"/>
-<text x="86" y="486" font-size="12.5" font-weight="bold">SD D2</text>
-<text x="250" y="486" font-size="12">SD D2   ·   R_SDD2 lead 2</text>
+<rect x="54" y="474" width="22" height="12" fill="#c92a2a"/>
+<text x="86" y="486" font-size="12.5" font-weight="bold">battery +</text>
+<text x="250" y="486" font-size="12">BAT + (red)   ·   F1 lead 1</text>
 <line x1="30" y1="502" x2="1210" y2="502" stroke="#e9ecef"/>
 <rect x="30" y="501" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="502" width="22" height="12" fill="#9c36b5"/>
-<text x="86" y="514" font-size="12.5" font-weight="bold">SD D3</text>
-<text x="250" y="514" font-size="12">SD D3 (CS)   ·   R_SDD3 lead 2</text>
+<rect x="54" y="502" width="22" height="12" fill="#a61e4d"/>
+<text x="86" y="514" font-size="12.5" font-weight="bold">after fuse</text>
+<text x="250" y="514" font-size="12">INA219 VIN+   ·   F1 lead 2</text>
 <line x1="30" y1="530" x2="1210" y2="530" stroke="#e9ecef"/>
 <rect x="30" y="529" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="530" width="22" height="12" fill="#e03131"/>
-<text x="86" y="542" font-size="12.5" font-weight="bold">3V3 (base)</text>
-<text x="250" y="542" font-size="12">SHT31 VIN   ·   INA219 VCC   ·   J1 pin 1 (base end)</text>
+<rect x="54" y="530" width="22" height="12" fill="#862e9c"/>
+<text x="86" y="542" font-size="12.5" font-weight="bold">after shunt</text>
+<text x="250" y="542" font-size="12">INA219 VIN-   ·   PWR BAT+</text>
 <line x1="30" y1="558" x2="1210" y2="558" stroke="#e9ecef"/>
 <rect x="30" y="557" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="558" width="22" height="12" fill="#212529"/>
-<text x="86" y="570" font-size="12.5" font-weight="bold">GND (base)</text>
-<text x="250" y="570" font-size="12">SHT31 GND   ·   SHT31 ADR   ·   INA219 GND   ·   BAT - (black)   ·   PWR BAT-   ·   PWR GND</text>
-<text x="250" y="590" font-size="12">J2 pin 2 (base end)   ·   J1 pin 2 (base end)   ·   J1 pin 4 (base end)</text>
-<line x1="30" y1="606" x2="1210" y2="606" stroke="#e9ecef"/>
-<rect x="30" y="605" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="606" width="22" height="12" fill="#1c7ed6"/>
-<text x="86" y="618" font-size="12.5" font-weight="bold">SDA (base)</text>
-<text x="250" y="618" font-size="12">SHT31 SDA   ·   INA219 SDA   ·   J1 pin 3 (base end)</text>
-<line x1="30" y1="634" x2="1210" y2="634" stroke="#e9ecef"/>
-<rect x="30" y="633" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="634" width="22" height="12" fill="#d4a106"/>
-<text x="86" y="646" font-size="12.5" font-weight="bold">SCL (base)</text>
-<text x="250" y="646" font-size="12">SHT31 SCL   ·   INA219 SCL   ·   J1 pin 5 (base end)</text>
-<line x1="30" y1="662" x2="1210" y2="662" stroke="#e9ecef"/>
-<rect x="30" y="661" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="662" width="22" height="12" fill="#c92a2a"/>
-<text x="86" y="674" font-size="12.5" font-weight="bold">battery +</text>
-<text x="250" y="674" font-size="12">BAT + (red)   ·   F1 lead 1</text>
-<line x1="30" y1="690" x2="1210" y2="690" stroke="#e9ecef"/>
-<rect x="30" y="689" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="690" width="22" height="12" fill="#a61e4d"/>
-<text x="86" y="702" font-size="12.5" font-weight="bold">after fuse</text>
-<text x="250" y="702" font-size="12">INA219 VIN+   ·   F1 lead 2</text>
-<line x1="30" y1="718" x2="1210" y2="718" stroke="#e9ecef"/>
-<rect x="30" y="717" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="718" width="22" height="12" fill="#862e9c"/>
-<text x="86" y="730" font-size="12.5" font-weight="bold">after shunt</text>
-<text x="250" y="730" font-size="12">INA219 VIN-   ·   PWR BAT+</text>
-<line x1="30" y1="746" x2="1210" y2="746" stroke="#e9ecef"/>
-<rect x="30" y="745" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="746" width="22" height="12" fill="#f08c00"/>
-<text x="86" y="758" font-size="12.5" font-weight="bold">5 V from IP5306</text>
-<text x="250" y="758" font-size="12">PWR 5V OUT   ·   SW1 lead 1</text>
-<line x1="30" y1="774" x2="1210" y2="774" stroke="#e9ecef"/>
-<rect x="30" y="773" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
-<rect x="54" y="774" width="22" height="12" fill="#e8590c"/>
-<text x="86" y="786" font-size="12.5" font-weight="bold">5 V after switch</text>
-<text x="250" y="786" font-size="12">SW1 lead 2   ·   J2 pin 1 (base end)</text>
-<line x1="30" y1="802" x2="1210" y2="802" stroke="#e9ecef"/>
-<text x="30" y="834" font-size="12" fill="#343a40">- Before power: with a meter on beep mode, check that 3V3 and GND are not joined, and that 5 V and GND are not joined.</text>
-<text x="30" y="854" font-size="12" fill="#343a40">- Desolder the 200 ohm resistor (marked 201) next to the diode on the DS3231 module before fitting a CR2032.</text>
-<text x="30" y="874" font-size="12" fill="#343a40">- First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68.</text>
-<text x="30" y="894" font-size="12" fill="#343a40">- The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.</text>
+<rect x="54" y="558" width="22" height="12" fill="#f08c00"/>
+<text x="86" y="570" font-size="12.5" font-weight="bold">5 V from IP5306</text>
+<text x="250" y="570" font-size="12">PWR 5V OUT   ·   SW1 lead 1</text>
+<line x1="30" y1="586" x2="1210" y2="586" stroke="#e9ecef"/>
+<rect x="30" y="585" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
+<rect x="54" y="586" width="22" height="12" fill="#e8590c"/>
+<text x="86" y="598" font-size="12.5" font-weight="bold">5 V after switch</text>
+<text x="250" y="598" font-size="12">SW1 lead 2   ·   J2 pin 1 (base end)</text>
+<line x1="30" y1="614" x2="1210" y2="614" stroke="#e9ecef"/>
+<text x="30" y="646" font-size="12" fill="#343a40">- Before power: with a meter on beep mode, check that 3V3 and GND are not joined, and that 5 V and GND are not joined.</text>
+<text x="30" y="666" font-size="12" fill="#343a40">- Desolder the 200 ohm resistor (marked 201) next to the diode on the DS3231 module before fitting a CR2032.</text>
+<text x="30" y="686" font-size="12" fill="#343a40">- Before plugging anything into the I2C plug, check the &quot;I2C 3V3 5V&quot; pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).</text>
+<text x="30" y="706" font-size="12" fill="#343a40">- First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board&#x27;s own 0x23, 0x24, 0x26, 0x38 and 0x5D).</text>
+<text x="30" y="726" font-size="12" fill="#343a40">- The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.</text>
 </svg>

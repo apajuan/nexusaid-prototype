@@ -9,7 +9,8 @@ V3 vdd 0 3.3
 Rrtc vdd hub 4700
 Rsht vdd b 10000
 Rina vdd b 10000
-Chub hub 0 20p
+Chub hub 0 50p
+Rbrd vdd hub 2200
 Rc0 hub n0 0.009
 Cc0 n0 0 7.0p
 Rc1 n0 n1 0.009

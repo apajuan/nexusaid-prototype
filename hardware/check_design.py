@@ -5,7 +5,7 @@
     python3 check_design.py --docs ../docs  also write PINMAP.md and WIRING.md
 
 Reads hardware/design.toml and the firmware pin file
-firmware/hal/board_zx7d00ce01.h, so the wiring and the firmware cannot drift
+firmware/hal/board_waveshare_lcd7.h, so the wiring and the firmware cannot drift
 apart. Exit code 0 only if every check passes.
 
 Python 3.11+ (tomllib), standard library only.
@@ -19,7 +19,7 @@ import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DESIGN = os.path.join(HERE, "design.toml")
-BOARD_H = os.path.join(HERE, "..", "firmware", "hal", "board_zx7d00ce01.h")
+BOARD_H = os.path.join(HERE, "..", "firmware", "hal", "board_waveshare_lcd7.h")
 
 
 # ---------------------------------------------------------------- loading
@@ -49,6 +49,11 @@ def read_firmware_pins(path=BOARD_H):
             vals[name] = float(raw.rstrip("f"))
         else:
             vals[name] = raw
+    # constexpr x = kOther; takes the other constant's value
+    for _ in range(3):
+        for k, v in vals.items():
+            if isinstance(v, str) and v in vals:
+                vals[k] = vals[v]
     return vals
 
 
@@ -191,7 +196,7 @@ def run_checks(d, fw=None):
     # 2. One source per supply.
     for net in ("+3V3", "+5V_SW_IN", "VBAT"):
         srcs = [(p, pin) for p, pin, a in nets.group_pins(net) if a["kind"] == "power_out"]
-        r.check("power", len(srcs) == 1, f"{net} has exactly one source ({', '.join(f'{p}.{q}' for p, q in srcs) or 'none'})")
+        r.check("power", len({p for p, _ in srcs}) == 1, f"{net} has exactly one source part ({', '.join(f'{p}.{q}' for p, q in srcs) or 'none'})")
 
     # 3. Voltage limits on every pin.
     for net, plist in nets.pins.items():
@@ -234,12 +239,19 @@ def run_checks(d, fw=None):
         r.check("i2c", scl in scl_group, f"{p} SCL is on the sensor bus SCL ({scl})")
         for ad in parts[p]["i2c"]:
             addrs.setdefault(ad, []).append(p)
+    hub_on_bus = any(a["net"] in sda_group for a in hub["pins"].values())
+    if hub.get("board_i2c") and set(hub.get("shared_gpio", [])) & {int(p[4:]) for p, a in hub["pins"].items()
+                                                                     if a["kind"] == "gpio" and a["net"] in sda_group}:
+        for ad in hub["board_i2c"]:
+            addrs.setdefault(ad, []).append("HUB (on the board)")
     for ad, who in sorted(addrs.items()):
         r.check("i2c", len(who) == 1, f"address 0x{ad:02X} used once ({', '.join(who)})")
     hub_sda = [pin for pin, a in hub["pins"].items() if a["net"] in sda_group]
     hub_scl = [pin for pin, a in hub["pins"].items() if a["net"] in scl_group]
     r.check("i2c", len(hub_sda) == 1 and len(hub_scl) == 1, f"hub SDA on {hub_sda}, SCL on {hub_scl}")
     pull = [parts[p]["pullup_ohm"] for p in i2c_devices(d) if "pullup_ohm" in parts[p]]
+    if "board_pullup_ohm" in hub and hub_on_bus:
+        pull.append(hub["board_pullup_ohm"])
     rp = 1.0 / sum(1.0 / x for x in pull) if pull else float("inf")
     sink_ma = 3.3 / rp * 1000
     r.check("i2c", sink_ma <= 3.0, f"pull-ups in parallel {rp:.0f} ohm: {sink_ma:.2f} mA to pull low (I2C limit 3 mA)")
@@ -252,8 +264,7 @@ def run_checks(d, fw=None):
     r.check("i2c", tr <= limit, f"rise time about {tr:.0f} ns at {bus['hz'] // 1000} kHz (limit {limit} ns); ngspice checks this too")
 
     # 5. Firmware pin file matches the wiring.
-    roles = {"BUZ_DRV": "kPiezoGpio", "SDA_S": "kSensorSda", "SCL_S": "kSensorScl",
-             "SD_CLK": "kSdClk", "SD_CMD": "kSdCmd", "SD_D0": "kSdD0"}
+    roles = {"BUZ_DRV": "kPiezoGpio", "SDA_S": "kSensorSda", "SCL_S": "kSensorScl"}
     used = []
     for pin, a in hub["pins"].items():
         if a["kind"] != "gpio":
@@ -263,28 +274,39 @@ def run_checks(d, fw=None):
         key = roles.get(a["net"])
         r.check("firmware", key is not None and fw.get(key) == g,
                 f"HUB.{pin} ({a['net']}) matches firmware {key} = {fw.get(key)}")
-        r.check("gpio", g in hub["free_gpio"], f"GPIO{g} is a free header pin on this board")
+        r.check("gpio", g in hub["free_gpio"], f"GPIO{g} reaches a plug on this board and is free for us")
         r.check("gpio", g not in hub["strapping_gpio"], f"GPIO{g} is not a strapping pin")
         board_used = set(fw.get("kLcdData", [])) | {fw.get(k) for k in (
-            "kLcdHsync", "kLcdVsync", "kLcdDe", "kLcdPclk", "kBacklightGpio", "kTouchSda", "kTouchScl")}
-        r.check("gpio", g not in board_used, f"GPIO{g} is not used by the screen, backlight or touch")
+            "kLcdHsync", "kLcdVsync", "kLcdDe", "kLcdPclk", "kBacklightGpio", "kTouchIntGpio",
+            "kSdMosi", "kSdSck", "kSdMiso")}
+        shared = g in hub.get("shared_gpio", [])
+        if shared:
+            r.check("gpio", fw.get("kSensorsOnTouchBus") is True and a["net"] in ("SDA_S", "SCL_S"),
+                    f"GPIO{g} is the board's own I2C bus: only the sensor bus may share it")
+        else:
+            r.check("gpio", g not in board_used and g not in (fw.get("kTouchSda"), fw.get("kTouchScl")),
+                    f"GPIO{g} is not used by the screen, touch or SD slot")
         if fw.get("kNativeUsb", True):
             r.check("gpio", g not in hub["native_usb_gpio"], f"GPIO{g} is not used by native USB")
     r.check("gpio", len(used) == len(set(used)), "no GPIO used twice")
-    r.check("firmware", fw.get("kSensorsOnTouchBus") is False, "firmware puts the sensors on their own bus")
+    on_shared = any(int(p[4:]) in hub.get("shared_gpio", []) for p, a in hub["pins"].items()
+                    if a["kind"] == "gpio" and a["net"] in ("SDA_S", "SCL_S"))
+    r.check("firmware", fw.get("kSensorsOnTouchBus") is on_shared,
+            f"firmware kSensorsOnTouchBus = {fw.get('kSensorsOnTouchBus')}, wiring {'shares' if on_shared else 'does not share'} the touch bus")
+    if on_shared:
+        r.check("firmware", fw.get("kTouchI2cHz") <= bus["hz"], f"shared bus runs at {fw.get('kTouchI2cHz')} Hz, no faster than the cable allows")
     r.check("firmware", fw.get("kSensorI2cHz") == bus["hz"], f"firmware bus speed {fw.get('kSensorI2cHz')} Hz = design {bus['hz']} Hz")
     for p, key in (("SHT31", "kSht31Addr"), ("RTC", "kDs3231Addr"), ("INA219", "kIna219Addr")):
         r.check("firmware", fw.get(key) == parts[p]["i2c"][0], f"firmware {key} = 0x{fw.get(key, 0):02X}")
     r.check("firmware", abs(fw.get("kIna219ShuntOhm", 0) - parts["INA219"]["shunt_ohm"]) < 1e-6,
             f"firmware shunt {fw.get('kIna219ShuntOhm')} ohm = module shunt")
-    r.check("firmware", fw.get("kSdMode") == "SdMode::Sdmmc1Bit", "firmware SD mode is 1-bit SD, as wired")
-
-    # 6. SD card lines.
-    for line, must in (("SD_CMD", True), ("SD_D0", True), ("SD_D1", True), ("SD_D2", True), ("SD_D3", True)):
-        res = resistor_between(d, "+3V3", line)
-        ok = res is not None and 1000 <= res["value_ohm"] <= 100000
-        r.check("sd", ok, f"{line} has a pull-up to 3V3 ({res['value_ohm'] if res else 'none'} ohm)")
-    r.check("sd", v.get(nets.net_of("SD", "VCC"), 0) <= 3.6, "SD card runs from 3.3 V")
+    # 6. SD card: the board's own TF slot, so nothing to wire.
+    ext_sd = [p for p, part in parts.items() if "microSD" in part.get("what", "")]
+    if ext_sd:
+        r.check("sd", fw.get("kSdMode") == "SdMode::Sdmmc1Bit", "firmware SD mode is 1-bit SD, as wired")
+    else:
+        r.check("sd", fw.get("kSdMode") == "SdMode::Spi", "firmware uses the board's own TF slot (SPI)")
+        r.check("sd", fw.get("kSdCs") == -1, "TF chip select is on the expander, not a GPIO")
 
     # 7. Piezo driver.
     buz_pin = next((pin for pin, a in hub["pins"].items() if a["net"] in ("BUZ_DRV", nets.net_of("Q1", "B"))), "GPIO?")
@@ -340,11 +362,12 @@ def run_checks(d, fw=None):
         r.check("hinge", len(sides) == 1, f"net {net} stays on one side ({', '.join(sorted(sides))}); crossings use a cable")
 
     # 10. 3.3 V budget and the coin cell.
-    load_ma = sum(parts[p].get("current_ma", 0) for p in ("RTC", "SHT31", "INA219", "SD"))
+    load_ma = sum(parts[p].get("current_ma", 0) for p in ("RTC", "SHT31", "INA219", "SD") if p in parts)
     if "R_BZ" in parts:
         load_ma += 3.3 / parts["R_BZ"]["value_ohm"] * 1000  # buzzer on
     load_ma += sum(3.3 / parts[p]["value_ohm"] * 1000 for p in parts if p.startswith("R_SDD") or p == "R_SDCMD")
-    r.check("power", load_ma <= hub["pins"]["3V3"]["max_ma"], f"3V3 load at most {load_ma:.0f} mA of the {hub['pins']['3V3']['max_ma']} mA spare (estimate)")
+    spare = sum(a.get("max_ma", 0) for a in hub["pins"].values() if a["kind"] == "power_out")
+    r.check("power", load_ma <= spare, f"3V3 load at most {load_ma:.0f} mA of the {spare} mA spare (estimate)")
     vcc = v.get(nets.net_of("RTC", "VCC"), 0)
     r.check("power", vcc <= 3.6, f"DS3231 module at {vcc:.1f} V (at 5 V its charge path pushes about 6 mA into the coin cell)")
     r.check("power", not parts["RTC"].get("coin_charge_path", True),
@@ -359,42 +382,44 @@ def write_docs(d, fw, out_dir):
     hub = parts["HUB"]
     nets = Nets(d)
     os.makedirs(out_dir, exist_ok=True)
-    lines = ["# Pin map, ZX7D00CE01 7 inch board", "",
+    lines = [f"# Pin map, {fw.get('kName', 'hub board')}", "",
              "Written by `hardware/check_design.py` from `hardware/design.toml` and",
-             "`firmware/hal/board_zx7d00ce01.h`. Do not edit by hand; change those two files and run",
+             "`firmware/hal/board_waveshare_lcd7.h`. Do not edit by hand; change those two files and run",
              "`python3 hardware/check_design.py --docs docs`.", "",
-             "Source: **ds** = ZX7D00CE01S / WT32S3-07S datasheet, not yet confirmed on the board "
-             "(the listing says ZX7D00CE01, no S). **ours** = our choice. Nothing is confirmed on the real board yet.", "",
-             "## Pins we wire", "", "| GPIO | Goes to | Firmware name | Source |", "| --- | --- | --- | --- |"]
-    roles = {"BUZ_DRV": ("1k resistor to 2N5551 base (piezo buzzer)", "kPiezoGpio"),
-             "SDA_S": ("Sensor bus SDA: DS3231, and through the hinge SHT31 + INA219", "kSensorSda"),
-             "SCL_S": ("Sensor bus SCL", "kSensorScl"),
-             "SD_CLK": ("microSD CLK", "kSdClk"), "SD_CMD": ("microSD CMD (10k pull-up)", "kSdCmd"),
-             "SD_D0": ("microSD D0 (10k pull-up)", "kSdD0")}
+             "Source: **ws** = Waveshare's own board support files and the labels on the board. "
+             "**ours** = our choice. Nothing is confirmed on the real board yet (bench day).", "",
+             "The board has no bare GPIO header. Everything we add goes through its plugs.", "",
+             "## Pins we wire", "", "| GPIO | Plug | Goes to | Firmware name | Source |", "| --- | --- | --- | --- | --- |"]
+    roles = {"BUZ_DRV": ("Sensor AD plug, AD pin", "1k resistor to 2N5551 base (piezo buzzer)", "kPiezoGpio"),
+             "SDA_S": ("I2C plug, SDA", "SDA: DS3231, and through the hinge SHT31 + INA219 (shared with touch)", "kSensorSda"),
+             "SCL_S": ("I2C plug, SCL", "SCL (shared with touch)", "kSensorScl")}
     used = []
     for pin, a in sorted(hub["pins"].items(), key=lambda x: (x[1]["kind"] != "gpio", x[0])):
         if a["kind"] != "gpio":
             continue
-        what, key = roles[a["net"]]
+        plug, what, key = roles[a["net"]]
         used.append(int(pin[4:]))
-        lines.append(f"| {pin[4:]} | {what} | `{key}` | ours |")
+        lines.append(f"| {pin[4:]} | {plug} | {what} | `{key}` | ws + ours |")
     lines += ["", "## Pins the board uses itself", "", "| GPIO | Use | Source |", "| --- | --- | --- |"]
     data = fw.get("kLcdData", "")
     lines.append(f"| {', '.join(str(x) for x in re.findall(r'-?\d+', str(data)))} | RGB data D0 to D15 | ds |")
     for key, what in (("kLcdHsync", "RGB HSYNC"), ("kLcdVsync", "RGB VSYNC"), ("kLcdDe", "RGB DE"),
-                      ("kLcdPclk", "RGB pixel clock"), ("kBacklightGpio", "Backlight PWM"),
-                      ("kTouchSda", "Touch I2C SDA (GT911, AW9523)"), ("kTouchScl", "Touch I2C SCL")):
-        lines.append(f"| {fw.get(key)} | {what} | ds |")
-    lines.append("| 19, 20 | Native USB, if the USB-C port is native (check on bench day) | ds |")
+                      ("kLcdPclk", "RGB pixel clock"), ("kTouchIntGpio", "GT911 touch INT (sets its address at reset)"),
+                      ("kTouchSda", "I2C SDA: GT911, CH422G, and the I2C plug"), ("kTouchScl", "I2C SCL"),
+                      ("kSdMosi", "TF slot MOSI"), ("kSdSck", "TF slot SCK"), ("kSdMiso", "TF slot MISO")):
+        lines.append(f"| {fw.get(key)} | {what} | ws |")
+    lines += ["| 15, 16 | RS-485 transceiver | ws |", "| 19, 20 | Native USB port, or CAN (switched by CH422G EXIO5) | ws |",
+              "| 43, 44 | UART1 USB-serial chip, or the UART2 plug (slide switch) | ws |",
+              "| (CH422G) | EXIO1 touch reset, EXIO2 backlight on/off, EXIO3 LCD reset, EXIO4 TF chip select, EXIO5 USB/CAN | ws |"]
     free = [g for g in hub["free_gpio"] if g not in used and g not in hub["native_usb_gpio"]]
     lines += ["", "## Pins left free", "", (", ".join(f"GPIO{g}" for g in free) or "None.") +
-              " GPIO19 and 20 only if the USB port turns out not to be native USB.", "",
-              "## I2C addresses", "", "| Bus | Address | Part |", "| --- | --- | --- |"]
+              " (GPIO43/44 only with the UART switch on UART2.)", "",
+              "## I2C addresses (one bus, GPIO8/9)", "", "| Address | Part |", "| --- | --- |"]
     for p in i2c_devices(d):
         for ad in parts[p]["i2c"]:
-            lines.append(f"| Sensor bus (GPIO{fw.get('kSensorSda')}/{fw.get('kSensorScl')}) | 0x{ad:02X} | {parts[p]['what']} |")
-    lines += [f"| Touch bus (GPIO{fw.get('kTouchSda')}/{fw.get('kTouchScl')}) | 0x5D or 0x14 | GT911 touch |",
-              f"| Touch bus | 0x58 to 0x5B | AW9523 expander (LCD reset P1_0, touch reset P1_1) |", ""]
+            lines.append(f"| 0x{ad:02X} | {parts[p]['what']} |")
+    lines += ["| 0x5D (or 0x14) | GT911 touch, on the board |",
+              "| 0x23, 0x24, 0x26, 0x38 | CH422G expander, on the board (one address per command) |", ""]
     with open(os.path.join(out_dir, "PINMAP.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
@@ -413,11 +438,12 @@ def write_docs(d, fw, out_dir):
         for i, wire in enumerate(c["wires"], 1):
             w.append(f"| {wire.get('pin', i)} | {wire['signal']} | {wire['a'] if c['from'] == 'lid' else wire['b']} | {wire['b'] if c['from'] == 'lid' else wire['a']} |")
     w += ["", "## Notes", "",
-          "- Piezo driver: GPIO4 -> 1k -> 2N5551 base, 10k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. "
+          "- Piezo driver: GPIO6 (Sensor AD plug) -> 1k -> 2N5551 base, 10k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. "
           "A magnetic buzzer would need a 1N4148 across it instead of the 1k.",
           "- The DS3231 module (ZS-042) has a 200 ohm resistor and diode that try to charge the coin cell. At 3.3 V no current flows into the cell "
           "(see hardware/results), but removing that resistor is still the safe choice with a non-rechargeable CR2032.",
-          "- microSD: 1-bit SD mode. D3 must be pulled up at power-on or the card starts in SPI mode. D1 and D2 are pulled up so they do not float.",
+          "- microSD: use the board's own TF slot. No SD breakout.",
+          "- The I2C plug's VCC is chosen by the \"I2C 3V3 5V\" pads on the board. It must be on 3V3.",
           "- The switch is on the 5 V side: the battery keeps charging while the kit is switched off.", ""]
     with open(os.path.join(out_dir, "WIRING.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(w))

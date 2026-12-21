@@ -27,19 +27,27 @@ Plug only the PC cable into the hub. No sensors. Flash (`docs/FLASHING.md`).
 Hold a finger on the screen while it starts to enter the self-test, or type
 `selftest` on the serial port.
 
-- Port name: `/dev/ttyACM0` (native USB) or `/dev/ttyUSB0` (USB-serial chip)? ______
-  If ttyUSB0, GPIO19 and 20 are free too. Set `kNativeUsb = false` in
-  `firmware/hal/board_zx7d00ce01.h`.
+- Port name: `/dev/ttyACM0` from the port marked "USB" (native USB), and
+  `/dev/ttyUSB0` or `/dev/ttyACM1` from the port marked "UART1"? ______
 - Screen shows colour bars with the right colours and a sharp 1-pixel grid? ______
   If colours are swapped or the picture shifts, the panel timings in the
   board file are estimates [est]; try `kLcdPclkActiveNeg` the other way first.
-- I2C scan on the touch bus finds GT911 (0x5D or 0x14) and AW9523 (0x58 to 0x5B)? ______
-- Does the board have its own microSD slot? If yes, which pins (from the
-  vendor demo or by checking with the multimeter)? ______
-  If it has one, the external breakout is not needed; change `kSd*` pins
-  in the board file and `hardware/design.toml`, then run
-  `python3 hardware/check_design.py`.
-- Power-up with nothing on GPIO4 except the driver: does the buzzer click? ______
+- I2C scan finds GT911 (0x5D) and the CH422G (0x23, 0x24, 0x26, 0x38)? ______
+- Backlight turns on and off (CH422G EXIO2)? It cannot dim on this board. ______
+- Card in the board's TF slot: self-test SD step PASS? ______ (SPI pins
+  11/12/13 come from Waveshare's 4.3B board; if this fails, check the
+  7 inch schematic and fix `kSdMosi`, `kSdSck`, `kSdMiso`.)
+- "I2C 3V3 5V" pads beside the I2C plug: which way are they set? ______
+  They must be on 3V3. Meter between the I2C plug's VCC and GND: 3.3 V? ______
+- Meter from the Sensor AD plug's AD pin to GND while the self-test plays a
+  tone: about 1.6 V average (a 50% square wave)? ______ If it reads 0 V or
+  a fixed level, the AD pin has a divider or filter on the board, and the
+  buzzer needs another pin.
+- Board's own SDA/SCL pull-ups (power off, meter from SDA to VCC on the
+  I2C plug): ______ ohm. The design assumes 2.2k [est]. If it is lower than
+  2k, cut the pull-ups on the DS3231 module (4.7k network) so the bus stays
+  under 3 mA; re-run `python3 hardware/check_design.py` with the number.
+- Power-up with the buzzer driver fitted: does the buzzer click? ______
 
 ## 2. Sensors one at a time
 
@@ -50,7 +58,6 @@ Turn off before each change. After each one, run `i2cscan`.
 | DS3231 module (lid) | 0x68 and 0x57 | ______ |
 | Hinge cable, then SHT31 (base) | 0x44 | ______ |
 | INA219 (base) | 0x40 | ______ |
-| microSD breakout and card | self-test SD step PASS | ______ |
 
 - Set the clock: `time set YYYY-MM-DD HH:MM:SS`. Turn off for a minute, turn
   on: time kept? ______
@@ -144,6 +151,6 @@ some taps, readings and an alarm.
 
 ## After bench day
 
-- Mark pins and values "confirmed on board" in `firmware/hal/board_zx7d00ce01.h`
+- Mark pins and values "confirmed on board" in `firmware/hal/board_waveshare_lcd7.h`
   and `hardware/design.toml`, then `python3 hardware/check_design.py --docs docs`.
 - Run `scripts/check.sh` and flash the final build.

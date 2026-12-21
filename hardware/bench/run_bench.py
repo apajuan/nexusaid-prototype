@@ -120,27 +120,23 @@ def m_q1_ce_swapped(d):
 
 
 def m_buzzer_wrong_gpio(d):
-    pin(d, "HUB", "GPIO4", "NC")
-    d["parts"]["HUB"]["pins"]["GPIO2"]["net"] = "BUZ_DRV"
+    pins = d["parts"]["HUB"]["pins"]
+    pins["GPIO43"] = pins.pop("GPIO6")  # UART2 plug TXD instead of Sensor AD
 
 
-def m_no_sd_d3_pullup(d):
-    del d["parts"]["R_SDD3"]
+def m_i2c_plug_on_5v(d):
+    d["parts"]["HUB"]["pins"]["I2C_VCC"]["v"] = 5.0  # the "I2C 3V3 5V" pads left on 5V
 
 
-def m_sd_clk_cmd_swapped(d):
-    pin(d, "SD", "CLK", "SD_CMD")
-    pin(d, "SD", "CMD", "SD_CLK")
+def m_sensors_on_uart2(d):
+    pins = d["parts"]["HUB"]["pins"]
+    pins["GPIO44"] = pins.pop("GPIO8")
+    pins["GPIO43"] = pins.pop("GPIO9")
 
 
-def m_sd_no_power(d):
-    pin(d, "SD", "VCC", "NC")
-
-
-def m_sensor_on_touch_pins(d):
-    pin(d, "HUB", "GPIO40", "NC")
-    d["parts"]["HUB"]["pins"]["GPIO40"] = {"net": "NC", "kind": "gpio"}
-    d["parts"]["HUB"]["pins"]["GPIO48"] = {"net": "SDA_S", "kind": "gpio"}
+def m_wired_to_tf_pin(d):
+    pins = d["parts"]["HUB"]["pins"]
+    pins["GPIO12"] = pins.pop("GPIO6")
 
 
 def m_switch_on_ground(d):
@@ -155,11 +151,8 @@ def m_usb_lead_missing(d):
     del d["cables"]["USBC_LEAD"]
 
 
-def m_long_thin_cable(d):
-    d["cables"]["HINGE"]["length_m"] = 3.0
-    d["cables"]["HINGE"]["pf_per_m"] = 150
-    for p in ("RTC", "SHT31", "INA219"):
-        d["parts"][p]["pullup_ohm"] = 47000
+def m_strong_pullups(d):
+    d["parts"]["RTC"]["pullup_ohm"] = 1000  # extra 1k pull-ups added "to be safe"
 
 
 MUTATIONS = [
@@ -176,15 +169,14 @@ MUTATIONS = [
     ("1k across the piezo left out", m_no_piezo_resistor),
     ("10 uF capacitor at the buzzer left out", m_no_buzzer_caps),
     ("2N5551 put in backwards (collector and emitter swapped)", m_q1_ce_swapped),
-    ("Buzzer wire on GPIO2 instead of GPIO4", m_buzzer_wrong_gpio),
-    ("SD D3 pull-up left out", m_no_sd_d3_pullup),
-    ("SD CLK and CMD swapped", m_sd_clk_cmd_swapped),
-    ("SD breakout VCC not connected", m_sd_no_power),
-    ("Sensor SDA moved to GPIO48 (the touch bus)", m_sensor_on_touch_pins),
+    ("Buzzer on the UART2 plug (GPIO43) instead of Sensor AD (GPIO6)", m_buzzer_wrong_gpio),
+    ("I2C plug VCC pads left on 5V", m_i2c_plug_on_5v),
+    ("Sensor wires on the UART2 plug instead of the I2C plug", m_sensors_on_uart2),
+    ("Buzzer wire on a TF slot pin (GPIO12)", m_wired_to_tf_pin),
     ("Rocker switch wired from 5 V to ground", m_switch_on_ground),
     ("IP5306 BAT+ wired before the shunt (INA219 bypassed)", m_shunt_bypassed),
     ("USB-C power lead to the hub missing", m_usb_lead_missing),
-    ("3 m hinge cable and 47k pull-ups (too slow for I2C)", m_long_thin_cable),
+    ("Extra 1k pull-ups added on SDA and SCL", m_strong_pullups),
 ]
 
 

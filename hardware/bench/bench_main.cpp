@@ -8,7 +8,7 @@
 #include <set>
 #include <string>
 
-#include "board_zx7d00ce01.h"
+#include "board_waveshare_lcd7.h"
 #include "esp_i2c.h"
 #include "esp_outputs.h"
 #include "esp_sensors.h"
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
   B.evaluate();
   check(B.hub_on(), "switch on: the hub gets 5 V through the USB-C lead and starts");
   double v33 = B.volts("+3V3");
-  for (const char* mod : {"RTC", "SD"}) {
+  for (const char* mod : {"RTC"}) {
     const vb::Part* p = B.part(mod);
     if (p) check(B.powered(*p), std::string(mod) + " has power and ground in the lid");
   }
@@ -79,11 +79,11 @@ int main(int argc, char** argv) {
   faults_so_far();
 
   // ---------------------------------------------------------------- buzzer at boot
-  section("Buzzer at power-up (before the firmware drives GPIO4)");
+  section("Buzzer at power-up (before the firmware drives the buzzer pin)");
   {
     vb::BuzzerCheck c = B.buzzer(board::kPiezoGpio);
     check(c.found, "GPIO" + std::to_string(board::kPiezoGpio) + " reaches a transistor stage");
-    check(c.boot_silent, f("with GPIO4's weak pull-up on, the base sits at %.2f V (transistor stays off below 0.6 V)", c.boot_base_v));
+    check(c.boot_silent, f("with GPIO%.0f's weak pull-up on, the base sits at %.2f V (transistor stays off below 0.6 V)", board::kPiezoGpio, c.boot_base_v));
   }
 
   // ---------------------------------------------------------------- bring-up, same calls as main/main.cpp
@@ -101,6 +101,10 @@ int main(int argc, char** argv) {
   }
   std::vector<uint8_t> found = sensor_bus.scan();
   std::vector<uint8_t> want = {board::kIna219Addr, board::kSht31Addr, board::kAt24c32Addr, board::kDs3231Addr};
+  if (board::kSensorsOnTouchBus)  // the touch chip and the expander share the bus
+    for (uint8_t a : {board::kGt911Addr, board::kCh422gOcAddr, board::kCh422gModeAddr, board::kCh422gInAddr,
+                      board::kCh422gOutAddr})
+      want.push_back(a);
   std::sort(want.begin(), want.end());
   check(found == want, "I2C scan finds " + hexlist(found) + " (expected " + hexlist(want) + ")");
   Sht31 sht;
@@ -197,10 +201,10 @@ int main(int argc, char** argv) {
   faults_so_far();
 
   // ---------------------------------------------------------------- buzzer
-  section("Piezo buzzer (driver: PiezoSound, LEDC on GPIO4)");
+  section("Piezo buzzer (driver: PiezoSound, LEDC on the Sensor AD plug)");
   {
     vb::BuzzerCheck c = B.buzzer(board::kPiezoGpio);
-    check(c.audible, c.audible ? f("driver stage complete: GPIO4 gives %.1f mA, base gets %.1f mA, piezo swings %.1f V", c.gpio_ma,
+    check(c.audible, c.audible ? f("driver stage complete: the GPIO gives %.1f mA, base gets %.1f mA, piezo swings %.1f V", c.gpio_ma,
                                    c.base_ma, c.piezo_vpp)
                                : "driver stage: " + c.why);
     for (AlarmLevel lvl : {AlarmLevel::High, AlarmLevel::Medium, AlarmLevel::Low}) {
@@ -230,24 +234,28 @@ int main(int argc, char** argv) {
   faults_so_far();
 
   // ---------------------------------------------------------------- SD
-  section("microSD card (driver: SdCard, 1-bit SD mode)");
+  section("microSD card (driver: SdCard, the board's own TF slot)");
   {
     B.now_us += 20LL * 1000000;  // past the retry timer
     bool ok = sd.check();
-    check(ok && sd.mounted(), f("card mounts on CLK GPIO%.0f, CMD GPIO%.0f, D0 GPIO%.0f", board::kSdClk, board::kSdCmd, board::kSdD0));
+    check(ok && sd.mounted(), f("card mounts over SPI on MOSI GPIO%.0f, SCK GPIO%.0f, MISO GPIO%.0f, nothing of ours on those pins",
+                                board::kSdMosi, board::kSdSck, board::kSdMiso));
   }
   faults_so_far();
 
   // ---------------------------------------------------------------- pins
   section("Pins: firmware and wiring agree");
   {
-    std::set<int> fw = B.firmware_gpios, wired = B.hub_wired_gpios();
+    std::set<int> fw, wired = B.hub_wired_gpios();
+    for (int g : B.firmware_gpios)
+      if (!B.board_only_gpios().count(g)) fw.insert(g);
     std::string missing, unused;
     for (int g : fw)
       if (!wired.count(g)) missing += " GPIO" + std::to_string(g);
     for (int g : wired)
       if (!fw.count(g)) unused += " GPIO" + std::to_string(g);
-    check(missing.empty(), missing.empty() ? "every pin the firmware drives is wired" : "firmware drives unwired pins:" + missing);
+    check(missing.empty(), missing.empty() ? "every pin the firmware drives (other than the TF slot) is wired"
+                                           : "firmware drives unwired pins:" + missing);
     check(unused.empty(), unused.empty() ? "every wired pin is used by the firmware" : "wired pins the firmware never sets up:" + unused);
   }
   faults_so_far();

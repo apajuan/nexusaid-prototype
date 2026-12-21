@@ -3,7 +3,8 @@
 #include <cstdio>
 #include <string>
 
-#include "board_zx7d00ce01.h"
+#include "board_waveshare_lcd7.h"
+#include "driver/gpio.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_log.h"
@@ -17,37 +18,30 @@ const char* TAG = "display";
 
 esp_lcd_panel_handle_t g_panel = nullptr;
 SemaphoreHandle_t g_vsync = nullptr;
-I2cDev g_aw, g_gt;
+I2cDev g_gt;
 bool g_gt_ok = false;
 std::function<bool(bool)> g_gate;
 int g_raw_x = 0, g_raw_y = 0;
 bool g_raw_down = false;
 
-// ---------------------------------------------------------------- AW9523
-bool aw9523_find(I2cBus& bus) {
-  for (uint8_t a = board::kAw9523AddrFirst; a <= board::kAw9523AddrLast; ++a) {
-    if (!bus.probe(a)) continue;
-    uint8_t id = 0;
-    I2cDev d;
-    if (!d.attach(bus, a)) continue;
-    if (d.reg_read(0x10, &id, 1) && id == 0x23) {  // ID register reads 0x23
-      g_aw = d;
-      return true;
-    }
-  }
-  return false;
-}
-
-void aw9523_resets() {
-  const uint8_t mask = static_cast<uint8_t>((1 << board::kAwLcdResetBit) | (1 << board::kAwTouchResetBit));
-  uint8_t cfg = 0xFF, out = 0xFF;
-  g_aw.reg_read(0x05, &cfg, 1);
-  g_aw.reg_read(0x03, &out, 1);
-  g_aw.reg_write8(0x03, static_cast<uint8_t>(out & ~mask));  // both resets low
-  g_aw.reg_write8(0x05, static_cast<uint8_t>(cfg & ~mask));  // P1 bits as outputs
-  vTaskDelay(pdMS_TO_TICKS(20));
-  g_aw.reg_write8(0x03, static_cast<uint8_t>(out | mask));   // release
-  vTaskDelay(pdMS_TO_TICKS(120));                            // GT911 needs >= 50 ms before I2C
+// ---------------------------------------------------------------- resets
+// Waveshare's sequence: LCD and touch resets low through the CH422G, touch
+// INT (GPIO4) low so the GT911 picks address 0x5D, release, wait, then let
+// INT float as an input again.
+void reset_lcd_and_touch(Ch422g& ex) {
+  gpio_config_t io = {};
+  io.pin_bit_mask = 1ULL << board::kTouchIntGpio;
+  io.mode = GPIO_MODE_OUTPUT;
+  gpio_config(&io);
+  gpio_set_level(static_cast<gpio_num_t>(board::kTouchIntGpio), 0);
+  ex.set(board::kExTouchResetBit, false);
+  ex.set(board::kExLcdResetBit, false);
+  vTaskDelay(pdMS_TO_TICKS(100));
+  ex.set(board::kExTouchResetBit, true);
+  ex.set(board::kExLcdResetBit, true);
+  vTaskDelay(pdMS_TO_TICKS(200));  // GT911 needs >= 50 ms before I2C
+  io.mode = GPIO_MODE_INPUT;
+  gpio_config(&io);
 }
 
 // ---------------------------------------------------------------- GT911
@@ -127,12 +121,12 @@ void flush_cb(lv_display_t* disp, const lv_area_t*, uint8_t* px) {
 
 }  // namespace
 
-bool begin(I2cBus& bus, std::string& detail) {
-  if (aw9523_find(bus)) {
-    aw9523_resets();
+bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
+  if (ex.ok()) {
+    reset_lcd_and_touch(ex);
   } else {
-    detail += "AW9523 not found (touch reset skipped). ";
-    ESP_LOGW(TAG, "AW9523 not found");
+    detail += "CH422G expander not found (LCD and touch reset skipped). ";
+    ESP_LOGW(TAG, "CH422G not found");
   }
   g_gt_ok = gt911_begin(bus);
   if (!g_gt_ok) detail += "GT911 touch not found. ";

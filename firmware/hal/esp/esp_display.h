@@ -1,16 +1,17 @@
-// RGB panel + LVGL display, GT911 touch, AW9523 resets.
+// RGB panel + LVGL display, GT911 touch, resets through the CH422G expander.
 #pragma once
 #include <functional>
 #include <string>
 
+#include "esp_ch422g.h"
 #include "esp_i2c.h"
 #include "lvgl.h"
 
 namespace display {
 
-// Reset the LCD and touch chip through the AW9523, then bring up the RGB
+// Reset the LCD and touch chip through the CH422G, then bring up the RGB
 // panel and register it with LVGL. Call after lv_init().
-bool begin(I2cBus& touch_bus, std::string& detail);
+bool begin(I2cBus& touch_bus, Ch422g& ex, std::string& detail);
 
 // Touch: the gate decides what LVGL sees (a press that wakes the screen is
 // swallowed). Set before the first lv_timer_handler().

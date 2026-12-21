@@ -23,6 +23,7 @@ struct Part {
   std::map<std::string, std::string> net;   // pin -> net
   std::map<std::string, std::string> kind;  // pin -> kind
   std::map<std::string, double> vmax;       // pin -> max volts (if given)
+  std::map<std::string, double> vout;       // pin -> volts it supplies (power_out pins)
   double p(const std::string& k, double def = 0) const {
     auto it = param.find(k);
     return it == param.end() ? def : it->second;
@@ -98,7 +99,9 @@ class Board {
   I2cHealth i2c_health(int sda, int scl, uint32_t hz, bool internal_pu);
   std::vector<uint8_t> i2c_responders(int sda, int scl);
   BuzzerCheck buzzer(int gpio);
-  std::string sd_check(int clk, int cmd, int d0, int width);  // "" = card mounts
+  std::string sd_check(int clk, int cmd, int d0, int width);  // "" = card mounts (SD breakout)
+  std::string tf_check(int mosi, int sck, int miso);           // "" = board's own TF slot mounts
+  std::set<int> board_only_gpios() const;  // GPIOs that only go to parts on the hub board
   double max_pull_volts(const std::string& net, std::string* who);
 
   // ---- called from fake_idf
@@ -106,6 +109,8 @@ class Board {
                uint8_t* r, size_t rn);
   void pwm(int gpio, uint32_t hz, double duty);
   int sd_mount(int clk, int cmd, int d0, int width);
+  int tf_mount(int mosi, int sck, int miso);
+  bool shared_gpio(int g) const;
 
   void fault(const std::string& msg);
 

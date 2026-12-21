@@ -119,6 +119,11 @@ typedef struct {
 } esp_vfs_fat_sdmmc_mount_config_t;
 esp_err_t esp_vfs_fat_sdmmc_mount(const char* root, const sdmmc_host_t* h, const sdmmc_slot_config_t* s,
                                   const esp_vfs_fat_sdmmc_mount_config_t* mc, sdmmc_card_t** out);
+typedef struct {
+  int mosi_io_num, miso_io_num, sclk_io_num, quadwp_io_num, quadhd_io_num, max_transfer_sz;
+} spi_bus_config_t;
+#define SDSPI_DEFAULT_DMA 3
+esp_err_t spi_bus_initialize(spi_host_device_t host, const spi_bus_config_t* c, int dma);
 esp_err_t esp_vfs_fat_sdspi_mount(const char* root, const sdmmc_host_t* h, const sdspi_device_config_t* s,
                                   const esp_vfs_fat_sdmmc_mount_config_t* mc, sdmmc_card_t** out);
 esp_err_t esp_vfs_fat_sdcard_unmount(const char* root, sdmmc_card_t* c);

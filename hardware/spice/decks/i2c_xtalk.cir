@@ -1,7 +1,7 @@
 * I2C crosstalk: SCL edge into a high SDA line
 V3 vdd 0 3.3
-Rsdap vdd sda0 2422.680412371134
-Csdah sda0 0 20p
+Rsdap vdd sda0 1152.9884032114185
+Csdah sda0 0 50p
 Rsda0 sda0 sda1 0.009
 Csda0 sda1 0 7.0p
 Rsda1 sda1 sda2 0.009
@@ -13,8 +13,8 @@ Csda3 sda4 0 7.0p
 Rsda4 sda4 sda5 0.009
 Csda4 sda5 0 7.0p
 Csdab sda5 0 20p
-Rsclp vdd scl0 2422.680412371134
-Csclh scl0 0 20p
+Rsclp vdd scl0 1152.9884032114185
+Csclh scl0 0 50p
 Rscl0 scl0 scl1 0.009
 Cscl0 scl1 0 7.0p
 Rscl1 scl1 scl2 0.009

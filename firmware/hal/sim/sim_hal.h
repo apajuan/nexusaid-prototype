@@ -101,7 +101,7 @@ class Meter : public hal::MeterLink {
 class Board : public hal::Board {
  public:
   std::vector<uint8_t> i2c_scan_sensors() override;
-  std::vector<uint8_t> i2c_scan_touch() override { return {0x5D, 0x58}; }
+  std::vector<uint8_t> i2c_scan_touch() override { return {0x23, 0x24, 0x26, 0x38, 0x5D}; }
   bool sensors_share_touch_bus() override { return false; }
   bool sd_selftest(std::string& d) override;
   std::string reset_reason() override { return reset_reason_; }

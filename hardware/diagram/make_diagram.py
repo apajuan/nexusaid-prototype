@@ -52,7 +52,7 @@ NET_TEXT = {
 # Short titles and pin labels for each part. Pins are listed in the order the
 # usual module has them on its header, where that is known.
 TITLES = {
-    "HUB": ("HUB", "ZX7D00CE01 7\" board"),
+    "HUB": ("HUB", "Waveshare ESP32-S3-Touch-LCD-7"),
     "RTC": ("RTC", "DS3231 module (ZS-042)"),
     "SD": ("SD", "microSD breakout"),
     "SHT31": ("SHT31", "GY-SHT31-D module"),
@@ -65,7 +65,7 @@ TITLES = {
     "SW1": ("SW1", "KCD11 rocker"),
 }
 PIN_ORDER = {
-    "HUB": ["VBUS", "GND", "3V3", "GPIO40", "GPIO41", "GPIO4", "GPIO1", "GPIO2", "GPIO42"],
+    "HUB": ["VBUS", "I2C_VCC", "I2C_GND", "GPIO8", "GPIO9", "AD_3V3", "AD_GND", "GPIO6"],
     "RTC": ["32K", "SQW", "SCL", "SDA", "VCC", "GND"],
     "SD": ["VCC", "GND", "CLK", "CMD", "D0", "D1", "D2", "D3"],
     "SHT31": ["VIN", "GND", "SCL", "SDA", "ADR", "ALR"],
@@ -74,9 +74,14 @@ PIN_ORDER = {
     "PWR": ["BAT+", "BAT-", "VOUT", "GND"],
 }
 PIN_TEXT = {
-    ("HUB", "VBUS"): "USB-C port (5 V in)",
-    ("HUB", "GND"): "GND (header)",
-    ("HUB", "3V3"): "3V3 (header)",
+    ("HUB", "VBUS"): "USB-C port \"USB\" (5 V in)",
+    ("HUB", "I2C_VCC"): "I2C plug VCC (pads on 3V3)",
+    ("HUB", "I2C_GND"): "I2C plug GND",
+    ("HUB", "GPIO8"): "I2C plug SDA (GPIO8)",
+    ("HUB", "GPIO9"): "I2C plug SCL (GPIO9)",
+    ("HUB", "AD_3V3"): "Sensor AD plug 3V3",
+    ("HUB", "AD_GND"): "Sensor AD plug GND",
+    ("HUB", "GPIO6"): "Sensor AD plug AD (GPIO6)",
     ("SD", "CLK"): "CLK (SCK)", ("SD", "CMD"): "CMD (DI)", ("SD", "D0"): "D0 (DO)", ("SD", "D3"): "D3 (CS)",
     ("Q1", "E"): "E (left leg)", ("Q1", "B"): "B (middle)", ("Q1", "C"): "C (right leg)",
     ("BAT", "+"): "+ (red)", ("BAT", "-"): "- (black)",
@@ -86,8 +91,8 @@ PIN_TEXT = {
 }
 INTERNAL = {"SHUNT"}  # on the INA219 module itself; nothing to wire
 
-LID_LEFT = ["HUB", "RTC", "SD", "R_SDCMD", "R_SDD0", "R_SDD1", "R_SDD2", "R_SDD3"]
-LID_RIGHT = ["@HINGE", "@USBC_LEAD", "R_BASE", "R_BPD", "Q1", "BZ1", "R_BZ", "C_BZ1", "C_BZ2"]
+LID_LEFT = ["HUB", "RTC", "C_BZ1", "C_BZ2"]
+LID_RIGHT = ["@HINGE", "@USBC_LEAD", "R_BASE", "R_BPD", "Q1", "BZ1", "R_BZ"]
 BASE_LEFT = ["@HINGE", "@USBC_LEAD"]
 BASE_RIGHT = ["SHT31", "INA219", "BAT", "F1", "PWR", "SW1"]
 
@@ -320,7 +325,7 @@ def overlaps(drawing):
 def diagram(d):
     dr = Drawing(d)
     margin = 30
-    top = 150
+    top = 172
     # lid
     lx = margin
     lid_channel = 330
@@ -382,8 +387,9 @@ def diagram(d):
     notes = [
         "Each coloured line is one wire net. A dot on a line means a joint. Lines that cross without a dot are not joined.",
         "Pin order on your module may differ from this drawing. Match the pin names, not the positions.",
-        "Everything in the base runs on 3.3 V from the hub. Never put 5 V on SHT31, INA219, RTC or SD, or on any GPIO.",
-        "GPIO header positions on the ZX7D00CE01 are from the datasheet and not yet checked on the real board (bench day).",
+        "The board has no GPIO header. Everything goes through its I2C plug and Sensor AD plug, using the leads that came with it.",
+        "The I2C plug's VCC is set by the \"I2C 3V3 5V\" pads next to it. It must be on 3V3, or 5 V reaches GPIO8/9 and the sensors.",
+        "microSD: use the board's own TF slot. Nothing to wire.",
     ]
     for i, t in enumerate(notes):
         s.append(f'<text x="{margin}" y="{84 + i * 17}" font-size="12" fill="#343a40">{esc(t)}</text>')
@@ -423,7 +429,7 @@ def checklist(d):
                 groups.setdefault(key(lid, "lid"), []).append(f"{ref} pin {n} (lid end)")
             if base != "NC":
                 groups.setdefault(key(base, "base"), []).append(f"{ref} pin {n} (base end)")
-    lid_nets = ["+5V_HUB", "+3V3", "GND@lid", "SDA_S", "SCL_S", "BUZ_DRV", "BUZ_B", "BUZ_C", "SD_CLK", "SD_CMD", "SD_D0", "SD_D1", "SD_D2", "SD_D3"]
+    lid_nets = ["+5V_HUB", "+3V3", "GND@lid", "SDA_S", "SCL_S", "BUZ_DRV", "BUZ_B", "BUZ_C"]
     base_nets = ["+3V3_BASE", "GND@base", "SDA_B", "SCL_B", "VBAT", "VBAT_FUSED", "VBAT_SENSED", "+5V_SW_IN", "+5V_BASE"]
     order = lid_nets + base_nets + sorted(set(groups) - set(lid_nets) - set(base_nets))
     for net in order:
@@ -462,7 +468,8 @@ def checklist(d):
     tips = [
         "Before power: with a meter on beep mode, check that 3V3 and GND are not joined, and that 5 V and GND are not joined.",
         "Desolder the 200 ohm resistor (marked 201) next to the diode on the DS3231 module before fitting a CR2032.",
-        "First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68.",
+        "Before plugging anything into the I2C plug, check the \"I2C 3V3 5V\" pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).",
+        "First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board's own 0x23, 0x24, 0x26, 0x38 and 0x5D).",
         "The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.",
     ]
     for i, t in enumerate(tips):

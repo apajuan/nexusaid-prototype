@@ -6,51 +6,51 @@ Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 
 ## I2C sensor bus
 
-- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): rise time 154 ns (100 kHz limit 1000 ns)
-- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): fall time 2 ns (limit 300 ns)
-- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): ESP32 pulls low to 42 mV, far end sees 42 mV
-- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): a base sensor pulls low to 81 mV, the ESP32 sees 81 mV (reads low below 0.82 V)
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): rise time 103 ns (100 kHz limit 1000 ns)
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): fall time 3 ns (limit 300 ns)
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): ESP32 pulls low to 86 mV, far end sees 86 mV
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): a base sensor pulls low to 166 mV, the ESP32 sees 166 mV (reads low below 0.82 V)
 - PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): idle high level 3.30 V
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): rise time 472 ns (100 kHz limit 1000 ns)
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): fall time 6 ns (limit 300 ns)
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): ESP32 pulls low to 42 mV, far end sees 42 mV
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): a base sensor pulls low to 81 mV, the ESP32 sees 81 mV (reads low below 0.82 V)
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): rise time 283 ns (100 kHz limit 1000 ns)
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): fall time 8 ns (limit 300 ns)
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): ESP32 pulls low to 86 mV, far end sees 86 mV
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): a base sensor pulls low to 166 mV, the ESP32 sees 166 mV (reads low below 0.82 V)
 - PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): idle high level 3.30 V
-- PASS: crosstalk: when SCL falls, SDA dips to 2.94 V (reads high above 2.47 V; the I2C driver ignores glitches under 87 ns)
-- Note: At 400 kHz the limit is 300 ns; nominal rise is 154 ns, so fast mode would also work.
+- PASS: crosstalk: when SCL falls, SDA dips to 3.05 V (reads high above 2.47 V; the I2C driver ignores glitches under 87 ns)
+- Note: At 400 kHz the limit is 300 ns; nominal rise is 103 ns, so fast mode would also work.
 - Note: Keep the GND wire between SDA and SCL in the hinge cable (pins 3, 4, 5). It lowers the coupling below the 20 pF/m used here. A dip while SCL is falling is harmless anyway: SDA is only read while SCL is high.
 
 ## Piezo buzzer driver (3.3 V)
 
-- PASS: 2700 Hz: GPIO4 gives 2.7 mA to the base (limit 20 mA)
+- PASS: 2700 Hz: GPIO6 gives 2.7 mA to the base (limit 20 mA)
 - PASS: 2700 Hz: collector peak 162 mA while the piezo charges (2N5551 max 600 mA)
 - PASS: 2700 Hz: transistor fully on, Vce 18 mV
 - PASS: 2700 Hz: piezo sees 3.28 V peak to peak each cycle
 - PASS: 2700 Hz: 3V3 rail stays above 3.29 V with the local capacitors
-- PASS: 3100 Hz: GPIO4 gives 2.7 mA to the base (limit 20 mA)
+- PASS: 3100 Hz: GPIO6 gives 2.7 mA to the base (limit 20 mA)
 - PASS: 3100 Hz: collector peak 162 mA while the piezo charges (2N5551 max 600 mA)
 - PASS: 3100 Hz: transistor fully on, Vce 18 mV
 - PASS: 3100 Hz: piezo sees 3.28 V peak to peak each cycle
 - PASS: 3100 Hz: 3V3 rail stays above 3.29 V with the local capacitors
-- PASS: 2200 Hz: GPIO4 gives 2.7 mA to the base (limit 20 mA)
+- PASS: 2200 Hz: GPIO6 gives 2.7 mA to the base (limit 20 mA)
 - PASS: 2200 Hz: collector peak 162 mA while the piezo charges (2N5551 max 600 mA)
 - PASS: 2200 Hz: transistor fully on, Vce 18 mV
 - PASS: 2200 Hz: piezo sees 3.28 V peak to peak each cycle
 - PASS: 2200 Hz: 3V3 rail stays above 3.29 V with the local capacitors
 - PASS: without the 1k across the piezo the swing falls to 0.00 V (confirms the 1k is needed; this case is meant to look bad)
-- PASS: boot, GPIO4 not driven and (worst case) its weak pull-up on, 10k pull-down: base at 0.59 V, collector current 0.019 mA (silent)
+- PASS: boot, GPIO6 not driven and (worst case) its weak pull-up on, 10k pull-down: base at 0.59 V, collector current 0.019 mA (silent)
 - Note: 2700 Hz: average draw from 3V3 while sounding 1.8 mA
 - Note: 3100 Hz: average draw from 3V3 while sounding 1.8 mA
 - Note: 2200 Hz: average draw from 3V3 while sounding 1.8 mA
 - Note: Without the 10 uF + 100 nF at the driver, the 3V3 rail dips to 2.96 V on each edge. Keep the capacitors.
-- Note: boot, GPIO4 not driven and (worst case) its weak pull-up on, 100k pull-down: base at 0.72 V, collector current 3.197 mA: the transistor turns on and the buzzer clicks at power-up, which is why the design uses 10k
+- Note: boot, GPIO6 not driven and (worst case) its weak pull-up on, 100k pull-down: base at 0.72 V, collector current 3.197 mA: the transistor turns on and the buzzer clicks at power-up, which is why the design uses 10k
 
 ## Power path
 
 - PASS: screen_on (520 mA at 5 V): hub gets 5.02 V after the switch and lead (USB minimum 4.75 V)
 - PASS: screen_on: INA219 shunt 85 mV at 3.7 V, 99 mV at 3.2 V (range 320 mV)
-- PASS: screen_dim (260 mA at 5 V): hub gets 5.06 V after the switch and lead (USB minimum 4.75 V)
-- PASS: screen_dim: INA219 shunt 42 mV at 3.7 V, 48 mV at 3.2 V (range 320 mV)
+- PASS: screen_dim (520 mA at 5 V): hub gets 5.02 V after the switch and lead (USB minimum 4.75 V)
+- PASS: screen_dim: INA219 shunt 85 mV at 3.7 V, 99 mV at 3.2 V (range 320 mV)
 - PASS: screen_off (170 mA at 5 V): hub gets 5.08 V after the switch and lead (USB minimum 4.75 V)
 - PASS: screen_off: INA219 shunt 27 mV at 3.7 V, 31 mV at 3.2 V (range 320 mV)
 - PASS: peak (650 mA at 5 V): hub gets 5.01 V after the switch and lead (USB minimum 4.75 V)
@@ -61,7 +61,7 @@ Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 - PASS: 3V3 to the base over the hinge: 1.8 mA loses 0.16 mV
 - PASS: hold-up after unplug: 225 us (the firmware does not rely on any warning)
 - Note: screen_on: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.17 V, about 1% left in the pack (pack current 847 mA at 3.7 V)
-- Note: screen_dim: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.08 V, about 1% left in the pack (pack current 415 mA at 3.7 V)
+- Note: screen_dim: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.17 V, about 1% left in the pack (pack current 847 mA at 3.7 V)
 - Note: screen_off: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.06 V, about 0% left in the pack (pack current 270 mA at 3.7 V)
 - Note: peak: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.21 V, about 1% left in the pack (pack current 1070 mA at 3.7 V)
 - Note: Resistance from the cells to the INA219 bus pin is 0.168 ohm in this model; the firmware uses kPackPathOhms = 0.18 to undo the drop. Close enough; bench day can refine it.
@@ -76,9 +76,9 @@ Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 ## Battery runtime [est]
 
 - Note: screen on all the time: 9 hours
-- Note: screen dim all the time: 19 hours
+- Note: screen dim all the time: 9 hours
 - Note: screen off all the time: 28 hours
-- Note: typical day (screen on 10%, dim 15%, off 75%): 22 hours per charge with 3 x 2600 mAh cells
+- Note: typical day (screen on 10%, dim 15%, off 75%): 19 hours per charge with 3 x 2600 mAh cells
 
 ## Estimates used
 

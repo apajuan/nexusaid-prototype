@@ -30,8 +30,8 @@ It needs g++ and Python 3.11 or newer. It takes about 10 seconds and writes
 | DS3231 | Register map, BCD time, 24 h mode, OSF (lost power) flag, keeps time on the coin cell while the hub is unplugged. The AT24C32 EEPROM answers at 0x57. |
 | SHT31 | Single-shot command 0x2400, refuses to answer before the 15 ms measurement time, Sensirion CRC, address from the ADR pin (0x44 or 0x45). |
 | INA219 | Config register, PGA range and overflow flag, shunt and bus registers. The shunt voltage comes from the real current along the battery path and the way VIN+ and VIN- are wired. |
-| Buzzer | Follows GPIO4 through the base resistor to the transistor, checks the pull-down keeps it off at power-up (weak pull-up on), the emitter goes to ground, the piezo has a supply and a resistor across it, and the 3V3 rail has its 10 uF. Records every tone the driver plays. |
-| microSD | Checks CLK, CMD and D0 land on the GPIOs the driver uses, the card has 3.3 V, and CMD, D0, D1, D2 and D3 have pull-ups (D3 low means SPI mode). |
+| Buzzer | Follows the buzzer GPIO (GPIO6, Sensor AD plug) through the base resistor to the transistor, checks the pull-down keeps it off at power-up (weak pull-up on), the emitter goes to ground, the piezo has a supply and a resistor across it, and the 3V3 rail has its 10 uF. Records every tone the driver plays. |
+| microSD | The board's own TF slot. Checks the driver asks for the slot's SPI pins (11, 12, 13) and that nothing of ours is wired to them. (An external SD breakout, if one is ever added back, is checked for pins, power and pull-ups.) |
 
 ## What it does not cover
 
@@ -42,5 +42,7 @@ It needs g++ and Python 3.11 or newer. It takes about 10 seconds and writes
   models, and real modules can differ (pull-up values, address jumpers).
 - The display, touch panel and Bluetooth are not modelled. The bench sets up
   the same buses and pins as `firmware/main/main.cpp` but does not run it.
-- It cannot tell where GPIO40, 41, 42, 1, 2 and 4 sit on the real board's
-  header. That is from the datasheet and is checked on bench day.
+- The hub board's own parts are modelled only as far as the wiring needs:
+  its I2C pull-ups (2.2k, an estimate), the touch chip and expander
+  answering on the shared bus, and the TF slot pins. Whether the Sensor AD
+  plug's AD pin goes straight to GPIO6 is checked on bench day.

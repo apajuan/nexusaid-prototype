@@ -90,11 +90,12 @@ bool Board::load(const std::string& path) {
         s >> k >> v;
         it->param[k] = v;
       } else {
-        std::string pin, net, kind, vmax;
-        s >> pin >> net >> kind >> vmax;
+        std::string pin, net, kind, vmax, vout;
+        s >> pin >> net >> kind >> vmax >> vout;
         it->net[pin] = net;
         it->kind[pin] = kind;
         if (vmax != "-") it->vmax[pin] = std::stod(vmax);
+        if (!vout.empty() && vout != "-") it->vout[pin] = std::stod(vout);
       }
     } else if (rec == "WIRE") {
       Wire w;
@@ -245,9 +246,16 @@ void Board::evaluate() {
     for (auto* h : parts_of("esp32s3_board")) {
       double vb = volts(h->net.at("VBUS"));
       if (!std::isnan(vb) && vb > h->vmax.at("VBUS")) fault(h->name + " VBUS gets " + fmt("%.1f V", vb) + ": board damaged");
-      if (!std::isnan(vb) && vb >= 4.4 && vb <= h->vmax.at("VBUS") && grounded(h->net.at("GND"))) {
+      bool gnd = false;
+      for (auto& [pin, kind] : h->kind)
+        if (kind == "ground" && grounded(h->net.at(pin))) gnd = true;
+      if (!std::isnan(vb) && vb >= 4.4 && vb <= h->vmax.at("VBUS") && gnd) {
         hub_on_ = true;
-        source(h->net.at("3V3"), 3.3, h->name + " 3V3 pin");
+        for (auto& [pin, kind] : h->kind)
+          if (kind == "power_out") {
+            double vo = h->vout.count(pin) ? h->vout.at(pin) : 3.3;
+            source(h->net.at(pin), vo, h->name + " " + pin + " pin");
+          }
       }
     }
   }
@@ -331,6 +339,15 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
       G += 1 / kWeakPullupOhm;
       I += 3.3 / kWeakPullupOhm;
     }
+    if (shared_gpio(g) && hub_on_) {  // the board's own pull-up on its I2C bus
+      for (auto* hp : parts_of("esp32s3_board")) {
+        double r = hp->p("board_pullup_ohm", 0);
+        if (r > 0) {
+          G += 1 / r;
+          I += 3.3 / r;
+        }
+      }
+    }
     if (!n.empty()) {
       for (auto& p : parts_) {
         bool on_line = false;
@@ -411,8 +428,17 @@ int Board::sht_addr(const Part& p, std::string* why) {
 
 std::vector<uint8_t> Board::i2c_responders(int sda, int scl) {
   std::vector<uint8_t> v;
+  if (shared_gpio(sda) && shared_gpio(scl) && hub_on_)  // touch chip and expander on the board
+    for (auto* hp : parts_of("esp32s3_board"))
+      for (int i = 0; hp->param.count("board_i2c." + std::to_string(i)); ++i) {
+        int a = static_cast<int>(hp->p("board_i2c." + std::to_string(i)));
+        if (a != 0x14) v.push_back(static_cast<uint8_t>(a));  // GT911 picks 0x5D at reset
+      }
   std::string ns = node(hub_net(sda)), nc = node(hub_net(scl));
-  if (ns.empty() || nc.empty()) return v;
+  if (ns.empty() || nc.empty()) {
+    std::sort(v.begin(), v.end());
+    return v;
+  }
   for (auto& p : parts_) {
     bool i2c = p.model == "ds3231_module" || p.model == "sht31_module" || p.model == "ina219_module";
     if (!i2c) continue;
@@ -566,6 +592,13 @@ int Board::i2c_xfer(int sda, int scl, bool internal_pu, uint32_t hz, uint8_t add
   int n = static_cast<int>(std::count(who.begin(), who.end(), addr));
   if (n == 0) return ESP_ERR_NOT_FOUND;
   if (n > 1) return ESP_FAIL;
+  // On-board chips (GT911, CH422G): acknowledge, read zeros.
+  for (auto* hp : parts_of("esp32s3_board"))
+    for (int i = 0; hp->param.count("board_i2c." + std::to_string(i)); ++i)
+      if (addr == static_cast<int>(hp->p("board_i2c." + std::to_string(i))) && shared_gpio(sda)) {
+        for (size_t k = 0; k < rn; ++k) r[k] = 0;
+        return ESP_OK;
+      }
   // Which part is it?
   const Part* dev = nullptr;
   for (auto& p : parts_) {
@@ -730,8 +763,8 @@ void Board::pwm(int gpio, uint32_t hz, double duty) {
   if (!hub_net(gpio).empty()) {
     BuzzerCheck c = buzzer(gpio);
     if (c.found && !c.boot_silent)
-      fault(fmt("Buzzer clicks at power-up: base sits at %.2f V while GPIO4 is not driven (needs a stronger pull-down)",
-                c.boot_base_v));
+      fault(fmt("Buzzer clicks at power-up: base sits at %.2f V while GPIO%.0f is not driven (needs a stronger pull-down)",
+                c.boot_base_v, gpio));
     if (c.gpio_ma > kGpioMaxMa) fault(fmt("GPIO%.0f would source %.1f mA (limit 20 mA)", gpio, c.gpio_ma));
     audible = on && c.audible;
     if (on && !c.audible) fault("GPIO" + std::to_string(gpio) + " plays a tone but nothing sounds: " + c.why);
@@ -770,6 +803,38 @@ std::string Board::sd_check(int clk, int cmd, int d0, int width) {
   if (width == 1 && !pulled_up("D3")) return "SD D3 has no pull-up: the card starts in SPI mode and ignores SD commands";
   if (width == 1 && (!pulled_up("D1") || !pulled_up("D2"))) fault("SD D1 or D2 is floating (needs a 10k pull-up)");
   return "";
+}
+
+bool Board::shared_gpio(int g) const {
+  for (auto& p : parts_)
+    if (p.model == "esp32s3_board")
+      for (int i = 0; p.param.count("shared_gpio." + std::to_string(i)); ++i)
+        if (static_cast<int>(p.p("shared_gpio." + std::to_string(i))) == g) return true;
+  return false;
+}
+
+// The Waveshare board's TF slot: SPI on GPIO11/12/13, chip select on the
+// expander. Nothing of ours may be wired to those pins.
+std::set<int> Board::board_only_gpios() const { return {11, 12, 13}; }
+
+std::string Board::tf_check(int mosi, int sck, int miso) {
+  std::set<int> want = board_only_gpios(), got = {mosi, sck, miso};
+  if (want != got) return "firmware looks for the TF slot on the wrong pins";
+  for (int g : got)
+    if (!hub_net(g).empty()) return "GPIO" + std::to_string(g) + " belongs to the TF slot but something is wired to it";
+  return "";
+}
+
+int Board::tf_mount(int mosi, int sck, int miso) {
+  for (int g : {mosi, sck, miso}) firmware_gpios.insert(g);
+  evaluate();
+  if (!hub_on_) return ESP_ERR_TIMEOUT;
+  std::string why = tf_check(mosi, sck, miso);
+  if (!why.empty()) {
+    fault(why);
+    return ESP_ERR_TIMEOUT;
+  }
+  return ESP_OK;
 }
 
 int Board::sd_mount(int clk, int cmd, int d0, int width) {
@@ -878,9 +943,20 @@ esp_err_t esp_vfs_fat_sdmmc_mount(const char*, const sdmmc_host_t*, const sdmmc_
   if (e == ESP_OK) *out = &g_card;
   return e;
 }
+namespace {
+int g_spi_mosi = -1, g_spi_sck = -1, g_spi_miso = -1;
+}
+esp_err_t spi_bus_initialize(spi_host_device_t, const spi_bus_config_t* c, int) {
+  g_spi_mosi = c->mosi_io_num;
+  g_spi_sck = c->sclk_io_num;
+  g_spi_miso = c->miso_io_num;
+  return ESP_OK;
+}
 esp_err_t esp_vfs_fat_sdspi_mount(const char*, const sdmmc_host_t*, const sdspi_device_config_t*,
-                                  const esp_vfs_fat_sdmmc_mount_config_t*, sdmmc_card_t**) {
-  return ESP_ERR_TIMEOUT;
+                                  const esp_vfs_fat_sdmmc_mount_config_t*, sdmmc_card_t** out) {
+  esp_err_t e = vb::board().tf_mount(g_spi_mosi, g_spi_sck, g_spi_miso);
+  if (e == ESP_OK) *out = &g_card;
+  return e;
 }
 esp_err_t esp_vfs_fat_sdcard_unmount(const char*, sdmmc_card_t*) { return ESP_OK; }
 esp_err_t sdmmc_get_status(sdmmc_card_t*) { return vb::board().hub_on() ? ESP_OK : ESP_ERR_TIMEOUT; }

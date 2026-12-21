@@ -1,7 +1,7 @@
 # NexusAid hub firmware
 
 Firmware, tests, simulator and wiring checks for the NexusAid diabetes kit
-hub: a 7 inch ESP32-S3 touch screen board (ZX7D00CE01, 800 x 480) that
+hub: a 7 inch ESP32-S3 touch screen board (Waveshare ESP32-S3-Touch-LCD-7 Rev1.2, 800 x 480) that
 collects glucose readings from a Contour Next One over Bluetooth, keeps the
 insulin dose schedule, watches the insulin pocket temperature and sounds
 alarms.
@@ -15,7 +15,7 @@ lists what to check when the parts arrive.
 | --- | --- |
 | `firmware/app/` | All the rules: schedule, alarms, glucose, log. Plain C++, runs on the PC too. Every default is in `config_defaults.h`. |
 | `firmware/ui/` | LVGL 9.5.0 screens (800 x 480). |
-| `firmware/hal/` | Hardware drivers: `esp/` for the board, `sim/` fakes for the PC. Every pin and address is in `board_zx7d00ce01.h`. |
+| `firmware/hal/` | Hardware drivers: `esp/` for the board, `sim/` fakes for the PC. Every pin and address is in `board_waveshare_lcd7.h`. |
 | `firmware/main/` | ESP-IDF entry point for the hub and the fake meter. |
 | `firmware/test/` | Unit tests (doctest), U1 to U16 and more. |
 | `firmware/sim/` | PC simulator and scenario scripts for the testing plan. |

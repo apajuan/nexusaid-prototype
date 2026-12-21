@@ -6,7 +6,7 @@
 One record per line:
     PART  <part> <model>
     PARAM <part> <key> <number>
-    PIN   <part> <pin> <net> <kind> <vmax or ->
+    PIN   <part> <pin> <net> <kind> <vmax or -> <volts out or ->
     WIRE  <cable> <pin> <net on one end> <net on the other end> <signal>
     CABLE <cable> <length m> <pF per m> <ohm per m>
     BUSPF <part> <pF>
@@ -71,7 +71,8 @@ def export(d):
                     out.append(f"PARAM {name} {k}.{kk} {x}")
         for pin, a in p.get("pins", {}).items():
             vmax = a.get("vmax", "-")
-            out.append(f"PIN {name} {pin} {a['net']} {a['kind']} {vmax}")
+            v = a.get("v", "-")
+            out.append(f"PIN {name} {pin} {a['net']} {a['kind']} {vmax} {v}")
     for cname, c in d.get("cables", {}).items():
         out.append(f"CABLE {cname} {c.get('length_m', 0)} {c.get('pf_per_m', 0)} {c.get('ohm_per_m_each', 0)}")
         for i, w in enumerate(c["wires"]):
