@@ -57,7 +57,7 @@ For the Waveshare ESP32-S3-Touch-LCD-7 Rev1.2 (the real board):
 ```sh
 esptool --chip esp32s3 --port /dev/ttyACM0 erase-flash
 esptool --chip esp32s3 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x0 release/nexusaid_hub_waveshare_v0.2.3.bin
+  write-flash 0x0 release/nexusaid_hub_waveshare_v0.2.4.bin
 ```
 
 The erase clears what the touch test left behind. It also clears the hub's
