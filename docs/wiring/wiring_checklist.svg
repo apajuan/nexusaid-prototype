@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="766" viewBox="0 0 1240 766" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
-<rect width="1240" height="766" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="826" viewBox="0 0 1240 826" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+<rect width="1240" height="826" fill="#ffffff"/>
 <text x="30" y="40" font-size="22" font-weight="bold">Wiring checklist</text>
 <text x="30" y="62" font-size="12.5" fill="#495057">Join everything on one row together, and nothing else. The lid GND and base GND rows meet through the cables. Tick the box when the row is done and checked with a meter.</text>
 <rect x="30" y="77" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
@@ -92,7 +92,10 @@
 <line x1="30" y1="614" x2="1210" y2="614" stroke="#e9ecef"/>
 <text x="30" y="646" font-size="12" fill="#343a40">- Before power: with a meter on beep mode, check that 3V3 and GND are not joined, and that 5 V and GND are not joined.</text>
 <text x="30" y="666" font-size="12" fill="#343a40">- Desolder the 200 ohm resistor (marked 201) next to the diode on the DS3231 module before fitting a CR2032.</text>
-<text x="30" y="686" font-size="12" fill="#343a40">- Before plugging anything into the I2C plug, check the &quot;I2C 3V3 5V&quot; pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).</text>
-<text x="30" y="706" font-size="12" fill="#343a40">- First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board&#x27;s own 0x23, 0x24, 0x26, 0x38 and 0x5D).</text>
-<text x="30" y="726" font-size="12" fill="#343a40">- The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.</text>
+<text x="30" y="686" font-size="12" fill="#343a40">- Before joining the 3 cells in parallel, charge each one fully or check they read within 0.05 V of each other. A lower cell gets a very large current from the others.</text>
+<text x="30" y="706" font-size="12" fill="#343a40">- USB-C lead, base end: cut it and use only the 5 V and GND wires (check with a meter, colours differ). Tape off the data and CC wires.</text>
+<text x="30" y="726" font-size="12" fill="#343a40">- The hub lead never goes into the IP5306 board&#x27;s own USB-C port. That port is only for the charger.</text>
+<text x="30" y="746" font-size="12" fill="#343a40">- Before plugging anything into the I2C plug, check the &quot;I2C 3V3 5V&quot; pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).</text>
+<text x="30" y="766" font-size="12" fill="#343a40">- First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board&#x27;s own 0x23, 0x24, 0x26, 0x38 and 0x5D).</text>
+<text x="30" y="786" font-size="12" fill="#343a40">- The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.</text>
 </svg>

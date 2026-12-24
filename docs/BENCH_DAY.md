@@ -20,6 +20,10 @@ with a sound meter app, and the Accu-Chek Instant with control solution.
   usually marked 201). It charges the CR2032, which is unsafe. See
   `docs/GAPS.md`.
 - Check that the buzzer base pull-down is 10k, not 100k.
+- Charge the three cells one by one, or check that they read within 0.05 V
+  of each other, before joining them in parallel.
+- USB-C power lead: at the base end only the 5 V and GND wires are used.
+  Find them with a meter, because the colours differ between brands.
 
 ## 1. Bare board on USB only
 
@@ -33,18 +37,22 @@ Hold a finger on the screen while it starts to enter the self-test, or type
   If colours are swapped or the picture shifts, the panel timings in the
   board file are estimates [est]; try `kLcdPclkActiveNeg` the other way first.
 - I2C scan finds GT911 (0x5D) and the CH422G (0x23, 0x24, 0x26, 0x38)? ______
-- Backlight turns on and off (CH422G EXIO2)? It cannot dim on this board. ______
+- Self-test step 10: does the screen go dark for 3 seconds and come back?
+  ______ (On or off only; this board cannot dim.)
+- Scroll the Settings page up and down for 10 seconds. Any flicker? ______
+  (v0.2.8 changed how the picture is swapped; see `docs/RECHECK_v0.2.8.md`.)
 - Card in the board's TF slot: self-test SD step PASS? ______ (SPI pins
   11/12/13 come from Waveshare's 4.3B board; if this fails, check the
   7 inch schematic and fix `kSdMosi`, `kSdSck`, `kSdMiso`.)
 - "I2C 3V3 5V" pads beside the I2C plug: which way are they set? ______
-  They must be on 3V3. Meter between the I2C plug's VCC and GND: 3.3 V? ______
+  Apa's photo shows them on 3V3, but measure it anyway. Meter between the I2C plug's VCC and GND: 3.3 V? ______
 - Meter from the Sensor AD plug's AD pin to GND while the self-test plays a
   tone: about 1.6 V average (a 50% square wave)? ______ If it reads 0 V or
   a fixed level, the AD pin has a divider or filter on the board, and the
   buzzer needs another pin.
 - Board's own SDA/SCL pull-ups (power off, meter from SDA to VCC on the
-  I2C plug): ______ ohm. The design assumes 2.2k [est]. If it is lower than
+  I2C plug): ______ ohm. The design assumes 2.2k [est]; it may be 4.7k,
+  which is also fine. If it is lower than
   2k, cut the pull-ups on the DS3231 module (4.7k network) so the bus stays
   under 3 mA; re-run `python3 hardware/check_design.py` with the number.
 - Power-up with the buzzer driver fitted: does the buzzer click? ______
@@ -72,7 +80,6 @@ Run from the pack and IP5306 through the switch. Read the current with
 | State | Pack current (mA) | 5 V current (mA) [est 5 V] |
 | --- | --- | --- |
 | Screen on | ______ | ______ [520] |
-| Screen dim | ______ | ______ [260] |
 | Screen off | ______ | ______ [170] |
 | Alarm sounding | ______ | ______ |
 
@@ -136,8 +143,11 @@ resonance.
 Power off. Measure resistance from SDA to 3V3, then SCL to 3V3, at the hub end
 with the hinge cable and all modules plugged in.
 
-- SDA to 3V3: ______ ohm. SCL to 3V3: ______ ohm. Expect about 2.4k
-  (1.5k to 4.7k is fine).
+The pull-ups of the board and of the three modules all add up in parallel.
+
+- SDA to 3V3: ______ ohm. SCL to 3V3: ______ ohm. Expect about 1.1k if the
+  board has 2.2k, or 1.6k if it has 4.7k. Below 1.1k is too strong: remove
+  the pull-ups on the DS3231 module.
 - In the hinge cable, is GND (pin 4) between SDA (pin 3) and SCL (pin 5)? ______
 - `i2cscan` 20 times in a row, all parts found each time? ______
 
@@ -149,6 +159,10 @@ wait 10 s, unplug it. Do this 5 times.
 - Did the hub restart? ______ (A restart is acceptable; check that it comes
   back on its own with the right time and no lost records.)
 - Charging shown when plugged in? ______
+- Switch the kit off, wait 2 minutes, switch it on again. Does it start by
+  itself? ______ With no load the IP5306 turns its 5 V off after about 32 s.
+  Some IP5306 boards need a press on their button to start again. If yours
+  does, write it down: the button must then stay reachable.
 - INA219 current while charging (negative): ______ mA
 
 ## 9. 24 hour run

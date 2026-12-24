@@ -1,11 +1,24 @@
 {
   "name": "NexusAid hub",
-  "version": "0.1.1",
+  "version": "0.2.8",
   "new_install_prompt_erase": false,
   "builds": [
     {
       "chipFamily": "ESP32-S3",
-      "parts": [{ "path": "nexusaid_hub_v0.1.1.bin", "offset": 0 }]
+      "parts": [
+        {
+          "path": "parts/bootloader.bin",
+          "offset": 0
+        },
+        {
+          "path": "parts/partition-table.bin",
+          "offset": 32768
+        },
+        {
+          "path": "parts/nexusaid_hub.bin",
+          "offset": 65536
+        }
+      ]
     }
   ]
 }
