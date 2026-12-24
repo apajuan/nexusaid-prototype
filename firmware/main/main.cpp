@@ -162,6 +162,8 @@ void main_task(void*) {
   p.print = print;
   console_io::begin();
   g_rt = std::make_unique<Runtime>(p);
+  // A long log takes a few seconds to read at boot or to copy to a new card.
+  g_rt->store().set_busy_hook([] { esp_task_wdt_reset(); });
   g_rt->begin();
   display::set_touch_gate([](bool down) { return g_rt->touch_gate(down); });
   ui::set_touch_raw_source(display::raw_touch);

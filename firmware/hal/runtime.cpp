@@ -35,6 +35,10 @@ void Runtime::read_clock(bool at_boot) {
   if (at_boot) wall_valid_ = false;  // R4.8.2: lost power or missing -> "Set the time"
 }
 
+// While the clock is not valid the DS3231 is asked again every 10 s: one
+// failed read at boot must not stop the dose reminders for an hour.
+MonoMs Runtime::rtc_wait_ms() const { return wall_valid_ ? 3600 * 1000 : 10 * 1000; }
+
 WallTime Runtime::wall() const {
   if (!wall_valid_) return 946684800 + p_.board->mono_ms() / 1000;  // 2000-01-01 + uptime
   return wall_base_ + (p_.board->mono_ms() - wall_base_mono_) / 1000;
@@ -62,15 +66,17 @@ void Runtime::begin() {
   }
   next_temp_ = now + 500;  // first reads soon after boot
   next_batt_ = now + 700;
-  next_rtc_ = now + 3600 * 1000;
+  next_rtc_ = now + rtc_wait_ms();
   next_sd_ = now;
 }
 
 void Runtime::step() {
   const MonoMs now = p_.board->mono_ms();
   if (now >= next_rtc_) {
+    const bool was_valid = wall_valid_;
     read_clock(false);
-    next_rtc_ = now + 3600 * 1000;
+    if (!was_valid && wall_valid_) hub_->on_clock_found(wall());
+    next_rtc_ = now + rtc_wait_ms();
   }
   Hub& h = *hub_;
   // Requests made by the UI since the last step (a clock change must reach
@@ -104,9 +110,12 @@ void Runtime::step() {
   handle_requests();
   if (p_.sound) p_.sound->poll(now);
   int bl = backlight_override_ >= 0 ? backlight_override_ : h.backlight_percent();
-  if (bl != last_backlight_ && p_.backlight) {
+  // Sent again every few seconds: one lost I2C write must not leave the
+  // screen dark during an alarm.
+  if ((bl != last_backlight_ || now >= next_backlight_) && p_.backlight) {
     p_.backlight->set_percent(bl);
     last_backlight_ = bl;
+    next_backlight_ = now + 5000;
   }
 }
 

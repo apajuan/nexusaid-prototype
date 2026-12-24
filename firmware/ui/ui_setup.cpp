@@ -109,8 +109,9 @@ struct ScheduleScreen : ScreenView {
     std::vector<int> act = ed.active_slots();
     for (int i = 0; i < 3; ++i) {
       bool sel = static_cast<int>(ed.option) == i;
-      lv_obj_set_style_bg_color(opt[i], lv_color_hex(sel ? 0x113A28 : col::kCard), 0);
-      lv_obj_set_style_border_opa(opt[i], sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+      set_bg(opt[i], sel ? 0x113A28 : col::kCard);
+      const lv_opa_t edge = sel ? LV_OPA_COVER : LV_OPA_TRANSP;
+      if (lv_obj_get_style_border_opa(opt[i], LV_PART_MAIN) != edge) lv_obj_set_style_border_opa(opt[i], edge, 0);
     }
     for (int r = 0; r < 3; ++r) {
       bool on = std::find(act.begin(), act.end(), r) != act.end();
@@ -304,7 +305,7 @@ struct SettingsScreen : ScreenView {
     cold_sw = toggle(c, 650, 120, [](lv_event_t* e) {
       ctx().hub->set_cold_caution(lv_obj_has_state(static_cast<lv_obj_t*>(lv_event_get_target(e)), LV_STATE_CHECKED));
     }, "opt.cold");
-    label(c, f_b22(), col::kText, "Keep screen dimly lit (battery keep-alive)");
+    label(c, f_b22(), col::kText, "Keep screen lit (battery keep-alive)");
     lv_obj_set_pos(lv_obj_get_child(c, -1), 0, 190);
     keep_sw = toggle(c, 650, 182, [](lv_event_t* e) {
       ctx().hub->set_keep_alive(lv_obj_has_state(static_cast<lv_obj_t*>(lv_event_get_target(e)), LV_STATE_CHECKED));

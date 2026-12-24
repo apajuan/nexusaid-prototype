@@ -96,6 +96,9 @@ struct SelfTestScreen : ScreenView {
     lv_obj_set_style_bg_color(overlay, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_width(overlay, 0, 0);
     lv_obj_set_style_radius(overlay, 0, 0);
+    // The theme's padding would shift the crosses about 20 px from the spot
+    // where the tap is expected, and fail a good touch panel.
+    lv_obj_set_style_pad_all(overlay, 0, 0);
     no_scroll(overlay);
     lv_obj_t* t = label(overlay, f_24(), col::kText, "");
     lv_label_set_text_fmt(t, "Tap the centre of the cross (%d of %d)", sub + 1, kTargets);
@@ -107,6 +110,7 @@ struct SelfTestScreen : ScreenView {
       lv_obj_set_style_bg_color(bar, lv_color_hex(col::kWarn), 0);
       lv_obj_set_style_border_width(bar, 0, 0);
       lv_obj_remove_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+      if (k) name(bar, "selftest.cross");
     }
     lv_obj_add_event_cb(overlay, [](lv_event_t* e) {
       lv_point_t p;
@@ -219,7 +223,6 @@ struct SelfTestScreen : ScreenView {
     if (i == SelfTest::DISPLAY) show_display_test();
     if (i == SelfTest::ALARM) ctx().hub->play_test_sound(AlarmLevel::High);
     if (i == SelfTest::BLUETOOTH) ctx().hub->selftest_ble_scan();
-    if (i == SelfTest::BACKLIGHT) ctx().hub->selftest_backlight(100);
   }
 
   static void btn_cb(lv_event_t* e) {
@@ -231,7 +234,6 @@ struct SelfTestScreen : ScreenView {
     SelfTest& st = *ctx().st;
     Hub& h = *ctx().hub;
     static const AlarmLevel lv[3] = {AlarmLevel::High, AlarmLevel::Medium, AlarmLevel::Low};
-    static const int bl[5] = {100, 50, 20, 5, 0};
     switch (step) {
       case -1:  // overview: [Run 1-5] [Next step] [Save report] [Exit]
         if (b == 0) h.run_selftest_auto();
@@ -268,16 +270,16 @@ struct SelfTestScreen : ScreenView {
                  h.found_meters().empty() ? "No device offering the Glucose Service (0x1808) was found" : d);
         }
         break;
-      case SelfTest::BACKLIGHT:  // [Looks wrong] [Next level] / [Looks right]
-        if (b == 0) finish(SelfTest::BACKLIGHT, StepResult::Fail, "brightness did not change as expected");
-        if (b == 1) {
-          if (sub < 4) {
-            ++sub;
-            h.selftest_backlight(bl[sub]);
-            sub_start = h.mono();
-          } else {
-            finish(SelfTest::BACKLIGHT, StepResult::Pass, "100, 50, 20, 5 and 0 % stepped as expected");
-          }
+      case SelfTest::BACKLIGHT:  // [Skip] [Go dark], then [It stayed on] [It went dark]
+        if (sub == 0 && b == 0) finish(SelfTest::BACKLIGHT, StepResult::Skip, "skipped by user");
+        else if (sub == 0 && b == 1) {
+          sub = 1;
+          sub_start = h.mono();
+          h.selftest_backlight(0);
+        } else if (sub == 2 && b == 0) {
+          finish(SelfTest::BACKLIGHT, StepResult::Fail, "the backlight did not switch off");
+        } else if (sub == 2 && b == 1) {
+          finish(SelfTest::BACKLIGHT, StepResult::Pass, "switched off for 3 s and on again");
         }
         break;
       default: break;
@@ -328,11 +330,20 @@ struct SelfTestScreen : ScreenView {
         break;
       }
       case SelfTest::BACKLIGHT: {
-        static const int bl[5] = {100, 50, 20, 5, 0};
         set_text(p_title, "10. Backlight");
-        set_text(p_text, "Backlight at " + std::to_string(bl[sub]) +
-                             " %. Tap Next to step down. At 0 % the screen goes dark: tap Next again to finish.");
-        set_buttons("Looks wrong", sub < 4 ? "Next level" : "Looks right", nullptr, nullptr);
+        // This board can only switch the light on or off. The light comes back
+        // by itself, so nobody has to find a button in the dark.
+        if (sub == 1 && h.mono() - sub_start >= 3000) {
+          h.selftest_backlight(-1);
+          sub = 2;
+        }
+        if (sub == 2) {
+          set_text(p_text, "Did the screen go dark for 3 seconds and come back?");
+          set_buttons("It stayed on", "It went dark", nullptr, nullptr);
+        } else {
+          set_text(p_text, "Tap Go dark. The light goes off for 3 seconds and comes back by itself.");
+          set_buttons("Skip", "Go dark", nullptr, nullptr);
+        }
         break;
       }
       default:
@@ -346,6 +357,14 @@ struct SelfTestScreen : ScreenView {
 SelfTestScreen* SelfTestScreen::me = nullptr;
 
 }  // namespace
+
+bool touch_target(int* x, int* y) {
+  const SelfTestScreen* s = SelfTestScreen::me;
+  if (!s || !s->overlay || s->step != SelfTest::TOUCH) return false;
+  *x = s->tx(s->sub);
+  *y = s->ty(s->sub);
+  return true;
+}
 
 void set_touch_raw_source(bool (*fn)(int*, int*)) { g_raw_touch = fn; }
 

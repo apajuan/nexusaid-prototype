@@ -54,7 +54,7 @@ void SelfTest::reset() {
       {"display", "7. Display colours and grid", true},
       {"alarm", "8. Alarm sound levels", true},
       {"bluetooth", "9. Bluetooth scan", true},
-      {"backlight", "10. Backlight levels", true},
+      {"backlight", "10. Backlight on/off", true},
   };
 }
 

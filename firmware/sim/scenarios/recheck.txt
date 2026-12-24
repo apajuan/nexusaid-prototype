@@ -1,0 +1,121 @@
+# Problems found in the v0.2.8 recheck (24 Dec 2026). Each one failed on v0.2.7.
+say Touch test: the crosses sit where the taps are expected
+start 2026-12-15 09:00:10
+show selftest
+press selftest.b1
+expect touch_target
+press_cross
+expect touch_target
+press_cross
+expect touch_target
+press_cross
+expect touch_target
+press_cross
+expect touch_target
+press_cross
+expect log SELFTEST,touch,PASS 1
+
+say A screen that shows nothing new is not redrawn
+show home
+expect idle_redraw 8000
+show glucose
+expect idle_redraw 8000
+show schedule
+expect idle_redraw 8000
+temp 33 now
+advance 60
+show home
+expect alarm TEMP_WARM
+expect idle_redraw 8000
+
+say Backlight test: leaving the test switches the light on again, and it also comes back by itself
+start 2026-12-15 09:00:10
+show selftest
+press selftest.b1
+press_cross
+press_cross
+press_cross
+press_cross
+press_cross
+press selftest.b1
+press selftest.display.ok
+press selftest.b1
+press selftest.b1
+press selftest.b1
+press selftest.b1
+press selftest.b1
+advance 1
+press selftest.b1
+press selftest.b1
+expect text selftest.b1 Go dark
+press selftest.b1
+advance 1
+expect backlight off
+show home
+advance 1
+expect backlight on
+show selftest
+press selftest.b1
+press selftest.b1
+advance 1
+expect backlight off
+advance 3
+expect backlight on
+press selftest.b0
+expect log SELFTEST,backlight,FAIL 1
+
+say Clock chip silent at power-on, back a little later: reminders start by themselves
+start 2026-12-15 06:50:00
+rtc unplug
+power cycle
+expect alarm CLOCK_NOT_SET
+rtc plug
+advance 15
+expect clock_valid
+expect no-alarm CLOCK_NOT_SET
+expect log TIME_SET,old=not_set 1
+
+say Forget the meter and pair it again: no reading is logged twice
+start 2026-12-15 09:00:00
+meter add 118
+advance 10
+meter add 131
+advance 10
+expect readings 2
+expect log ,GLUCOSE, 2
+console meter forget
+advance 2
+show settings
+press meter.pair
+advance 3
+press pair.device0
+advance 3
+press pin.1
+press pin.2
+press pin.3
+press pin.4
+press pin.5
+press pin.6
+press pin.ok
+advance 30
+expect readings 2
+expect log ,GLUCOSE, 2
+
+say Pairing stops while the number pad is open: the pad gives way to the list that says why
+press meter.forget
+press meter.pair
+advance 3
+press pair.device0
+advance 3
+press pin.1
+console meter cancel
+advance 1
+press dlg.pair.cancel
+
+say More screens at rest
+show selftest
+expect idle_redraw 8000
+show settings
+expect idle_redraw 8000
+show insulin
+expect idle_redraw 8000

@@ -12,12 +12,15 @@ class Ch422g {
   // released, backlight off, SD selected, USB (not CAN) on GPIO19/20.
   bool begin(I2cBus& bus);
   bool ok() const { return ok_; }
+  // Tries begin() again first if the chip did not answer before, so a bad
+  // contact at power-on does not leave the screen dark for good.
   bool set(int bit, bool high);
   uint8_t outputs() const { return out_; }
 
  private:
   bool write_out();
   I2cDev mode_, out_dev_;
+  I2cBus* bus_ = nullptr;
   uint8_t out_ = 0;
   bool ok_ = false;
 };

@@ -1,5 +1,6 @@
 // In-memory file system and key-value store for unit tests.
 #pragma once
+#include <algorithm>
 #include <map>
 #include <string>
 
@@ -12,6 +13,7 @@ class MemFs : public FileSystem {
   std::map<std::string, std::string> files;
   // Power cut: the next append writes only this many bytes, then "dies".
   long cut_next_append_at = -1;
+  size_t biggest_read = 0;  // largest single read, to catch code that loads a whole log
 
   bool available() override { return present; }
   bool append(const std::string& p, const std::string& d, bool) override {
@@ -31,6 +33,7 @@ class MemFs : public FileSystem {
     if (it == files.end()) return false;
     if (off > static_cast<long>(it->second.size())) return true;
     out = max < 0 ? it->second.substr(off) : it->second.substr(off, max);
+    biggest_read = std::max(biggest_read, out.size());
     return true;
   }
   long size(const std::string& p) override {

@@ -32,6 +32,8 @@ int setup_style();
 void maybe_setup_prompt();
 // The touch driver can report the last raw (unmapped) point for the
 // self-test touch step (R6.2 step 6).
+// Where the touch test expects the next tap. False when it is not running.
+bool touch_target(int* x, int* y);
 void set_touch_raw_source(bool (*fn)(int* x, int* y));
 
 }  // namespace ui

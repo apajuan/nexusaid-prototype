@@ -14,6 +14,7 @@
 //   nexusaid_id.txt      which kit/card pairing this is
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -59,8 +60,11 @@ class LogStore {
   long pending_bytes();  // bytes not on the card yet
   bool sd_error() const { return sd_error_; }
 
-  // Every line in flash, oldest first, for rebuilding state at boot (R5.5).
-  std::string read_all_internal();
+  // Hand every whole line in flash to fn, oldest first (R5.5). Reads in small
+  // pieces: the log can grow to about 4 MB, which would not fit in memory
+  // next to the two screen buffers.
+  void for_each_line(const std::function<void(const std::string&)>& fn);
+  // The last n lines. Reads only the end of the log.
   std::vector<std::string> tail(int n);
   // Copy the full log to the card under name (R5.6). False if no card.
   bool export_to_sd(const std::string& name, std::string& msg);
@@ -71,8 +75,13 @@ class LogStore {
   int rotations() const { return rotations_; }
   // Notes the store wants logged (gaps on the card etc). Cleared on read.
   std::vector<std::string> take_notes();
+  // Called between pieces of a long read or copy, to feed the watchdog.
+  void set_busy_hook(std::function<void()> fn) { busy_ = std::move(fn); }
 
  private:
+  void busy() {
+    if (busy_) busy_();
+  }
   void rotate();
   bool ensure_newline(FileSystem& fs, const std::string& path);
   void load_sync();
@@ -91,4 +100,5 @@ class LogStore {
   long sync_off_ = 0;
   int rotations_ = 0;
   std::vector<std::string> notes_;
+  std::function<void()> busy_;
 };
