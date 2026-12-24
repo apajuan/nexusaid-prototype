@@ -1,6 +1,6 @@
 {
   "name": "NexusAid hub",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "new_install_prompt_erase": false,
   "builds": [
     {

@@ -5,8 +5,8 @@ Rev1.2), both in `release/`:
 
 | File | Address | Use it when | What it keeps |
 | --- | --- | --- | --- |
-| `nexusaid_hub_waveshare_v0.2.8_update.bin` | 0x10000 | the board already runs v0.2.0 or newer | everything: log, dose times, alarm limits, meter pairing |
-| `nexusaid_hub_waveshare_v0.2.8.bin` | 0x0 | new board, or the update does not start | the log only. Dose times and alarm limits go back to the defaults and the meter must be paired again |
+| `nexusaid_hub_waveshare_v0.2.9_update.bin` | 0x10000 | the board already runs v0.2.0 or newer | everything: log, dose times, alarm limits, meter pairing |
+| `nexusaid_hub_waveshare_v0.2.9.bin` | 0x0 | new board, or the update does not start | the log only. Dose times and alarm limits go back to the defaults and the meter must be paired again |
 
 After using the full file, always check the dose times on the Schedule page.
 
@@ -63,14 +63,14 @@ For the Waveshare ESP32-S3-Touch-LCD-7 Rev1.2 (the real board):
 ```sh
 # update a board that already runs the hub firmware
 esptool --chip esp32s3 --port /dev/ttyACM0 --baud 460800 \
-  write-flash 0x10000 release/nexusaid_hub_waveshare_v0.2.8_update.bin
+  write-flash 0x10000 release/nexusaid_hub_waveshare_v0.2.9_update.bin
 ```
 
 ```sh
 # new board, or after the touch test
 esptool --chip esp32s3 --port /dev/ttyACM0 erase-flash
 esptool --chip esp32s3 --port /dev/ttyACM0 --baud 460800 \
-  write-flash 0x0 release/nexusaid_hub_waveshare_v0.2.8.bin
+  write-flash 0x0 release/nexusaid_hub_waveshare_v0.2.9.bin
 ```
 
 The erase clears everything, also the log. Only do it the first time.

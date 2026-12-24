@@ -123,16 +123,23 @@ void Hub::boot(WallTime wall, bool wall_valid, MonoMs mono, const std::string& r
 
 // ------------------------------------------------------------------ rules
 
+bool Hub::sync_settled() const {
+  return new_since_sync_ == 0 || readings_.empty() || mono_ - readings_.back().rx_mono > cfg::kSyncSettleSec * 1000;
+}
+
 std::vector<AlarmCondition> Hub::conditions() const {
   std::vector<AlarmCondition> v;
-  // 1. Glucose (R4.6.2, R4.4.6, decisions 1 and 2).
+  // 1. Glucose (R4.6.2, R4.4.6, decisions 1, 2 and 12).
   if (const GlucoseReading* r = alarm_reading(readings_, wall_, wall_valid_, mono_, test_mode_)) {
     const std::string tag = r->control ? " (control, test mode)" : "";
-    if (r->mgdl < set_.glucose_low) {
+    const bool old = cfg::kRejectStaleOnArrival && r->stale_on_arrival;
+    if (r->mgdl < set_.glucose_low && (!old || (cfg::kStaleLowAlarms && sync_settled()))) {
       v.push_back({"GLUCOSE_LOW:seq=" + std::to_string(r->seq), AlarmKind::GlucoseLow, AlarmLevel::High,
                    "Low glucose " + glucose_display(r->mgdl) + " mg/dL" + tag,
-                   "Treat the low now, then test again in 15 minutes.", false, r->control});
-    } else if (r->mgdl > set_.glucose_high) {
+                   old ? "The meter dates it " + timeutil::when(r->meter_time, wall_) + ". Test again now."
+                       : std::string("Treat the low now, then test again in 15 minutes."),
+                   false, r->control});
+    } else if (r->mgdl > set_.glucose_high && !old) {
       v.push_back({"GLUCOSE_HIGH:seq=" + std::to_string(r->seq), AlarmKind::GlucoseHigh, AlarmLevel::Medium,
                    "High glucose " + glucose_display(r->mgdl) + " mg/dL" + tag,
                    "Follow the plan from the doctor. Test again later.", false, r->control});
@@ -185,10 +192,11 @@ std::vector<AlarmCondition> Hub::conditions() const {
   else if (!sd_present_cache_)
     v.push_back({"NO_SD", AlarmKind::Storage, AlarmLevel::Info, "No SD card",
                  "Records are kept in the hub and copied when a card is in."});
-  // 6. Newest reading was already old when it arrived [gap].
-  if (!readings_.empty()) {
+  // 6. Newest reading was already old when it arrived [gap]. A low has its own alarm.
+  if (!readings_.empty() && sync_settled()) {
     const GlucoseReading& r = readings_.back();
-    if (r.stale_on_arrival && !r.control && r.rx_mono >= 0 && mono_ - r.rx_mono < 15 * 60 * 1000)
+    const bool alarms = cfg::kStaleLowAlarms && r.mgdl < set_.glucose_low;
+    if (r.stale_on_arrival && !alarms && !r.control && r.rx_mono >= 0 && mono_ - r.rx_mono < 15 * 60 * 1000)
       v.push_back({"OLD_READING:seq=" + std::to_string(r.seq), AlarmKind::MeterNotice, AlarmLevel::Info,
                    "Newest reading is from " + timeutil::when(r.meter_time, wall_),
                    "It was over 2 hours old, so it gives no alarm. Check the meter clock."});

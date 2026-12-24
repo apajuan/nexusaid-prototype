@@ -163,6 +163,7 @@ class Hub {
   void flush_alarm_output(const AlarmManager::Output& out);
   std::vector<AlarmCondition> conditions() const;
   void replay();
+  bool sync_settled() const;  // no meter history is still coming in
   void show_toast(const std::string& msg, bool undo, int seconds);
   void request(Request r) { requests_.push_back(std::move(r)); }
 

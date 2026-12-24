@@ -26,6 +26,13 @@ its own test.
 | 15 | The full .bin file clears the saved settings. | Dose times silently back to 7 AM, 12 PM and 8 PM after an update. There is now an update file that keeps them. | Image compared byte by byte |
 | 16 | The version shown in Settings was still 0.1.1. | You could not tell which firmware was on the board. | Seen in the image |
 
+## Changed after the recheck (v0.2.9)
+
+- A low reading now sounds the alarm even if the meter dates it more than
+  2 hours ago (Apa, 24 Dec 2026, decision 12).
+- In v0.2.8, a first sync with many old readings could write one notice line
+  in the log for each of them. The hub now waits for the end of the sync.
+
 ## Wiring: no wrong wire found
 
 - Every GPIO, plug and I2C address was compared with the pin file, with

@@ -51,13 +51,42 @@ TEST_CASE("U8b decision 2: age is from the hub receive time, so a fast meter clo
   CHECK(r.has_alarm("GLUCOSE_LOW:seq=5"));
 }
 
-TEST_CASE("U8c a reading that was already over 2 h old when it arrived gives no alarm") {
+TEST_CASE("U8c decision 12: a reading over 2 h old on arrival alarms if it is low, not if it is high") {
   Rig r("2026-12-15 09:00:00");
-  r.glucose(6, 50, false, T("2026-12-15 06:30:00"));
-  CHECK_FALSE(r.has_alarm("GLUCOSE_LOW"));
+  r.glucose(6, 300, false, T("2026-12-15 06:30:00"));
+  r.hub.on_meter_sync_done(1, true, "");
+  r.tick();
+  CHECK_FALSE(r.has_alarm("GLUCOSE"));
   CHECK(r.has_alarm("OLD_READING:seq=6"));
-  r.glucose(7, 50, false, T("2026-12-15 07:30:00"));  // 1.5 h old on arrival: still counts
+  r.glucose(7, 50, false, T("2026-12-15 06:35:00"));
+  CHECK_FALSE(r.has_alarm("GLUCOSE_LOW"));  // more records may still be coming
+  r.hub.on_meter_sync_done(1, true, "");
+  r.tick();
   CHECK(r.has_alarm("GLUCOSE_LOW:seq=7"));
+  CHECK(r.hub.alarms().any_sounding());
+  CHECK_FALSE(r.has_alarm("OLD_READING"));
+  r.glucose(8, 50, false, T("2026-12-15 07:30:00"));  // 1.5 h old: an ordinary low, no waiting
+  CHECK(r.has_alarm("GLUCOSE_LOW:seq=8"));
+}
+
+TEST_CASE("U8c2 a long history with old lows in it sounds only for the newest reading") {
+  Rig r("2026-12-15 09:00:00");
+  for (int i = 0; i < 40; ++i)
+    r.glucose(static_cast<uint16_t>(1 + i), i % 2 ? 50 : 120, false, T("2026-12-10 08:00:00") + i * 3600);
+  CHECK(r.log_count("ALARM_ON,GLUCOSE") == 0);
+  CHECK(r.log_count("OLD_READING") == 0);
+  CHECK(r.sounds_high == 0);
+  r.hub.on_meter_sync_done(40, true, "");
+  r.tick();
+  CHECK(r.log_count("ALARM_ON,GLUCOSE_LOW") == 1);
+  CHECK(r.has_alarm("GLUCOSE_LOW:seq=40"));
+  // The link drops without a word: the low must still sound.
+  Rig q("2026-12-15 09:00:00");
+  q.glucose(1, 50, false, T("2026-12-15 05:00:00"));
+  q.advance(58);
+  CHECK_FALSE(q.has_alarm("GLUCOSE_LOW"));
+  q.advance(5);
+  CHECK(q.has_alarm("GLUCOSE_LOW:seq=1"));
 }
 
 TEST_CASE("U8d decision 1: test mode lets control readings alarm, logged as test mode") {
