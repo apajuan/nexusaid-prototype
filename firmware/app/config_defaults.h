@@ -37,10 +37,16 @@ constexpr int kAboveTargetMgdl = 180;     // [req] simulator label "Above target
 constexpr int kDisplayLoBelow = 20;       // [req] R4.1.8 shows "LO" under 20
 constexpr int kDisplayHiAbove = 600;      // [req] R4.1.8 shows "HI" over 600
 constexpr int kGlucoseMaxAgeMin = 120;    // [req] R4.6.2, age from hub receive time [decision 2]
-// Extra guard: a reading that was already over 2 h old by the meter's own clock
-// when it reached the hub (history, or the meter turned on to view memory)
-// never raises a glucose alarm. Set false to rely on receive time only. [gap]
+// A reading that was already over 2 h old by the meter's own clock when it
+// reached the hub: a high gives no alarm, only a notice [gap]. A low does
+// alarm, because the meter's clock may simply be wrong and a missed low is
+// worse than a false alarm [decision 12, 24 Dec 2026].
 constexpr bool kRejectStaleOnArrival = true;
+constexpr bool kStaleLowAlarms = true;
+// Old readings are judged when the whole sync is in, not one by one, so old
+// lows in a long history do not each set off the alarm. If the end of the sync
+// never comes, this long after the last record.
+constexpr int kSyncSettleSec = 60;        // [gap]
 constexpr int kTestModeAutoOffMin = 60;   // [gap] test mode turns itself off [decision 1]
 
 // ---------------- Temperature (R4.5) ----------------

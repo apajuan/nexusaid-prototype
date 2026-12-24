@@ -42,6 +42,68 @@ TEST_CASE("U12b meter memory reset: sequence numbers start again") {
   CHECK(r.hub.readings().size() == 2);
 }
 
+TEST_CASE("U12c a cleared meter memory is fetched from the start; what is new comes in once") {
+  Rig r("2026-12-15 09:00:00");
+  r.glucose(1, 100, false, T("2026-12-14 08:00:00"));
+  r.glucose(300, 105, false, T("2026-12-15 08:00:00"));
+  r.hub.on_meter_reset(3);  // three tests since the memory was cleared
+  CHECK(r.hub.last_seq() == 0);
+  CHECK(r.glucose(1, 110, false, T("2026-12-15 08:20:00")));  // same number, other test
+  CHECK(r.glucose(2, 120, false, T("2026-12-15 08:30:00")));
+  CHECK(r.glucose(3, 130, false, T("2026-12-15 08:40:00")));
+  CHECK(r.hub.last_seq() == 3);
+  r.reboot();
+  CHECK(r.hub.last_seq() == 3);
+  CHECK(r.hub.readings().size() == 5);
+  CHECK_FALSE(r.glucose(2, 120, false, T("2026-12-15 08:30:00")));
+}
+
+TEST_CASE("U12d forget the meter, pair it again: old records are not doubled, also after a restart") {
+  Rig r("2026-12-15 09:00:00");
+  for (int i = 0; i < 5; ++i) r.glucose(static_cast<uint16_t>(51 + i), 100 + i, false, T("2026-12-15 08:00:00") + i * 60);
+  r.hub.on_meter_sync_done(5, true, "");
+  r.hub.forget_meter();
+  CHECK(r.hub.last_seq() == 0);
+  r.reboot();
+  CHECK(r.hub.last_seq() == 0);
+  for (int i = 0; i < 5; ++i)
+    CHECK_FALSE(r.glucose(static_cast<uint16_t>(51 + i), 100 + i, false, T("2026-12-15 08:00:00") + i * 60));
+  r.hub.on_meter_sync_done(5, true, "");
+  CHECK(r.log_count(",GLUCOSE,") == 5);
+  CHECK(r.log_count("sync_done,new=5") == 1);
+  CHECK(r.log_count("sync_done,new=0,last_seq=55") == 1);
+  // The meter stays on and is asked again: nothing to tell, no new line.
+  r.hub.on_meter_sync_done(0, true, "");
+  CHECK(r.log_count("sync_done") == 2);
+  // The place to continue from is known after a restart, so not everything is sent again.
+  r.reboot();
+  CHECK(r.hub.last_seq() == 55);
+  CHECK(r.hub.readings().size() == 5);
+}
+
+TEST_CASE("U12e power cut while a reading is being saved: the meter is asked for it again") {
+  Rig r("2026-12-15 09:00:00");
+  r.glucose(51, 112);
+  r.flash.cut_next_append_at = 20;  // power goes in the middle of the line for 52
+  r.glucose(52, 48, false, T("2026-12-15 08:58:00"));
+  r.reboot();
+  CHECK(r.hub.readings().size() == 1);
+  CHECK(r.hub.last_seq() == 51);  // so the next request is ">= 52"
+  CHECK(r.glucose(52, 48, false, T("2026-12-15 08:58:00")));
+  CHECK(r.has_alarm("GLUCOSE_LOW:seq=52"));
+}
+
+TEST_CASE("U12f a record without a value is noted once, then skipped") {
+  Rig r("2026-12-15 09:00:00");
+  GlucoseMeasurement m;
+  m.seq = 60;
+  m.has_value = false;
+  CHECK_FALSE(r.hub.on_glucose(m));
+  CHECK_FALSE(r.hub.on_glucose(m));
+  CHECK(r.hub.last_seq() == 60);
+  CHECK(r.log_count("record_without_value") == 1);
+}
+
 TEST_CASE("U13 SFLOAT parsing and unit conversion") {
   double v;
   REQUIRE(sfloat_to_double(0xB076, v));  // mantissa 0x076 = 118, exponent 0xB = -5

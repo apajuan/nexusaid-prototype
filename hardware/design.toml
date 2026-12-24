@@ -13,7 +13,7 @@
 
 [meta]
 title = "NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7)"
-revision = "C1 (21 Dec 2026, Waveshare board)"
+revision = "C2 (24 Dec 2026, Waveshare board)"
 
 # ------------------------------------------------------------------ boards
 
@@ -29,11 +29,12 @@ shared_gpio = [8, 9]               # ws, the board's own I2C bus (touch + expand
 strapping_gpio = [0, 3, 45, 46]    # ds, ESP32-S3 strapping pins
 native_usb_gpio = [19, 20]         # ws, the "USB" port (switched with CAN)
 board_i2c = [0x5D, 0x14, 0x23, 0x24, 0x26, 0x38]   # ws: GT911 (0x5D, or 0x14) and the CH422G command addresses
-board_pullup_ohm = 2200            # est, the board's own SDA/SCL pull-ups; measure on bench day
+board_pullup_ohm = 2200            # est, the board's own SDA/SCL pull-ups. A web search says the schematic lists 4.7k
+                                   # (not seen first hand); 2200 is kept because it is the harder case. Measure on bench day
 current_5v_ma = { screen_on = 520, screen_dim = 520, screen_off = 170 }  # est; this board cannot dim, so dim = on
 [parts.HUB.pins]
 VBUS = { net = "+5V_HUB", kind = "power_in", vmax = 5.5 }       # the USB-C port marked "USB"
-I2C_VCC = { net = "+3V3", kind = "power_out", v = 3.3, max_ma = 300 }   # "I2C" plug VCC; pads set to 3V3 (est spare current)
+I2C_VCC = { net = "+3V3", kind = "power_out", v = 3.3, max_ma = 300 }   # "I2C" plug VCC; Apa's board photo shows the pads on 3V3 (est spare current)
 I2C_GND = { net = "GND", kind = "ground" }
 GPIO8 = { net = "SDA_S", kind = "gpio" }                        # "I2C" plug SDA
 GPIO9 = { net = "SCL_S", kind = "gpio" }                        # "I2C" plug SCL

@@ -44,6 +44,12 @@ void chip_set(lv_obj_t* chip, const std::string& text, Tone t);
 lv_obj_t* button(lv_obj_t* parent, const char* text, int w, int h, bool primary = false,
                  const lv_font_t* f = nullptr);
 void button_set_primary(lv_obj_t* b, bool on);
+// Change-only versions for refresh(), which runs 4 times a second. LVGL
+// redraws an object each time one of its styles is set, even to the same value.
+void set_bg(lv_obj_t* o, uint32_t color);
+void align(lv_obj_t* o, lv_align_t al, int x, int y);
+// Beside `base`: al is LV_ALIGN_OUT_LEFT_MID, OUT_RIGHT_MID or OUT_RIGHT_BOTTOM.
+void align_beside(lv_obj_t* o, lv_obj_t* base, lv_align_t al, int x, int y);
 void button_set_text(lv_obj_t* b, const std::string& text);
 lv_obj_t* lamp(lv_obj_t* parent, int size = 22);
 void lamp_set(lv_obj_t* l, uint32_t color, bool filled);

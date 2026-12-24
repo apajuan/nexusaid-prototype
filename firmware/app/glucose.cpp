@@ -203,7 +203,6 @@ const GlucoseReading* alarm_reading(const std::vector<GlucoseReading>& v, WallTi
     else
       return nullptr;
     if (age_s < 0 || age_s >= max_s) return nullptr;
-    if (cfg::kRejectStaleOnArrival && it->stale_on_arrival) return nullptr;
     return &*it;
   }
   return nullptr;

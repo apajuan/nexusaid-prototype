@@ -117,9 +117,15 @@ clock set 2026-12-15 13:00:00
 expect alarm GLUCOSE_LOW
 advance 121m
 expect no-alarm GLUCOSE_LOW
-say Extra: a reading that was already 2 h old when it arrived gives no alarm
+say Decision 12: a reading that was already 2 h old when it arrived alarms if low, not if high
 start 2026-12-15 09:00:00
+meter add 300 ago 4h
+advance 10
+expect no-alarm GLUCOSE_HIGH
+expect alarm OLD_READING
 meter add 50 ago 3h
 advance 10
-expect no-alarm GLUCOSE_LOW
-expect alarm OLD_READING
+expect alarm GLUCOSE_LOW
+expect sounding
+expect no-alarm OLD_READING
+screenshot old_low

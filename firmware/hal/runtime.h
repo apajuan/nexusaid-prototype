@@ -62,6 +62,7 @@ class Runtime : public SelfTestHw {
 
  private:
   void read_clock(bool at_boot);
+  MonoMs rtc_wait_ms() const;
   void handle_requests();
   void print(const std::string& s) {
     if (p_.print) p_.print(s);
@@ -76,7 +77,7 @@ class Runtime : public SelfTestHw {
   WallTime wall_base_ = 0;
   MonoMs wall_base_mono_ = 0;
   bool wall_valid_ = false;
-  MonoMs next_temp_ = 0, next_batt_ = 0, next_rtc_ = 0, next_sd_ = 0;
+  MonoMs next_temp_ = 0, next_batt_ = 0, next_rtc_ = 0, next_sd_ = 0, next_backlight_ = 0;
   uint32_t told_seq_ = 0xFFFFFFFF;
   bool touch_swallow_ = false;
   bool touch_was_ = false;

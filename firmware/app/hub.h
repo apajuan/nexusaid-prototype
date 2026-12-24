@@ -8,6 +8,7 @@
 #include <deque>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "alarms.h"
@@ -97,6 +98,8 @@ class Hub {
   void silence_alarms();
   std::string save_schedule(const ScheduleConfig& c);  // "" if saved
   bool set_clock(const Civil& c, const char* source);
+  // The clock chip answered late (it did not at boot): time is known again.
+  void on_clock_found(WallTime t);
   void set_glucose_limits(int low, int high);
   void set_test_mode(bool on);
   void set_cold_caution(bool on);
@@ -160,6 +163,7 @@ class Hub {
   void flush_alarm_output(const AlarmManager::Output& out);
   std::vector<AlarmCondition> conditions() const;
   void replay();
+  bool sync_settled() const;  // no meter history is still coming in
   void show_toast(const std::string& msg, bool undo, int seconds);
   void request(Request r) { requests_.push_back(std::move(r)); }
 
@@ -172,8 +176,13 @@ class Hub {
   float last_rh_ = 0;
 
   std::vector<GlucoseReading> readings_;
-  std::set<uint32_t> seen_seq_;
-  uint32_t last_seq_ = 0;
+  // Records already in the log, as (sequence number, meter time). Both are
+  // needed: after the meter's memory is cleared the numbers start again, and
+  // after "Forget meter" and pairing again the same records come a second time.
+  std::set<std::pair<uint32_t, WallTime>> seen_;
+  uint32_t last_seq_ = 0;     // the next sync asks for records after this one
+  uint32_t logged_seq_ = 0;   // last_seq_ in the newest "sync_done" line of this boot
+  int new_since_sync_ = 0;
   std::vector<WallTime> injections_;  // sorted
   WallTime undo_time_ = 0;
   MonoMs undo_until_ = 0;

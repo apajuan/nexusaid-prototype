@@ -1,8 +1,14 @@
 # Flashing the hub (Arch Linux)
 
-You need the release file `release/nexusaid_hub_v0.1.1.bin`. It holds the
-bootloader, partition table and app in one image, written at address 0x0.
-Flashing it does not touch the log stored in the board's flash.
+There are two files for the hub board (Waveshare ESP32-S3-Touch-LCD-7
+Rev1.2), both in `release/`:
+
+| File | Address | Use it when | What it keeps |
+| --- | --- | --- | --- |
+| `nexusaid_hub_waveshare_v0.2.9_update.bin` | 0x10000 | the board already runs v0.2.0 or newer | everything: log, dose times, alarm limits, meter pairing |
+| `nexusaid_hub_waveshare_v0.2.9.bin` | 0x0 | new board, or the update does not start | the log only. Dose times and alarm limits go back to the defaults and the meter must be paired again |
+
+After using the full file, always check the dose times on the Schedule page.
 
 ## 1. Install the flasher (once)
 
@@ -55,13 +61,20 @@ With esptool:
 For the Waveshare ESP32-S3-Touch-LCD-7 Rev1.2 (the real board):
 
 ```sh
-esptool --chip esp32s3 --port /dev/ttyACM0 erase-flash
-esptool --chip esp32s3 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x0 release/nexusaid_hub_waveshare_v0.2.7.bin
+# update a board that already runs the hub firmware
+esptool --chip esp32s3 --port /dev/ttyACM0 --baud 460800 \
+  write-flash 0x10000 release/nexusaid_hub_waveshare_v0.2.9_update.bin
 ```
 
-The erase clears what the touch test left behind. It also clears the hub's
-saved settings and log, so only do it the first time.
+```sh
+# new board, or after the touch test
+esptool --chip esp32s3 --port /dev/ttyACM0 erase-flash
+esptool --chip esp32s3 --port /dev/ttyACM0 --baud 460800 \
+  write-flash 0x0 release/nexusaid_hub_waveshare_v0.2.9.bin
+```
+
+The erase clears everything, also the log. Only do it the first time.
+To go back to v0.2.7, write `release/nexusaid_hub_waveshare_v0.2.7.bin` at 0x0.
 `release/nexusaid_hub_v0.1.1.bin` is for the old ZX7D00CE01 board. Do not
 put it on the Waveshare board.
 

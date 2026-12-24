@@ -159,7 +159,8 @@ class Drawing:
             c = self.d["cables"][key[1:]]
             if key == "@HINGE":
                 return ("J1", "JST-XH 6-pin, 50 cm cable", "lid end" if region == "lid" else "base end")
-            return ("J2", "USB-C to USB-C lead, 30 cm", "plugs into the hub" if region == "lid" else "from the switch")
+            return ("J2", "USB-C to USB-C lead, 30 cm", "plugs into the hub port marked USB" if region == "lid"
+                    else "cut end: use only its 5 V and GND wires")
         p = self.d["parts"][key]
         ref, name = TITLES.get(key, (key, ""))
         if not name:
@@ -179,6 +180,10 @@ class Drawing:
             sub = "remove the 200 ohm charge resistor first"
         elif key == "SHT31":
             sub = "ADR to GND gives address 0x44"
+        elif key == "BAT":
+            sub = "all 3 cells at the same voltage before joining"
+        elif key == "PWR":
+            sub = "its USB-C port is only for the charger"
         return (ref, name.strip(), sub)
 
     def item_height(self, region, key):
@@ -249,7 +254,9 @@ class Drawing:
             top[net] = (tx, min(ys))
         # Net names at the top of each track
         for net, (tx, ty) in top.items():
+            # The white edge keeps a name readable where it crosses another wire.
             self.svg.append(f'<text transform="translate({tx + 4},{ty - 8}) rotate(-60)" font-size="10.5" fill="{COLOURS.get(net, "#495057")}" '
+                            f'stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" '
                             f'font-weight="bold">{esc(NET_TEXT.get(net, net))}</text>')
         return xs
 
@@ -459,19 +466,22 @@ def checklist(d):
             body.append(f'<text x="250" y="{y + i * line_h}" font-size="12">{esc(ch)}</text>')
         y += line_h * len(chunks) + 8
         body.append(f'<line x1="30" y1="{y - 12}" x2="{width - 30}" y2="{y - 12}" stroke="#e9ecef"/>')
-    height = y + 140
+    tips = [
+        "Before power: with a meter on beep mode, check that 3V3 and GND are not joined, and that 5 V and GND are not joined.",
+        "Desolder the 200 ohm resistor (marked 201) next to the diode on the DS3231 module before fitting a CR2032.",
+        "Before joining the 3 cells in parallel, charge each one fully or check they read within 0.05 V of each other. A lower cell gets a very large current from the others.",
+        "USB-C lead, base end: cut it and use only the 5 V and GND wires (check with a meter, colours differ). Tape off the data and CC wires.",
+        "The hub lead never goes into the IP5306 board's own USB-C port. That port is only for the charger.",
+        "Before plugging anything into the I2C plug, check the \"I2C 3V3 5V\" pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).",
+        "First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board's own 0x23, 0x24, 0x26, 0x38 and 0x5D).",
+        "The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.",
+    ]
+    height = y + 20 + 20 * len(tips) + 20
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="{FONT}">',
          f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
          '<text x="30" y="40" font-size="22" font-weight="bold">Wiring checklist</text>',
          '<text x="30" y="62" font-size="12.5" fill="#495057">Join everything on one row together, and nothing else. The lid GND and base GND rows meet through the cables. Tick the box when the row is done and checked with a meter.</text>']
     s += body
-    tips = [
-        "Before power: with a meter on beep mode, check that 3V3 and GND are not joined, and that 5 V and GND are not joined.",
-        "Desolder the 200 ohm resistor (marked 201) next to the diode on the DS3231 module before fitting a CR2032.",
-        "Before plugging anything into the I2C plug, check the \"I2C 3V3 5V\" pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).",
-        "First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board's own 0x23, 0x24, 0x26, 0x38 and 0x5D).",
-        "The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.",
-    ]
     for i, t in enumerate(tips):
         s.append(f'<text x="30" y="{y + 20 + i * 20}" font-size="12" fill="#343a40">- {esc(t)}</text>')
     s.append("</svg>")

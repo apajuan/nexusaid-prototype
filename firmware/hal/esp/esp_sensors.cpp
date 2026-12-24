@@ -20,7 +20,7 @@ bool Sht31::read(float& c, float& rh) {
   if (!dev_.attached() && !dev_.attach(*bus_, addr_)) return false;
   const uint8_t cmd[2] = {0x24, 0x00};
   if (!dev_.write(cmd, 2)) return false;
-  vTaskDelay(pdMS_TO_TICKS(16));
+  vTaskDelay(pdMS_TO_TICKS(20));  // a delay can end up to one tick early
   uint8_t d[6];
   if (!dev_.read(d, 6)) return false;
   if (sht_crc8(d, 2) != d[2] || sht_crc8(d + 3, 2) != d[5]) return false;  // corrupted on the cable

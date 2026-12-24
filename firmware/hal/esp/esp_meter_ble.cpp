@@ -24,8 +24,12 @@ constexpr uint16_t kSvcGlucose = 0x1808;
 constexpr uint16_t kChrMeas = 0x2A18, kChrCtx = 0x2A34, kChrFeat = 0x2A51, kChrRacp = 0x2A52;
 constexpr uint16_t kDscCccd = 0x2902;
 constexpr int kPairScanMs = 30000;
-constexpr int kOpTimeoutMs = 45000;   // a whole sync must finish in this time
+constexpr int kOpTimeoutMs = 45000;   // longest silence from the meter during a sync
 constexpr int kConnTimeoutMs = 8000;
+constexpr int kPollBudgetMs = 15;     // work done per poll() before the screen gets its turn
+constexpr int kScanRetryMs = 2000;
+constexpr int kReconnectOkMs = 10000;   // the meter keeps advertising for a while after a sync
+constexpr int kReconnectFailMs = 3000;
 
 int64_t now_us() { return esp_timer_get_time(); }
 
@@ -33,12 +37,6 @@ std::string addr_text(const uint8_t v[6]) {
   char b[18];
   snprintf(b, sizeof b, "%02X:%02X:%02X:%02X:%02X:%02X", v[5], v[4], v[3], v[2], v[1], v[0]);
   return b;
-}
-
-std::vector<uint8_t> mbuf_bytes(const os_mbuf* om) {
-  std::vector<uint8_t> v(OS_MBUF_PKTLEN(om));
-  if (!v.empty()) os_mbuf_copydata(om, 0, static_cast<int>(v.size()), v.data());
-  return v;
 }
 
 int gap_cb(ble_gap_event* e, void*) { return g_self ? g_self->on_gap_event(e) : 0; }
@@ -82,6 +80,27 @@ bool BleMeter::bonded() const {
   return ble_store_util_bonded_peers(peers, &n, 4) == 0 && n > 0;
 }
 
+// The host task checks adverts against this copy, so it never reads NVS.
+void BleMeter::refresh_known() {
+  int n = 0;
+  ble_addr_t peers[4];
+  if (ble_store_util_bonded_peers(peers, &n, 4) != 0) n = 0;
+  std::lock_guard<std::mutex> l(mu_);
+  known_.clear();
+  for (int i = 0; i < n; ++i) {
+    std::array<uint8_t, 6> a;
+    memcpy(a.data(), peers[i].val, 6);
+    known_.push_back(a);
+  }
+}
+
+bool BleMeter::is_known(const uint8_t addr[6]) {
+  std::lock_guard<std::mutex> l(mu_);
+  for (const auto& k : known_)
+    if (memcmp(k.data(), addr, 6) == 0) return true;
+  return false;
+}
+
 void BleMeter::post(std::function<void()> f) {
   std::lock_guard<std::mutex> l(mu_);
   q_.push_back(std::move(f));
@@ -95,6 +114,7 @@ void BleMeter::on_sync() {
   synced_ = true;
   ble_hs_util_ensure_addr(0);
   ble_hs_id_infer_auto(0, &own_addr_type_);
+  refresh_known();
   bool b = bonded();
   if (ev_.bonded) ev_.bonded(b);
   if (b) {
@@ -110,6 +130,8 @@ void BleMeter::on_reset(int reason) {
   synced_ = false;
   conn_ = 0xFFFF;
   mode_ = Mode::Idle;
+  phase_ = Phase::None;
+  pairing_ = false;
   set_state(MeterState::Error, "Bluetooth restarted");
 }
 
@@ -120,11 +142,12 @@ void BleMeter::start_scan(int ms, bool active) {
   ble_gap_disc_cancel();
   ble_gap_disc_params p = {};
   p.passive = active ? 0 : 1;
-  p.filter_duplicates = active ? 1 : 0;  // background: see every advert, the meter's is short
+  p.filter_duplicates = 0;  // see every advert: the name and 0x1808 may come in different ones
   // Background scan uses a 25 % duty cycle to save power; the meter
   // advertises for tens of seconds after a test, so it is still caught.
   p.itvl = active ? 0x0060 : 0x0640;  // 60 ms / 1 s  (units of 0.625 ms)
   p.window = active ? 0x0050 : 0x0190; // 50 ms / 250 ms
+  active_scan_ = active;
   int rc = ble_gap_disc(own_addr_type_, ms > 0 ? ms : BLE_HS_FOREVER, &p, gap_cb, nullptr);
   if (rc != 0) ESP_LOGW(TAG, "scan start rc=%d", rc);
 }
@@ -134,12 +157,17 @@ void BleMeter::stop_scan() { ble_gap_disc_cancel(); }
 void BleMeter::start_background_scan() {
   if (!synced_ || !bonded()) return;
   mode_ = Mode::BackgroundScan;
+  next_scan_try_us_ = now_us() + static_cast<int64_t>(kScanRetryMs) * 1000;
   start_scan(0, false);
 }
 
 void BleMeter::pair_scan() {
   if (!synced_) {
     set_state(MeterState::Error, "Bluetooth not ready");
+    return;
+  }
+  if (busy()) {
+    set_state(MeterState::Error, "Busy with the meter, try again in a few seconds");
     return;
   }
   seen_.clear();
@@ -151,7 +179,7 @@ void BleMeter::pair_scan() {
 }
 
 void BleMeter::selftest_scan(int seconds) {
-  if (!synced_) return;
+  if (!synced_ || busy()) return;
   seen_.clear();
   mode_ = Mode::SelfTestScan;
   scan_until_us_ = now_us() + static_cast<int64_t>(seconds) * 1000000;
@@ -160,7 +188,9 @@ void BleMeter::selftest_scan(int seconds) {
 
 void BleMeter::pair_cancel() {
   pairing_ = false;
+  phase_ = Phase::None;
   stop_scan();
+  if (mode_ == Mode::Connecting) ble_gap_conn_cancel();
   if (conn_ != 0xFFFF) ble_gap_terminate(conn_, BLE_ERR_REM_USER_CONN_TERM);
   mode_ = Mode::Idle;
   set_state(bonded() ? MeterState::Waiting : MeterState::NotPaired);
@@ -184,7 +214,8 @@ void BleMeter::connect_to(const uint8_t type, const uint8_t val[6]) {
   a.type = type;
   memcpy(a.val, val, 6);
   mode_ = Mode::Connecting;
-  op_deadline_us_ = now_us() + static_cast<int64_t>(kConnTimeoutMs) * 1000;
+  // NimBLE reports its own time-out first; this one only catches a lost event.
+  op_deadline_us_ = now_us() + static_cast<int64_t>(kConnTimeoutMs + 2000) * 1000;
   int rc = ble_gap_connect(own_addr_type_, &a, kConnTimeoutMs, nullptr, gap_cb, nullptr);
   if (rc != 0) {
     ESP_LOGW(TAG, "connect rc=%d", rc);
@@ -204,9 +235,13 @@ void BleMeter::passkey(uint32_t pin) {
 
 void BleMeter::forget() {
   stop_scan();
+  if (mode_ == Mode::Connecting) ble_gap_conn_cancel();
   if (conn_ != 0xFFFF) ble_gap_terminate(conn_, BLE_ERR_REM_USER_CONN_TERM);
   ble_store_clear();
+  refresh_known();
   mode_ = Mode::Idle;
+  phase_ = Phase::None;
+  pairing_ = false;
   if (ev_.bonded) ev_.bonded(false);
   set_state(MeterState::NotPaired);
 }
@@ -217,40 +252,51 @@ int BleMeter::on_gap_event(void* evp) {
   ble_gap_event* e = static_cast<ble_gap_event*>(evp);
   switch (e->type) {
     case BLE_GAP_EVENT_DISC: {
-      ble_hs_adv_fields f;
-      if (ble_hs_adv_parse_fields(&f, e->disc.data, e->disc.length_data) != 0) return 0;
+      const bool active = active_scan_;
+      const bool known = is_known(e->disc.addr.val);
+      if (!active && !known) return 0;  // quiet scan: only our own meter matters
+      ble_hs_adv_fields f = {};
+      const bool parsed = ble_hs_adv_parse_fields(&f, e->disc.data, e->disc.length_data) == 0;
+      if (active && !parsed) return 0;
       bool glucose = false;
-      for (int i = 0; i < f.num_uuids16; ++i)
-        if (ble_uuid_u16(&f.uuids16[i].u) == kSvcGlucose) glucose = true;
-      std::string name(reinterpret_cast<const char*>(f.name ? f.name : reinterpret_cast<const uint8_t*>("")), f.name_len);
+      std::string name;
+      if (parsed) {
+        for (int i = 0; i < f.num_uuids16; ++i)
+          if (ble_uuid_u16(&f.uuids16[i].u) == kSvcGlucose) glucose = true;
+        if (f.name && f.name_len) name.assign(reinterpret_cast<const char*>(f.name), f.name_len);
+      }
       // Roche Accu-Chek meters (the Instant, Guide) advertise as "meter+<serial>"
       // and may leave 0x1808 out of the advert, so they are let in by name.
       // Sources: Tidepool uploader bluetoothLEDriver.js, xDrip+/Juggluco notes.
-      if (!glucose && name.rfind("meter+", 0) != 0 && name.rfind("Contour", 0) != 0) return 0;
+      const bool meter = known || glucose || name.rfind("meter+", 0) == 0 || name.rfind("Contour", 0) == 0;
+      // A scan response may only add the name to a meter seen a moment ago.
+      const bool extra = e->disc.event_type == BLE_HCI_ADV_RPT_EVTYPE_SCAN_RSP && !name.empty();
+      if (!meter && !extra) return 0;
       Addr a;
       a.type = e->disc.addr.type;
       memcpy(a.val, e->disc.addr.val, 6);
+      a.name = name;
       int rssi = e->disc.rssi;
-      post([this, a, name, rssi] {
-        std::string t = addr_text(a.val);
+      post([this, a, meter, known, rssi] {
         if (mode_ == Mode::PairScan || mode_ == Mode::SelfTestScan) {
-          seen_[t] = a;
+          std::string t = addr_text(a.val);
+          auto it = seen_.find(t);
+          if (it == seen_.end()) {
+            if (!meter) return;
+            it = seen_.emplace(t, a).first;
+          } else if (!a.name.empty()) {
+            it->second.name = a.name;  // an advert without a name must not wipe it
+          }
+          const std::string& name = it->second.name;
           std::string shown = name.empty() ? std::string("Glucose meter") : name;
           if (name.rfind("meter+", 0) == 0) shown = "Accu-Chek, serial " + name.substr(6);
           if (ev_.found) ev_.found({shown, t, rssi});
-        } else if (mode_ == Mode::BackgroundScan) {
+        } else if (mode_ == Mode::BackgroundScan && known && now_us() >= next_connect_us_) {
           // Only a bonded meter is connected to. NimBLE checks this again:
           // encryption fails for a stranger, so a look-alike cannot inject readings.
-          ble_addr_t peers[4];
-          int n = 0;
-          ble_store_util_bonded_peers(peers, &n, 4);
-          for (int i = 0; i < n; ++i)
-            if (memcmp(peers[i].val, a.val, 6) == 0) {
-              stop_scan();
-              set_state(MeterState::Connecting);
-              connect_to(a.type, a.val);
-              return;
-            }
+          stop_scan();
+          set_state(MeterState::Connecting);
+          connect_to(a.type, a.val);
         }
       });
       return 0;
@@ -259,6 +305,7 @@ int BleMeter::on_gap_event(void* evp) {
       post([this] {
         if (mode_ == Mode::PairScan) {
           mode_ = Mode::Idle;
+          pairing_ = false;
           set_state(bonded() ? MeterState::Waiting : MeterState::NotPaired);
           start_background_scan();
         } else if (mode_ == Mode::SelfTestScan) {
@@ -273,6 +320,10 @@ int BleMeter::on_gap_event(void* evp) {
       int st = e->connect.status;
       uint16_t h = e->connect.conn_handle;
       post([this, st, h] {
+        if (mode_ != Mode::Connecting) {  // cancelled in the meantime
+          if (st == 0) ble_gap_terminate(h, BLE_ERR_REM_USER_CONN_TERM);
+          return;
+        }
         if (st != 0) {
           finish(false, "connection failed");
           return;
@@ -304,6 +355,7 @@ int BleMeter::on_gap_event(void* evp) {
         }
         if (pairing_) {
           pairing_ = false;
+          refresh_known();
           if (ev_.bonded) ev_.bonded(true);
         }
         after_encrypted();
@@ -319,10 +371,20 @@ int BleMeter::on_gap_event(void* evp) {
     }
     case BLE_GAP_EVENT_NOTIFY_RX: {
       uint16_t h = e->notify_rx.attr_handle;
-      std::vector<uint8_t> v = mbuf_bytes(e->notify_rx.om);
-      post([this, h, v] {
-        if (h == h_meas_) on_measurement(v.data(), v.size());
-        else if (h == h_racp_) on_racp(v.data(), v.size());
+      // Kept small and in one piece: a first sync can queue hundreds of these.
+      // The longest record is 17 bytes, the longest RACP answer fewer.
+      struct Packet {
+        uint8_t n;
+        uint8_t d[23];
+      } k = {};
+      const int len = OS_MBUF_PKTLEN(e->notify_rx.om);
+      if (len > static_cast<int>(sizeof k.d)) return 0;
+      k.n = static_cast<uint8_t>(len);
+      os_mbuf_copydata(e->notify_rx.om, 0, len, k.d);
+      post([this, h, k] {
+        op_deadline_us_ = now_us() + static_cast<int64_t>(kOpTimeoutMs) * 1000;  // the meter is alive
+        if (h == h_meas_) on_measurement(k.d, k.n);
+        else if (h == h_racp_) on_racp(k.d, k.n);
         // 0x2A34 context records are not used: carbs and meal tags are not
         // part of this project.
       });
@@ -330,16 +392,17 @@ int BleMeter::on_gap_event(void* evp) {
     }
     case BLE_GAP_EVENT_DISCONNECT: {
       int reason = e->disconnect.reason;
-      post([this, reason] {
+      uint16_t gone = e->disconnect.conn.conn_handle;
+      post([this, reason, gone] {
+        if (gone != conn_) return;
         bool was_syncing = mode_ == Mode::Syncing || mode_ == Mode::Discovering || mode_ == Mode::Securing;
         conn_ = 0xFFFF;
         if (was_syncing) {
           char b[48];
           snprintf(b, sizeof b, "meter disconnected (0x%X)", reason);
           finish(false, b);
-        } else {
-          mode_ = Mode::Idle;
-          start_background_scan();
+        } else if (mode_ == Mode::Idle || mode_ == Mode::BackgroundScan) {
+          start_background_scan();  // a pairing scan that is running is left alone
         }
       });
       return 0;
@@ -515,7 +578,11 @@ void BleMeter::on_racp(const uint8_t* p, size_t n) {
   const bool fine = r.code == racp::kSuccess || r.code == racp::kNoRecords;
   if (phase_ == Phase::ProbeLast) {
     if (!fine) {
-      finish(false, "meter said no to the last-record request");
+      // This meter cannot report "last record only". Skip the check for a
+      // cleared memory and ask for the new records directly.
+      ESP_LOGI(TAG, "meter refused the last-record request (code %d)", r.code);
+      phase_ = Phase::Fetch;
+      racp_write(racp::request_from(last_seq_ ? last_seq_ + 1 : 0));
       return;
     }
     if (!newest_seen_ && last_seq_ > 0) {
@@ -524,7 +591,7 @@ void BleMeter::on_racp(const uint8_t* p, size_t n) {
       last_seq_ = 0;
     } else if (newest_seen_ && newest_ < last_seq_) {
       if (ev_.meter_reset) ev_.meter_reset(newest_);
-      last_seq_ = newest_ > 0 ? newest_ - 1 : 0;
+      last_seq_ = 0;  // ask for all of it; the hub drops what it already has
     }
     if (!newest_seen_ || newest_ <= last_seq_) {
       finish(true, "");  // nothing new
@@ -551,7 +618,9 @@ void BleMeter::on_racp(const uint8_t* p, size_t n) {
 void BleMeter::finish(bool ok, const std::string& detail) {
   const bool was_sync = phase_ != Phase::None || mode_ == Mode::Syncing || mode_ == Mode::Discovering;
   phase_ = Phase::None;
+  if (mode_ == Mode::Connecting) ble_gap_conn_cancel();  // no effect if it already ended
   if (conn_ != 0xFFFF) ble_gap_terminate(conn_, BLE_ERR_REM_USER_CONN_TERM);
+  next_connect_us_ = now_us() + static_cast<int64_t>(ok ? kReconnectOkMs : kReconnectFailMs) * 1000;
   if (was_sync && ev_.sync_done) ev_.sync_done(got_, ok, detail);
   got_ = 0;
   mode_ = Mode::Idle;
@@ -564,22 +633,35 @@ void BleMeter::finish(bool ok, const std::string& detail) {
 // ------------------------------------------------------------------ main task
 
 void BleMeter::poll() {
-  std::deque<std::function<void()>> work;
-  {
-    std::lock_guard<std::mutex> l(mu_);
-    work.swap(q_);
-  }
-  for (auto& f : work) f();
+  const int64_t stop = now_us() + static_cast<int64_t>(kPollBudgetMs) * 1000;
+  bool empty = false;
+  do {
+    std::function<void()> f;
+    {
+      std::lock_guard<std::mutex> l(mu_);
+      if (q_.empty()) {
+        empty = true;
+        break;
+      }
+      f = std::move(q_.front());
+      q_.pop_front();
+    }
+    f();
+  } while (now_us() < stop);
   const int64_t t = now_us();
-  if ((mode_ == Mode::Connecting || mode_ == Mode::Securing || mode_ == Mode::Discovering || mode_ == Mode::Syncing) &&
-      op_deadline_us_ && t > op_deadline_us_) {
+  // While work is still waiting here the meter is not the slow one.
+  if (empty && busy() && op_deadline_us_ && t > op_deadline_us_) {
     op_deadline_us_ = 0;
     finish(false, "meter stopped answering");
   }
   if ((mode_ == Mode::PairScan || mode_ == Mode::SelfTestScan) && t > scan_until_us_ + 2000000) {
     // DISC_COMPLETE should have come; recover if it did not.
     mode_ = Mode::Idle;
+    pairing_ = false;
     set_state(bonded() ? MeterState::Waiting : MeterState::NotPaired);
     start_background_scan();
   }
+  // A quiet scan that did not start (radio busy) or stopped is started again.
+  if (mode_ == Mode::BackgroundScan && synced_ && t > next_scan_try_us_ && !ble_gap_disc_active())
+    start_background_scan();
 }

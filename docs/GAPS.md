@@ -108,7 +108,7 @@ that one file.
   early, stretch the 10 s undo, or make an old reading look new.
 - **Tests.** U5b, U11 and U11b; scenario `gaps.txt`, part 6.
 
-## Decisions Apa made (15 and 20 Dec 2026)
+## Decisions Apa made (15, 20 and 24 Dec 2026)
 
 | # | Item | What the firmware does |
 | --- | --- | --- |
@@ -122,6 +122,7 @@ that one file.
 | 9 | Alarm buzzer | Passive piezo on GPIO6 (Sensor AD plug) through a 2N5551, three tones from LEDC (high 3100 Hz, medium 2700 Hz, low 2200 Hz). |
 | 10 | Missed dose sound (gap 1, 20 Dec) | Beep every 10 s for the first 5 min, then a 15 s alarm every 30 min until the next dose window opens. |
 | 11 | Midnight (gap 2, 20 Dec) | Circular windows kept. The last dose's 30 min reminders stop at midnight; banner and missed mark stay. |
+| 12 | Low reading with an old time on it (24 Dec) | If the newest reading is low, it alarms even when the meter dates it more than 2 hours ago, because the meter's clock may be wrong. A high reading with an old time only gives a notice. |
 
 The testing plan text (section 2.3 and AS1) still needs rewriting by the
 group. That is paper work, not firmware.
@@ -130,10 +131,10 @@ group. That is paper work, not firmware.
 
 These were not asked for. Each one closes a hole found while writing tests.
 
-1. **A reading that is already old when it arrives gives no alarm.** If the
-   meter was out of range for 3 hours and then sends a 3 hour old low
-   reading, the hub shows it and logs it, but does not raise a low alarm for
-   something long past. It shows a notice instead.
+1. **A high reading that is already old when it arrives gives no alarm**,
+   only a notice. Lows do alarm since v0.2.9 (decision 12). While the meter
+   is still sending its history the hub waits for the last record, so old
+   lows further back in the list stay quiet.
 2. **Control readings taken before test mode was switched on never alarm**,
    even if they arrive after.
 3. **Test mode turns itself off after 60 min**, so it cannot be left on by

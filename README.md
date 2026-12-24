@@ -6,8 +6,10 @@ collects glucose readings from an Accu-Chek Instant over Bluetooth, keeps the
 insulin dose schedule, watches the insulin pocket temperature and sounds
 alarms.
 
-Version 0.1.1. Built and tested without the hardware; `docs/BENCH_DAY.md`
-lists what to check when the parts arrive.
+Version 0.2.9. The screen, touch and menus run on the real board (v0.2.x).
+Sensors, buzzer, battery parts and the meter have not been tried on it yet;
+`docs/BENCH_DAY.md` lists what to check. `docs/RECHECK_v0.2.8.md` lists the
+problems found in the full recheck of 24 Dec 2026.
 
 ## What is where
 
@@ -87,16 +89,16 @@ The same firmware also builds with plain ESP-IDF 6.1.1:
 cd firmware && idf.py set-target esp32s3 && idf.py build
 ```
 
-## Test results at version 0.1.1
+## Test results at version 0.2.9
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 46 test cases, 38,891 checks, all pass (also under AddressSanitizer) |
-| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens) | 173 checks, all pass |
-| Hub firmware | builds, 1.70 MB, 59% of the app partition free |
-| Fake meter firmware | builds, 0.48 MB |
+| Unit tests | 52 test cases, 38,944 checks, all pass (also under AddressSanitizer) |
+| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck) | 243 checks, all pass |
+| Hub firmware | builds, 1.78 MB, 58% of the app partition free |
 | Log tool | 8 tests pass |
-| Wiring checks | 183 pass; 26 planted wiring mistakes are all caught |
+| Wiring checks | 145 pass |
+| Virtual bench (real drivers on the wiring) | 41 pass; 21 of 21 planted wiring mistakes are caught |
 | Circuit simulations | 42 pass; see `hardware/spice/RESULTS.md` |
 
 ## Documents
@@ -104,6 +106,7 @@ cd firmware && idf.py set-target esp32s3 && idf.py build
 - `docs/GAPS.md`: the six gaps, Apa's decisions, extra choices, wiring changes.
 - `docs/PINMAP.md` and `docs/WIRING.md`: written from `hardware/design.toml`.
 - `docs/FLASHING.md`: flashing on Arch Linux, or from the browser.
+- `docs/RECHECK_v0.2.8.md`: what the full recheck found and fixed.
 - `docs/BENCH_DAY.md`: what to do when the parts arrive.
 - `hardware/spice/RESULTS.md`: circuit simulation results and the estimates used.
 

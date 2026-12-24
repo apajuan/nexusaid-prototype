@@ -241,6 +241,12 @@ void dialogs_refresh() {
     open_passkey_pad();
     return;
   }
+  // Pairing ended while the pad was open (the meter gave up or was switched
+  // off): go back to the list, which says what happened.
+  if (S.kind == Dlg::Passkey && h.meter_state() != MeterState::NeedPasskey) {
+    open_pair_list();
+    return;
+  }
   switch (S.kind) {
     case Dlg::Record: {
       set_text(S.rec_time, "Saved as " + full_time(h.now()) + ".");

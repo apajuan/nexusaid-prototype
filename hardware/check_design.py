@@ -441,9 +441,12 @@ def write_docs(d, fw, out_dir):
           "- Piezo driver: GPIO6 (Sensor AD plug) -> 1k -> 2N5551 base, 10k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. "
           "A magnetic buzzer would need a 1N4148 across it instead of the 1k.",
           "- The DS3231 module (ZS-042) has a 200 ohm resistor and diode that try to charge the coin cell. At 3.3 V no current flows into the cell "
-          "(see hardware/results), but removing that resistor is still the safe choice with a non-rechargeable CR2032.",
+          "(see hardware/spice/RESULTS.md), but removing that resistor is still the safe choice with a non-rechargeable CR2032.",
           "- microSD: use the board's own TF slot. No SD breakout.",
           "- The I2C plug's VCC is chosen by the \"I2C 3V3 5V\" pads on the board. It must be on 3V3.",
+          "- Join the 3 cells in parallel only when they read within 0.05 V of each other.",
+          "- USB-C lead: the lid end plugs into the port marked USB. The base end is cut, and only its 5 V and GND wires are used. "
+          "It never goes into the IP5306 board's own USB-C port, which is only for the charger.",
           "- The switch is on the 5 V side: the battery keeps charging while the kit is switched off.", ""]
     with open(os.path.join(out_dir, "WIRING.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(w))

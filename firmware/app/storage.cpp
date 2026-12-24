@@ -1,5 +1,6 @@
 #include "storage.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <sstream>
 
@@ -10,6 +11,7 @@ namespace {
 const char* kSync = "sync.txt";
 const char* kSdLog = "events.csv";
 const char* kSdId = "nexusaid_id.txt";
+constexpr long kReadPiece = 16 * 1024;
 std::string header_line() { return std::string(eventlog::kHeader) + "\n"; }
 }  // namespace
 
@@ -179,6 +181,7 @@ void LogStore::sync_to_sd() {
       }
       sync_off_ += static_cast<long>(chunk.size());
       save_sync();
+      busy();
       continue;
     }
     if (sync_k_ == 0) break;
@@ -208,26 +211,48 @@ long LogStore::pending_bytes() {
   return t < 0 ? 0 : t;
 }
 
-std::string LogStore::read_all_internal() {
-  std::string all;
+void LogStore::for_each_line(const std::function<void(const std::string&)>& fn) {
   for (int k = cfg::kLogKeepArchives; k >= 0; --k) {
-    std::string part;
-    if (in_.read(archive_name(k), part)) {
-      // Drop a cut-off tail so it cannot glue onto the next file's first line.
-      size_t end = part.rfind('\n');
-      if (end == std::string::npos) continue;
-      part.resize(end + 1);
-      all += part;
+    const std::string name = archive_name(k);
+    const long size = in_.size(name);
+    std::string line;  // carries a line across two pieces
+    for (long off = 0; off < size;) {
+      std::string piece;
+      if (!in_.read(name, piece, off, kReadPiece) || piece.empty()) break;
+      off += static_cast<long>(piece.size());
+      size_t start = 0;
+      for (size_t nl; (nl = piece.find('\n', start)) != std::string::npos; start = nl + 1) {
+        line.append(piece, start, nl - start);
+        fn(line);
+        line.clear();
+      }
+      line.append(piece, start, std::string::npos);
+      busy();
     }
+    // What is left in `line` has no newline: a power cut may have shortened
+    // it, so it is dropped (R5.4).
   }
-  return all;
 }
 
 std::vector<std::string> LogStore::tail(int n) {
-  std::vector<std::string> lines = eventlog::complete_lines(read_all_internal());
   std::vector<std::string> out;
-  for (size_t i = lines.size() > static_cast<size_t>(n) ? lines.size() - n : 0; i < lines.size(); ++i)
-    out.push_back(lines[i]);
+  for (int k = 0; k <= cfg::kLogKeepArchives && static_cast<int>(out.size()) < n; ++k) {
+    const size_t need = static_cast<size_t>(n) - out.size();
+    const std::string name = archive_name(k);
+    long pos = in_.size(name);
+    std::string buf;
+    // One newline more than needed, so the first line kept is a whole one.
+    while (pos > 0 && static_cast<size_t>(std::count(buf.begin(), buf.end(), '\n')) <= need) {
+      const long step = std::min(pos, 8 * 1024L);
+      std::string piece;
+      if (!in_.read(name, piece, pos - step, step)) break;
+      pos -= step;
+      buf.insert(0, piece);
+    }
+    std::vector<std::string> lines = eventlog::complete_lines(buf);
+    const size_t skip = lines.size() > need ? lines.size() - need : 0;
+    out.insert(out.begin(), lines.begin() + static_cast<long>(skip), lines.end());
+  }
   return out;
 }
 
@@ -236,17 +261,23 @@ bool LogStore::export_to_sd(const std::string& name, std::string& msg) {
     msg = "No SD card. Put a card in and try again.";
     return false;
   }
-  std::string body = header_line();
-  for (const auto& l : eventlog::complete_lines(read_all_internal()))
-    if (l != eventlog::kHeader) body += l + "\n";
   sd_->remove(name);
-  // Write in pieces so a big log does not need a second copy in memory.
-  const size_t step = 8192;
-  for (size_t i = 0; i < body.size(); i += step) {
-    if (!sd_->append(name, body.substr(i, step), i + step >= body.size())) {
-      msg = "Could not write to the SD card.";
-      return false;
+  // Copy in pieces, so a big log never has to fit in memory.
+  std::string out = header_line();
+  bool ok = true;
+  for_each_line([&](const std::string& l) {
+    if (!ok || l == eventlog::kHeader) return;
+    out += l;
+    out += '\n';
+    if (out.size() >= static_cast<size_t>(kReadPiece)) {
+      ok = sd_->append(name, out, false);
+      out.clear();
     }
+  });
+  if (ok) ok = sd_->append(name, out, true);  // the last piece, also when empty, flushes the file
+  if (!ok) {
+    msg = "Could not write to the SD card.";
+    return false;
   }
   msg = "Saved " + name + " to the SD card.";
   return true;

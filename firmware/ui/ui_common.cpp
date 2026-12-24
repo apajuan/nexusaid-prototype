@@ -89,7 +89,7 @@ lv_obj_t* chip(lv_obj_t* parent) {
 
 void chip_set(lv_obj_t* c, const std::string& text, Tone t) {
   uint32_t k = tone_color(t);
-  lv_obj_set_style_bg_color(c, lv_color_hex(k), 0);
+  set_bg(c, k);
   lv_obj_t* l = lv_obj_get_child(c, 0);
   set_text(l, text);
   set_color(l, k);
@@ -109,8 +109,38 @@ lv_obj_t* button(lv_obj_t* parent, const char* text, int w, int h, bool primary,
 }
 
 void button_set_primary(lv_obj_t* b, bool on) {
-  lv_obj_set_style_bg_color(b, lv_color_hex(on ? col::kAccent : col::kCard2), 0);
+  const uint32_t want = on ? col::kAccent : col::kCard2;
+  lv_style_value_t v;
+  if (lv_obj_get_local_style_prop(b, LV_STYLE_BG_COLOR, &v, 0) == LV_STYLE_RES_FOUND &&
+      lv_color_eq(v.color, lv_color_hex(want)))
+    return;  // compared with the normal state, also while a finger holds the button
+  lv_obj_set_style_bg_color(b, lv_color_hex(want), 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(on ? 0x009E63 : col::kLine), LV_STATE_PRESSED);
+}
+
+void set_bg(lv_obj_t* o, uint32_t c) {
+  lv_style_value_t v;
+  if (lv_obj_get_local_style_prop(o, LV_STYLE_BG_COLOR, &v, 0) == LV_STYLE_RES_FOUND &&
+      lv_color_eq(v.color, lv_color_hex(c)))
+    return;
+  lv_obj_set_style_bg_color(o, lv_color_hex(c), 0);
+}
+
+void align(lv_obj_t* o, lv_align_t al, int x, int y) {
+  if (lv_obj_get_style_align(o, LV_PART_MAIN) != al) lv_obj_set_style_align(o, al, 0);
+  lv_obj_set_pos(o, x, y);  // LVGL itself skips this if nothing changed
+}
+
+void align_beside(lv_obj_t* o, lv_obj_t* base, lv_align_t al, int x, int y) {
+  lv_obj_update_layout(o);
+  lv_area_t a, b;
+  lv_obj_get_coords(o, &a);
+  lv_obj_get_coords(base, &b);
+  const int left = al == LV_ALIGN_OUT_LEFT_MID ? b.x1 - lv_obj_get_width(o) : b.x1 + lv_obj_get_width(base);
+  const int top = al == LV_ALIGN_OUT_RIGHT_BOTTOM ? b.y1 + lv_obj_get_height(base) - lv_obj_get_height(o)
+                                                  : b.y1 + lv_obj_get_height(base) / 2 - lv_obj_get_height(o) / 2;
+  if (a.x1 == left + x && a.y1 == top + y) return;
+  lv_obj_align_to(o, base, al, x, y);
 }
 
 void button_set_text(lv_obj_t* b, const std::string& text) { set_text(lv_obj_get_child(b, 0), text); }
@@ -127,6 +157,10 @@ lv_obj_t* lamp(lv_obj_t* parent, int size) {
 }
 
 void lamp_set(lv_obj_t* l, uint32_t c, bool filled) {
+  // User data holds what the lamp shows now (24-bit colour, filled, set).
+  const uintptr_t state = (static_cast<uintptr_t>(c) & 0xFFFFFF) | (filled ? 1u << 24 : 0) | (1u << 25);
+  if (reinterpret_cast<uintptr_t>(lv_obj_get_user_data(l)) == state) return;
+  lv_obj_set_user_data(l, reinterpret_cast<void*>(state));
   lv_obj_set_style_border_color(l, lv_color_hex(c), 0);
   lv_obj_set_style_bg_color(l, lv_color_hex(c), 0);
   lv_obj_set_style_bg_opa(l, filled ? LV_OPA_COVER : LV_OPA_TRANSP, 0);

@@ -47,7 +47,8 @@ TEST_CASE("U15 log writer survives a cut-off last line") {
   LogStore s2(flash, nullptr);
   REQUIRE(s2.begin(1));
   REQUIRE(s2.append("2026-12-15 07:06:00,INJECTION,tap,dose=2026-12-15 07:00\n"));
-  auto lines = eventlog::complete_lines(s2.read_all_internal());
+  std::vector<std::string> lines;
+  s2.for_each_line([&](const std::string& l) { lines.push_back(l); });
   int good = 0, bad = 0;
   for (auto& l : lines) {
     eventlog::ParsedLine p;
@@ -151,6 +152,44 @@ TEST_CASE("U16c rotation keeps the card copy whole") {
   }
   CHECK(ok == 1);
   CHECK(expect == n);
+}
+
+TEST_CASE("U16d a full log (4 MB) is read in small pieces: boot, tail and export") {
+  Rig r("2026-12-15 06:05:00");
+  r.glucose(1, 120);
+  // Three months of lines, as three old files and a nearly full current one.
+  std::string file = std::string(eventlog::kHeader) + "\n";
+  int per_file = 0;
+  while (file.size() < 1000 * 1000) {
+    file += "2026-12-01 00:00:00,TEMP,20.0,C,rh=50.0\n";
+    ++per_file;
+  }
+  const std::string first = r.flash.files["events.csv"];
+  r.flash.files["events.3.csv"] = first;
+  r.flash.files["events.2.csv"] = file;
+  r.flash.files["events.1.csv"] = file;
+  r.flash.files["events.csv"] = file + "2026-12-15 06:04:00,GLUCOSE,blood,131,mg/dL,seq=2,meter_time=2026-12-15 06:03:00\n";
+  r.flash.biggest_read = 0;
+  r.reboot();
+  CHECK(r.hub.readings().size() == 2);
+  CHECK(r.hub.last_seq() == 2);
+  // Tail: newest last, across a file edge when asked for more than one file holds.
+  auto t = r.store.tail(3);
+  REQUIRE(t.size() == 3);
+  CHECK(t[2].find("2026-12-15") == 0);  // written after the reboot
+  auto all = r.store.tail(per_file + 10);
+  CHECK(all.size() == static_cast<size_t>(per_file + 10));
+  int beats = 0;
+  r.store.set_busy_hook([&] { ++beats; });
+  std::string msg;
+  REQUIRE(r.hub.export_log(msg));
+  CHECK(beats > 100);  // the watchdog is fed all along
+  const std::string& out = r.sd.files["nexusaid_log_2026-12-15.csv"];
+  size_t n = 0;
+  for (size_t p = out.find(",TEMP,20.0"); p != std::string::npos; p = out.find(",TEMP,20.0", p + 1)) ++n;
+  CHECK(n == static_cast<size_t>(3 * per_file));
+  CHECK(out.find(eventlog::kHeader, 1) == std::string::npos);  // one header only
+  CHECK(r.flash.biggest_read <= 16 * 1024);
 }
 
 TEST_CASE("Export log copies everything to a dated file (R5.6)") {

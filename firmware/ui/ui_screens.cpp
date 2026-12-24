@@ -77,6 +77,15 @@ std::vector<TimePlot::Pt> glucose_points(const Hub& h, WallTime t0, WallTime t1,
   return pts;
 }
 
+// Changes when a plot of readings must be drawn again. The count alone is not
+// enough: it stays at 500 once the list is full.
+std::string readings_key(const Hub& h) {
+  const auto& r = h.readings();
+  std::string k = std::to_string(r.size());
+  if (!r.empty()) k += "/" + std::to_string(r.back().seq) + "/" + std::to_string(r.back().meter_time);
+  return k + ":" + std::to_string(h.settings().glucose_low) + ":" + std::to_string(h.settings().glucose_high);
+}
+
 // ------------------------------------------------------------------ Home
 
 struct Home : ScreenView {
@@ -236,8 +245,8 @@ struct Home : ScreenView {
       set_text(g_time, "No reading yet");
       set_text(g_delta, h.meter_bonded() ? "Test on the meter" : "Pair the meter in Settings");
     }
-    lv_obj_align_to(g_unit, g_num, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -18);
-    std::string key = std::to_string(h.readings().size()) + ":" + std::to_string(now / 600);
+    align_beside(g_unit, g_num, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -18);
+    std::string key = readings_key(h) + ":" + std::to_string(now / 600);
     if (key != plot_key && !lv_obj_has_flag(g_plot_box, LV_OBJ_FLAG_HIDDEN)) {
       plot_key = key;
       g_plot.set_range(now - kDay, now, 40, 350);
@@ -259,7 +268,7 @@ struct Home : ScreenView {
       set_color(t_num, col::kMuted);
       set_hidden(t_mark, true);
     }
-    lv_obj_align_to(t_unit, t_num, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -18);
+    align_beside(t_unit, t_num, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -18);
     chip_set(t_chip, temp_label_text(tl), ttone(tl));
 
     // Doses (teacher request, R4.1.3)
@@ -405,8 +414,7 @@ struct GlucoseScreen : ScreenView {
       plot.create(chart_card, 0, 34, 416, ch - 58, true);
       key.clear();
     }
-    std::string k = std::to_string(h.readings().size()) + ":" + std::to_string(now / 60) + ":" +
-                    std::to_string(s.glucose_low) + ":" + std::to_string(s.glucose_high);
+    std::string k = readings_key(h) + ":" + std::to_string(now / 60);
     if (k == key) return;
     key = k;
     set_text(count, std::to_string(h.readings().size()) + " saved");

@@ -19,12 +19,14 @@ namespace {
 const char* TAG = "display";
 
 esp_lcd_panel_handle_t g_panel = nullptr;
-SemaphoreHandle_t g_vsync = nullptr;
+SemaphoreHandle_t g_fb_free = nullptr;
+I2cBus* g_bus = nullptr;
 I2cDev g_gt;
 bool g_gt_ok = false;
 std::function<bool(bool)> g_gate;
 int g_raw_x = 0, g_raw_y = 0;
 bool g_raw_down = false;
+int g_gt_fails = 0;  // failed touch reads in a row
 Perf g_perf;
 int64_t g_render_t0 = 0;
 
@@ -64,9 +66,18 @@ bool gt911_begin(I2cBus& bus) {
   return false;
 }
 
+// Reads in a row that may fail before a held finger counts as lifted.
+// Without a limit, a loose I2C cable during a tap would leave the screen
+// "pressed" for good, and it would never go to sleep.
+constexpr int kMaxTouchFails = 5;
+
 bool gt911_read(int& x, int& y) {
   uint8_t st = 0;
-  if (!g_gt.reg16_read(0x814E, &st, 1)) return g_raw_down;  // keep the last state on a glitch
+  if (!g_gt.reg16_read(0x814E, &st, 1)) {
+    if (g_gt_fails < kMaxTouchFails) ++g_gt_fails;
+    return g_gt_fails < kMaxTouchFails && g_raw_down;  // keep the last state on a short glitch
+  }
+  g_gt_fails = 0;
   if (!(st & 0x80)) return g_raw_down;                         // no new data yet
   int n = st & 0x0F;
   bool down = false;
@@ -86,6 +97,13 @@ bool gt911_read(int& x, int& y) {
 void touch_read_cb(lv_indev_t*, lv_indev_data_t* data) {
   int x = g_raw_x, y = g_raw_y;
   const int64_t t0 = esp_timer_get_time();
+  if (!g_gt_ok) {  // not found at boot: look again every 3 s
+    static int64_t next = 0;
+    if (t0 >= next) {
+      next = t0 + 3000000;
+      g_gt_ok = g_bus && gt911_begin(*g_bus);
+    }
+  }
   bool down = g_gt_ok && gt911_read(x, y);
   g_perf.touch_us += static_cast<uint32_t>(esp_timer_get_time() - t0);
   if (down) {
@@ -108,19 +126,29 @@ void touch_read_cb(lv_indev_t*, lv_indev_data_t* data) {
 }
 
 // ---------------------------------------------------------------- panel
-bool IRAM_ATTR on_vsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void*) {
+// Runs when the driver has copied the last line of a frame out of PSRAM and
+// has picked the frame buffer for the next one. From here on the other buffer
+// is free to draw into.
+//
+// Do not use on_vsync for this. With bounce buffers the driver reads ahead of
+// the panel, so it picks the next buffer about two bounce buffers (40 lines)
+// before VSYNC. A frame handed over in that gap is not shown until the frame
+// after, but VSYNC would already say "done". LVGL then drew into the buffer
+// still on screen, which showed as flicker while scrolling (up to v0.2.7).
+bool IRAM_ATTR on_fb_complete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void*) {
   BaseType_t woken = pdFALSE;
-  xSemaphoreGiveFromISR(g_vsync, &woken);
+  xSemaphoreGiveFromISR(g_fb_free, &woken);
   return woken == pdTRUE;
 }
 
 void flush_cb(lv_display_t* disp, const lv_area_t*, uint8_t* px) {
   if (lv_display_flush_is_last(disp)) {
-    // Hand the finished frame buffer to the panel; it switches at the next
-    // VSYNC. Wait for that, so LVGL never draws into the buffer on screen.
-    xSemaphoreTake(g_vsync, 0);
+    // Hand over the finished frame buffer, then wait until the driver has
+    // really switched to it. The order matters: an event from before the
+    // hand-over says nothing about this frame, so it is thrown away after it.
     esp_lcd_panel_draw_bitmap(g_panel, 0, 0, board::kLcdWidth, board::kLcdHeight, px);
-    xSemaphoreTake(g_vsync, pdMS_TO_TICKS(100));
+    xSemaphoreTake(g_fb_free, 0);
+    xSemaphoreTake(g_fb_free, pdMS_TO_TICKS(100));
     ++g_perf.frames;
   }
   lv_display_flush_ready(disp);
@@ -135,6 +163,7 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
     detail += "CH422G expander not found (LCD and touch reset skipped). ";
     ESP_LOGW(TAG, "CH422G not found");
   }
+  g_bus = &bus;
   g_gt_ok = gt911_begin(bus);
   if (!g_gt_ok) detail += "GT911 touch not found. ";
 
@@ -203,9 +232,9 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
     detail += std::string("RGB panel failed: ") + esp_err_to_name(e);
     return false;
   }
-  g_vsync = xSemaphoreCreateBinary();
+  g_fb_free = xSemaphoreCreateBinary();
   esp_lcd_rgb_panel_event_callbacks_t cbs = {};
-  cbs.on_vsync = on_vsync;
+  cbs.on_frame_buf_complete = on_fb_complete;
   esp_lcd_rgb_panel_register_event_callbacks(g_panel, &cbs, nullptr);
   esp_lcd_panel_reset(g_panel);
   esp_lcd_panel_init(g_panel);

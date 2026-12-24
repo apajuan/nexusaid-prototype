@@ -90,7 +90,8 @@ const char* glucose_status_text(GlucoseStatus s);
 
 // The reading glucose alarms look at (R4.6.2, R4.4.6, decisions 1 and 2):
 // newest by sequence number among blood readings (control too in test mode),
-// under 2 h old by hub receive time, and not stale when it arrived.
+// under 2 h old by hub receive time. It may be stale_on_arrival; the caller
+// decides what that means (decision 12: lows alarm, highs do not).
 // Age uses the monotonic clock for readings from this boot, so a clock change
 // cannot hide or revive a reading (R4.6.7). Returns nullptr if none.
 const GlucoseReading* alarm_reading(const std::vector<GlucoseReading>& sorted_by_seq, WallTime now,

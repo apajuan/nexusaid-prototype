@@ -117,12 +117,12 @@ void build_status(lv_obj_t* scr) {
 
 void layout_status() {
   Frame& f = F();
-  lv_obj_align(f.batt_pct, LV_ALIGN_RIGHT_MID, 0, 0);
-  lv_obj_align_to(f.batt, f.batt_pct, LV_ALIGN_OUT_LEFT_MID, -8, 0);
-  lv_obj_align_to(f.sd, f.batt, LV_ALIGN_OUT_LEFT_MID, -22, 0);
-  lv_obj_align_to(f.bt, f.sd, LV_ALIGN_OUT_LEFT_MID, -22, 0);
-  lv_obj_align_to(f.testmode, f.bt, LV_ALIGN_OUT_LEFT_MID, -22, 0);
-  lv_obj_align_to(f.date, f.time, LV_ALIGN_OUT_RIGHT_MID, 16, 2);
+  align(f.batt_pct, LV_ALIGN_RIGHT_MID, 0, 0);
+  align_beside(f.batt, f.batt_pct, LV_ALIGN_OUT_LEFT_MID, -8, 0);
+  align_beside(f.sd, f.batt, LV_ALIGN_OUT_LEFT_MID, -22, 0);
+  align_beside(f.bt, f.sd, LV_ALIGN_OUT_LEFT_MID, -22, 0);
+  align_beside(f.testmode, f.bt, LV_ALIGN_OUT_LEFT_MID, -22, 0);
+  align_beside(f.date, f.time, LV_ALIGN_OUT_RIGHT_MID, 16, 2);
 }
 
 void build_banner(lv_obj_t* parent) {
@@ -164,6 +164,8 @@ void build_banner(lv_obj_t* parent) {
   lv_obj_align(f.ban_action, LV_ALIGN_RIGHT_MID, -12, 0);
   lv_obj_add_event_cb(f.ban_action, setup_cb, LV_EVENT_CLICKED, nullptr);
   f.ban_chev = label(f.banner, f_28(), col::kInfo, LV_SYMBOL_RIGHT);
+  // Only a setup notice can be pressed, so this colour shows for nothing else.
+  lv_obj_set_style_bg_color(f.banner, lv_color_hex(0x16344E), LV_STATE_PRESSED);
   lv_obj_add_event_cb(f.banner, [](lv_event_t*) {
     const auto& act = ctx().hub->alarms().active();
     if (g_setup_style == 2 && !act.empty() && is_setup(act.front())) show(Screen::Settings);
@@ -297,32 +299,31 @@ void refresh_banner() {
   if (!show_it) return;
   const ActiveAlarm& a = act.front();
   uint32_t c = level_color(a.c.level);
-  lv_obj_set_style_bg_color(f.ban_stripe, lv_color_hex(c), 0);
-  uint32_t bg = a.c.level == AlarmLevel::High     ? 0x3A1518
+  set_bg(f.ban_stripe, c);
+  const bool setup = is_setup(a);
+  uint32_t bg = setup                             ? 0x10263A
+                : a.c.level == AlarmLevel::High   ? 0x3A1518
                 : a.c.level == AlarmLevel::Medium ? 0x3A2A10
                 : a.c.level == AlarmLevel::Low    ? 0x122A3E
                                                   : 0x1F2A25;
-  lv_obj_set_style_bg_color(f.banner, lv_color_hex(bg), 0);
+  set_bg(f.banner, bg);
   set_text(f.ban_title, a.c.title);
   set_text(f.ban_detail, a.c.detail);
   // Setup notices: a gear and a "Set time" button (style 1 and 3), or a
   // "SETUP NEEDED" tag with a bell and a tappable banner (style 2).
-  const bool setup = is_setup(a);
   const int st = setup ? g_setup_style : 0;
   set_hidden(f.ban_icon, !setup);
   set_hidden(f.ban_tag, st != 2);
   set_hidden(f.ban_action, !(st == 1 || st == 3));
   set_hidden(f.ban_chev, st != 2);
   if (setup) {
-    lv_label_set_text(f.ban_icon, st == 2 ? LV_SYMBOL_BELL : LV_SYMBOL_SETTINGS);
-    lv_obj_align(f.ban_icon, LV_ALIGN_LEFT_MID, 24, 0);
-    lv_obj_set_style_bg_color(f.banner, lv_color_hex(0x10263A), 0);
+    set_text(f.ban_icon, st == 2 ? LV_SYMBOL_BELL : LV_SYMBOL_SETTINGS);
+    align(f.ban_icon, LV_ALIGN_LEFT_MID, 24, 0);
     lv_obj_set_pos(f.ban_tag, 70, 6);
     lv_obj_set_pos(f.ban_title, 70, st == 2 ? 26 : 10);
     lv_obj_set_pos(f.ban_detail, 70, st == 2 ? 52 : 44);
     if (st == 2) {
       lv_obj_add_flag(f.banner, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_set_style_bg_color(f.banner, lv_color_hex(0x16344E), LV_STATE_PRESSED);
     }
   } else {
     lv_obj_set_pos(f.ban_title, 24, 10);
@@ -343,18 +344,16 @@ void refresh_banner() {
   set_hidden(f.ban_quiet, quiet.empty());
   set_hidden(f.ban_record, !a.c.offer_record);
   // Right-to-left: [+N] [Silence | Quiet] [Record]
-  lv_obj_t* anchor = f.ban_more;
   int x = more > 0 ? -84 : -10;
   lv_obj_t* mid = any ? f.ban_silence : (!quiet.empty() ? f.ban_quiet : nullptr);
   if (mid) {
-    lv_obj_align(mid, LV_ALIGN_RIGHT_MID, x, 0);
+    align(mid, LV_ALIGN_RIGHT_MID, x, 0);
     lv_obj_update_layout(mid);
     x -= lv_obj_get_width(mid) + 10;
   }
-  (void)anchor;
-  if (a.c.offer_record) lv_obj_align(f.ban_record, LV_ALIGN_RIGHT_MID, x, 0);
+  if (a.c.offer_record) align(f.ban_record, LV_ALIGN_RIGHT_MID, x, 0);
   // The arrow sits left of the "+N" button, never on top of it.
-  if (st == 2) lv_obj_align(f.ban_chev, LV_ALIGN_RIGHT_MID, more > 0 ? -94 : -20, 0);
+  if (st == 2) align(f.ban_chev, LV_ALIGN_RIGHT_MID, more > 0 ? -94 : -20, 0);
   int right = -x + (a.c.offer_record ? 130 : 0);
   if (st == 1 || st == 3) right += 160;
   if (st == 2) right += 40;
@@ -372,8 +371,8 @@ void refresh_toast() {
   set_hidden(f.toast_undo, !t->undo);
   lv_obj_update_layout(f.toast);
   int y = kH - kNavH - (f.banner_on ? kBannerH : 0) - 64 - 12;
-  lv_obj_align(f.toast, LV_ALIGN_TOP_MID, 0, y);
-  lv_obj_move_foreground(f.toast);
+  align(f.toast, LV_ALIGN_TOP_MID, 0, y);
+  if (lv_obj_get_index(f.toast) != static_cast<int32_t>(lv_obj_get_child_count(f.scr)) - 1) lv_obj_move_foreground(f.toast);
 }
 
 }  // namespace
@@ -445,6 +444,9 @@ void init(Hub& hub, SelfTest& st) {
 void show(Screen s) {
   Frame& f = F();
   int i = static_cast<int>(s);
+  // Leaving the self-test in the middle of the backlight step must not leave
+  // the screen dark: alarms could not switch it on again.
+  if (s != Screen::SelfTest) ctx().hub->selftest_backlight(-1);
   for (int k = 0; k < 6; ++k) set_hidden(f.views[k]->root, k != i);
   for (int k = 0; k < 5; ++k) set_hidden(f.nav_mark[k], k != i);
   f.cur = s;

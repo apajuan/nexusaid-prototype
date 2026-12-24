@@ -135,6 +135,13 @@ void flush_cb(lv_display_t* d, const lv_area_t*, uint8_t*) {
   lv_display_flush_ready(d);
 }
 
+// Pixels LVGL marked for redrawing: the drawing cost on the real board.
+uint64_t g_inv_px = 0;
+void count_redraw(lv_event_t* e) {
+  const lv_area_t* a = static_cast<const lv_area_t*>(lv_event_get_param(e));
+  if (a) g_inv_px += static_cast<uint64_t>(lv_area_get_width(a)) * lv_area_get_height(a);
+}
+
 void touch_cb(lv_indev_t*, lv_indev_data_t* data) {
   bool pressed = S.rt && S.rt->touch_gate(S.mouse_down);
   data->point.x = S.mx;
@@ -291,9 +298,11 @@ std::string alarm_ids() {
 }
 
 int log_count(const std::string& needle) {
-  std::string all = S.rt->store().read_all_internal();
   int n = 0;
-  for (size_t p = all.find(needle); p != std::string::npos; p = all.find(needle, p + 1)) ++n;
+  S.rt->store().for_each_line([&](const std::string& l) {
+    const std::string line = l + "\n";  // a needle may end at the line end
+    for (size_t p = line.find(needle); p != std::string::npos; p = line.find(needle, p + 1)) ++n;
+  });
   return n;
 }
 
@@ -391,6 +400,11 @@ void exec_line(const std::string& line, int ln) {
     } else if (a == "unpair") {
       w.meter_bonded = false;
     }
+  } else if (cmd == "rtc") {  // rtc unplug | plug
+    is >> a;
+    w.rtc_present = a == "plug";
+  } else if (cmd == "press_cross") {  // tap the self-test cross exactly where it is drawn
+    check(click("selftest.cross"), "tap the cross", "no cross on the screen");
   } else if (cmd == "press") {
     is >> a;
     check(click(a), "press " + a, "no visible object with that name");
@@ -516,6 +530,27 @@ void exec_line(const std::string& line, int ln) {
       is >> b;
       int n = static_cast<int>(h.settings().schedule.active_slots().size());
       check(n == atoi(b.c_str()), "doses a day = " + b, std::to_string(n));
+    } else if (a == "idle_redraw") {  // expect idle_redraw N: at most N pixels redrawn in 2 s with nothing going on
+      is >> b;
+      advance(500);
+      lv_display_add_event_cb(lv_display_get_default(), count_redraw, LV_EVENT_INVALIDATE_AREA, nullptr);
+      g_inv_px = 0;
+      advance(2000);
+      const uint64_t px = g_inv_px;
+      lv_display_remove_event_cb_with_user_data(lv_display_get_default(), count_redraw, nullptr);
+      check(px <= static_cast<uint64_t>(atoll(b.c_str())), "idle redraw <= " + b + " pixels in 2 s", std::to_string(px));
+    } else if (a == "touch_target") {  // expect touch_target: the cross is where a tap is expected
+      int x = 0, y = 0;
+      lv_obj_t* o = ui::find("selftest.cross");
+      const bool have = o && ui::touch_target(&x, &y);
+      lv_area_t ar = {};
+      if (o) lv_obj_get_coords(o, &ar);
+      const int dx = (ar.x1 + ar.x2) / 2 - x, dy = (ar.y1 + ar.y2) / 2 - y;
+      check(have && dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1, "cross drawn where the tap is expected",
+            "off by " + std::to_string(dx) + "," + std::to_string(dy));
+    } else if (a == "backlight") {  // expect backlight on|off
+      is >> b;
+      check((w.backlight > 0) == (b == "on"), "backlight " + b, std::to_string(w.backlight));
     } else if (a == "clock_valid") {
       check(h.clock_valid(), "clock is set", "not set");
     } else {

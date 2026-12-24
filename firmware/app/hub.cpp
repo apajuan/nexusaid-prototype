@@ -56,10 +56,9 @@ void Hub::flush_alarm_output(const AlarmManager::Output& out) {
 // ------------------------------------------------------------------ boot
 
 void Hub::replay() {
-  std::string all = log_.read_all_internal();
-  for (const auto& line : eventlog::complete_lines(all)) {
+  log_.for_each_line([this](const std::string& line) {
     eventlog::ParsedLine p;
-    if (!eventlog::parse_line(line, p)) continue;
+    if (!eventlog::parse_line(line, p)) return;
     if (p.event == "GLUCOSE" && p.fields.size() >= 2) {
       GlucoseReading r;
       r.control = p.fields[0] == "control";
@@ -71,18 +70,16 @@ void Hub::replay() {
       r.rx_mono = -1;
       r.stale_on_arrival = p.get("stale") == "1";
       r.src = p.get("src");
-      if (p.get("epoch") == "reset") seen_seq_.clear();
-      if (seen_seq_.count(r.seq)) continue;
-      seen_seq_.insert(r.seq);
+      if (!seen_.insert({r.seq, r.meter_time}).second) return;
       readings_.push_back(r);
       last_seq_ = r.seq;
       if (p.time_valid) last_meter_data_ = p.time;
-    } else if (p.event == "METER" && !p.fields.empty() && p.fields[0] == "memory_reset") {
-      seen_seq_.clear();
-      last_seq_ = static_cast<uint32_t>(atol(p.get("newest_seq").c_str()));
-    } else if (p.event == "METER" && !p.fields.empty() && p.fields[0] == "forgotten") {
-      last_seq_ = 0;
-      seen_seq_.clear();
+    } else if (p.event == "METER" && !p.fields.empty() &&
+               (p.fields[0] == "memory_reset" || p.fields[0] == "forgotten")) {
+      last_seq_ = 0;  // ask for everything; seen_ drops the repeats
+    } else if (p.event == "METER" && !p.fields.empty() && p.fields[0] == "sync_done") {
+      const std::string s = p.get("last_seq");
+      if (!s.empty()) last_seq_ = static_cast<uint32_t>(atol(s.c_str()));
     } else if (p.event == "INJECTION" && p.time_valid) {
       injections_.insert(std::upper_bound(injections_.begin(), injections_.end(), p.time), p.time);
     } else if (p.event == "INJECTION_UNDO" && !p.fields.empty()) {
@@ -96,17 +93,14 @@ void Hub::replay() {
     } else if (p.event == "BOOT") {
       ++boot_count_;
     }
-  }
+  });
   if (readings_.size() > static_cast<size_t>(cfg::kMaxReadingsKept))
     readings_.erase(readings_.begin(), readings_.end() - cfg::kMaxReadingsKept);
   if (injections_.size() > static_cast<size_t>(cfg::kMaxInjectionsKept))
     injections_.erase(injections_.begin(), injections_.end() - cfg::kMaxInjectionsKept);
-  // NVS also keeps the last sequence number; trust the higher one, unless the
-  // log says the meter was reset or forgotten after it.
-  int32_t nv;
-  if (kv_.get_int("seq", nv) && static_cast<uint32_t>(nv) > last_seq_ && !readings_.empty() &&
-      static_cast<uint32_t>(nv) <= readings_.back().seq + 1000)
-    last_seq_ = static_cast<uint32_t>(nv);
+  // The log alone decides where the next sync starts. Up to v0.2.7 a copy of
+  // the number in NVS could run ahead of the log: a power cut between the two
+  // writes then lost that reading for good.
 }
 
 void Hub::boot(WallTime wall, bool wall_valid, MonoMs mono, const std::string& reset_reason) {
@@ -129,16 +123,23 @@ void Hub::boot(WallTime wall, bool wall_valid, MonoMs mono, const std::string& r
 
 // ------------------------------------------------------------------ rules
 
+bool Hub::sync_settled() const {
+  return new_since_sync_ == 0 || readings_.empty() || mono_ - readings_.back().rx_mono > cfg::kSyncSettleSec * 1000;
+}
+
 std::vector<AlarmCondition> Hub::conditions() const {
   std::vector<AlarmCondition> v;
-  // 1. Glucose (R4.6.2, R4.4.6, decisions 1 and 2).
+  // 1. Glucose (R4.6.2, R4.4.6, decisions 1, 2 and 12).
   if (const GlucoseReading* r = alarm_reading(readings_, wall_, wall_valid_, mono_, test_mode_)) {
     const std::string tag = r->control ? " (control, test mode)" : "";
-    if (r->mgdl < set_.glucose_low) {
+    const bool old = cfg::kRejectStaleOnArrival && r->stale_on_arrival;
+    if (r->mgdl < set_.glucose_low && (!old || (cfg::kStaleLowAlarms && sync_settled()))) {
       v.push_back({"GLUCOSE_LOW:seq=" + std::to_string(r->seq), AlarmKind::GlucoseLow, AlarmLevel::High,
                    "Low glucose " + glucose_display(r->mgdl) + " mg/dL" + tag,
-                   "Treat the low now, then test again in 15 minutes.", false, r->control});
-    } else if (r->mgdl > set_.glucose_high) {
+                   old ? "The meter dates it " + timeutil::when(r->meter_time, wall_) + ". Test again now."
+                       : std::string("Treat the low now, then test again in 15 minutes."),
+                   false, r->control});
+    } else if (r->mgdl > set_.glucose_high && !old) {
       v.push_back({"GLUCOSE_HIGH:seq=" + std::to_string(r->seq), AlarmKind::GlucoseHigh, AlarmLevel::Medium,
                    "High glucose " + glucose_display(r->mgdl) + " mg/dL" + tag,
                    "Follow the plan from the doctor. Test again later.", false, r->control});
@@ -191,10 +192,11 @@ std::vector<AlarmCondition> Hub::conditions() const {
   else if (!sd_present_cache_)
     v.push_back({"NO_SD", AlarmKind::Storage, AlarmLevel::Info, "No SD card",
                  "Records are kept in the hub and copied when a card is in."});
-  // 6. Newest reading was already old when it arrived [gap].
-  if (!readings_.empty()) {
+  // 6. Newest reading was already old when it arrived [gap]. A low has its own alarm.
+  if (!readings_.empty() && sync_settled()) {
     const GlucoseReading& r = readings_.back();
-    if (r.stale_on_arrival && !r.control && r.rx_mono >= 0 && mono_ - r.rx_mono < 15 * 60 * 1000)
+    const bool alarms = cfg::kStaleLowAlarms && r.mgdl < set_.glucose_low;
+    if (r.stale_on_arrival && !alarms && !r.control && r.rx_mono >= 0 && mono_ - r.rx_mono < 15 * 60 * 1000)
       v.push_back({"OLD_READING:seq=" + std::to_string(r.seq), AlarmKind::MeterNotice, AlarmLevel::Info,
                    "Newest reading is from " + timeutil::when(r.meter_time, wall_),
                    "It was over 2 hours old, so it gives no alarm. Check the meter clock."});
@@ -244,17 +246,22 @@ void Hub::on_battery(bool ok, float v, float ma) { batt_.sample(ok, v, ma, mono_
 
 bool Hub::on_glucose(const GlucoseMeasurement& m) {
   if (!m.has_value) {
+    if (m.seq <= last_seq_) return false;  // already noted
     log("METER", {"record_without_value", "seq=" + std::to_string(m.seq)});
+    last_seq_ = m.seq;
     return false;
   }
-  if (seen_seq_.count(m.seq)) return false;  // R4.4.4: never doubled
+  if (seen_.count({m.seq, m.meter_time})) {  // R4.4.4: never doubled
+    if (m.seq > last_seq_) last_seq_ = m.seq;
+    return false;
+  }
   GlucoseReading r = reading_from_measurement(m, wall_, wall_valid_, mono_);
   r.test_mode = r.control && test_mode_;
-  seen_seq_.insert(m.seq);
+  seen_.insert({m.seq, m.meter_time});
+  ++new_since_sync_;
   readings_.push_back(r);
   if (readings_.size() > static_cast<size_t>(cfg::kMaxReadingsKept)) readings_.erase(readings_.begin());
   if (m.seq > last_seq_) last_seq_ = m.seq;
-  kv_.set_int("seq", static_cast<int32_t>(last_seq_));
   if (wall_valid_) last_meter_data_ = wall_;
   // Decision 6: always the raw number, never LO/HI, in the log.
   std::vector<std::string> f = {r.control ? "control" : "blood", std::to_string(r.mgdl), "mg/dL",
@@ -275,9 +282,7 @@ bool Hub::on_glucose(const GlucoseMeasurement& m) {
 
 void Hub::on_meter_reset(uint32_t newest_seq) {
   log("METER", {"memory_reset", "newest_seq=" + std::to_string(newest_seq), "old_last_seq=" + std::to_string(last_seq_)});
-  seen_seq_.clear();
-  last_seq_ = newest_seq > 0 ? newest_seq - 1 : 0;
-  kv_.set_int("seq", static_cast<int32_t>(last_seq_));
+  last_seq_ = 0;  // fetch all of the new memory, not only the newest record
 }
 
 void Hub::on_meter_state(MeterState s, const std::string& detail) {
@@ -297,8 +302,16 @@ void Hub::on_meter_found(const FoundMeter& m) {
 }
 
 void Hub::on_meter_sync_done(int count, bool ok, const std::string& detail) {
-  log("METER", {ok ? "sync_done" : "sync_failed", "new=" + std::to_string(count), "last_seq=" + std::to_string(last_seq_),
-                detail});
+  // Count what was really new: after "Forget meter" and pairing again the meter
+  // sends everything once more and the repeats are dropped.
+  count = std::min(count, new_since_sync_);
+  new_since_sync_ = 0;
+  // A meter that stays on is asked again every few seconds. Those empty
+  // rounds are not worth a line each.
+  if (!ok || count > 0 || last_seq_ != logged_seq_)
+    log("METER", {ok ? "sync_done" : "sync_failed", "new=" + std::to_string(count),
+                  "last_seq=" + std::to_string(last_seq_), detail});
+  if (ok) logged_seq_ = last_seq_;
   if (ok && count > 0)
     show_toast(count == 1 && !readings_.empty()
                    ? "New reading: " + glucose_display(readings_.back().mgdl) + " mg/dL" +
@@ -427,6 +440,13 @@ bool Hub::set_clock(const Civil& c, const char* source) {
   return true;
 }
 
+void Hub::on_clock_found(WallTime t) {
+  wall_ = t;
+  wall_valid_ = true;
+  temp_.on_clock_changed(t);
+  log("TIME_SET", {"old=not_set", "new=" + timeutil::iso(t), "source=rtc_retry"});
+}
+
 void Hub::set_glucose_limits(int low, int high) {
   low = Settings::clamp_low(low);
   high = Settings::clamp_high(high);
@@ -491,9 +511,7 @@ void Hub::enter_passkey(uint32_t pin) {
 void Hub::forget_meter() {
   request({Request::ForgetMeter});
   log("METER", {"forgotten", "last_seq=" + std::to_string(last_seq_)});
-  last_seq_ = 0;
-  seen_seq_.clear();
-  kv_.set_int("seq", 0);
+  last_seq_ = 0;  // seen_ stays: pairing the same meter again must not double its records
   meter_bonded_ = false;
 }
 
