@@ -1,0 +1,11 @@
+{
+  "name": "NexusAid touch test",
+  "version": "2",
+  "new_install_prompt_erase": false,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [{ "path": "nexusaid_touch_test_v2.bin", "offset": 0 }]
+    }
+  ]
+}
