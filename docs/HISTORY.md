@@ -25,6 +25,15 @@ pause (about 2.1 ms) none did.
 Also tried that day: leaving out the driver's cache flush of the whole picture
 for every frame. It made no difference to the flicker.
 
+### Picture shifted to the right (27 Dec 2026)
+
+Sometimes the whole picture sat 20 to 30 px to the right from power-on, with a
+black strip on the left. Also seen on a build before the new screens. A restart
+did not help. The panel finds the first pixel from DE, or by counting 8 clocks
+after the line pulse (ST7262 data sheet 7.3.4, note 3). The hub sent a pulse of
+30 and then 30 clocks. It now sends 4 and 8, as in Waveshare's RGB demo, and Apa
+saw that the shift was gone. Not proven: why the panel counts on some starts.
+
 ### Memory with the new screens (27 Dec 2026)
 
 The new screens have about 50 % more parts. The first flash left only 12 KB of

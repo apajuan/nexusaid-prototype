@@ -29,13 +29,24 @@ constexpr int kLcdHsync = 46;  // [ws]
 constexpr int kLcdVsync = 3;   // [ws]
 constexpr int kLcdDe = 5;      // [ws]
 constexpr int kLcdPclk = 7;    // [ws]
-// ST7262 panel timing from Waveshare's board file. [ws]
+// ST7262 panel timing. Pulse and back porch are the values of Waveshare's RGB
+// demo for this board. [ws]
+// The panel finds the first pixel from DE, or by counting 8 clocks and 8 lines
+// ("SYNC mode", ST7262 data sheet 7.3.4, note 3). It can start up counting. With
+// the old 30 + 30 clocks the whole picture then sat 20 to 30 px to the right
+// (seen on the board, 27 Dec 2026). With 8 both ways give the same place.
 constexpr uint32_t kLcdPclkHz = 16 * 1000 * 1000;
-constexpr int kLcdHsyncPulse = 30;
-constexpr int kLcdHsyncBack = 30;
-constexpr int kLcdHsyncFront = 210;
+constexpr int kLcdHsyncPulse = 4;
+constexpr int kLcdHsyncBack = 8;
 constexpr int kLcdVsyncPulse = 4;
-constexpr int kLcdVsyncBack = 4;
+constexpr int kLcdVsyncBack = 8;
+static_assert(kLcdHsyncBack == 8 && kLcdVsyncBack == 8 && kLcdHsyncPulse <= 8 && kLcdVsyncPulse <= 8,
+              "The panel needs these values, or the picture can shift sideways");
+// Fills the line up to 1070 clocks (66.9 us). A shorter line gives the copies
+// less time, and the flicker comes back. [ours]
+constexpr int kLcdHsyncFront = 258;
+static_assert(kLcdWidth + kLcdHsyncPulse + kLcdHsyncBack + kLcdHsyncFront >= 1070,
+              "A shorter line brings the flicker back");
 // Waveshare uses 4 here. 28 gives the last copy of a frame time to finish
 // before the panel restarts. With 4, about 4 in 10 frames lost step while
 // scrolling; with 28, none did (measured on the board, 27 Dec 2026). [ours]
