@@ -28,6 +28,8 @@ struct Perf {
   uint32_t render_us = 0;   // total LVGL render time
   uint32_t render_max_us = 0;
   uint32_t touch_us = 0;    // total time reading the GT911
+  uint32_t slips = 0;        // frames that lost step with the panel (seen as flicker)
+  uint32_t copy_max_us = 0;  // longest copy to the panel
 };
 Perf take_perf();
 

@@ -1,6 +1,8 @@
 #include "esp_display.h"
 
+#include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include "board_waveshare_lcd7.h"
@@ -126,28 +128,54 @@ void touch_read_cb(lv_indev_t*, lv_indev_data_t* data) {
 }
 
 // ---------------------------------------------------------------- panel
-// Runs when the driver has copied the last line of a frame out of PSRAM and
-// has picked the frame buffer for the next one. From here on the other buffer
-// is free to draw into.
+// The panel reads its picture from two small "bounce" buffers in internal
+// memory. Each time one is empty this interrupt copies the next lines into it
+// from the picture in PSRAM. It has 1.3 ms for 20 lines. The copy takes about
+// 0.4 ms, but up to 1.31 ms while LVGL is drawing (measured 27 Dec 2026).
 //
-// Do not use on_vsync for this. With bounce buffers the driver reads ahead of
-// the panel, so it picks the next buffer about two bounce buffers (40 lines)
-// before VSYNC. A frame handed over in that gap is not shown until the frame
-// after, but VSYNC would already say "done". LVGL then drew into the buffer
-// still on screen, which showed as flicker while scrolling (up to v0.2.7).
-bool IRAM_ATTR on_fb_complete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void*) {
+// The hub does this copy itself (no_fb mode), so the picture changes exactly
+// at the start of a frame, and so frames that lose step can be counted.
+uint8_t* g_fb[2] = {};
+DRAM_ATTR std::atomic<uint8_t*> g_next{nullptr};  // finished picture, to show from the next frame on
+DRAM_ATTR uint8_t* g_shown = nullptr;             // picture being sent to the panel
+DRAM_ATTR std::atomic<uint32_t> g_copies{0};      // copies since the last VSYNC
+DRAM_ATTR std::atomic<uint32_t> g_slips{0};       // frames that lost step
+DRAM_ATTR std::atomic<uint32_t> g_copy_max_us{0};
+DRAM_ATTR uint32_t g_copies_per_frame = 0;
+
+bool IRAM_ATTR on_bounce_empty(esp_lcd_panel_handle_t, void* buf, int pos_px, int len_bytes, void*) {
   BaseType_t woken = pdFALSE;
-  xSemaphoreGiveFromISR(g_fb_free, &woken);
+  const int64_t t0 = esp_timer_get_time();
+  if (pos_px == 0) {
+    // Start of a frame: the only moment the picture may change. The old one
+    // has been copied to its last line, so LVGL may draw into it again.
+    uint8_t* next = g_next.load(std::memory_order_acquire);
+    if (next != g_shown) {
+      g_shown = next;
+      xSemaphoreGiveFromISR(g_fb_free, &woken);
+    }
+  }
+  memcpy(buf, g_shown + pos_px * 2, static_cast<size_t>(len_bytes));
+  const uint32_t us = static_cast<uint32_t>(esp_timer_get_time() - t0);
+  if (us > g_copy_max_us.load()) g_copy_max_us = us;
+  ++g_copies;
   return woken == pdTRUE;
+}
+
+// The driver restarts the panel at every VSYNC. If the last copy of the frame
+// is not done by then, the restart is out of step and the picture jumps. That
+// was the flicker while scrolling up to v0.2.9; see kLcdVsyncFront.
+bool IRAM_ATTR on_vsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void*) {
+  if (g_copies.exchange(0) != g_copies_per_frame) ++g_slips;
+  return false;
 }
 
 void flush_cb(lv_display_t* disp, const lv_area_t*, uint8_t* px) {
   if (lv_display_flush_is_last(disp)) {
-    // Hand over the finished frame buffer, then wait until the driver has
-    // really switched to it. The order matters: an event from before the
-    // hand-over says nothing about this frame, so it is thrown away after it.
-    esp_lcd_panel_draw_bitmap(g_panel, 0, 0, board::kLcdWidth, board::kLcdHeight, px);
+    // Hand over the finished picture, then wait until the panel has switched
+    // to it, so LVGL never draws into the picture on screen.
     xSemaphoreTake(g_fb_free, 0);
+    g_next.store(px, std::memory_order_release);
     xSemaphoreTake(g_fb_free, pdMS_TO_TICKS(100));
     ++g_perf.frames;
   }
@@ -182,7 +210,8 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
   c.data_width = 16;
   c.in_color_format = LCD_COLOR_FMT_RGB565;
   c.out_color_format = LCD_COLOR_FMT_RGB565;
-  c.num_fbs = 2;
+  c.num_fbs = 0;  // the two pictures are ours, see on_bounce_empty()
+  c.flags.no_fb = 1;
   c.bounce_buffer_size_px = static_cast<size_t>(board::kLcdWidth) * board::kLcdBounceLines;
   c.hsync_gpio_num = static_cast<gpio_num_t>(board::kLcdHsync);
   c.vsync_gpio_num = static_cast<gpio_num_t>(board::kLcdVsync);
@@ -190,7 +219,16 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
   c.pclk_gpio_num = static_cast<gpio_num_t>(board::kLcdPclk);
   c.disp_gpio_num = GPIO_NUM_NC;
   for (int i = 0; i < 16; ++i) c.data_gpio_nums[i] = static_cast<gpio_num_t>(board::kLcdData[i]);
-  c.flags.fb_in_psram = 1;
+  const size_t fb_bytes = static_cast<size_t>(board::kLcdWidth) * board::kLcdHeight * 2;
+  for (auto& fb : g_fb) {
+    fb = static_cast<uint8_t*>(heap_caps_aligned_calloc(64, 1, fb_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!fb) {
+      detail += "No memory for the picture. ";
+      return false;
+    }
+  }
+  g_shown = g_fb[0];
+  g_next = g_fb[0];
   // Create the panel from a task on core 0: its interrupt (which copies the
   // picture from PSRAM through the bounce buffers) then runs on core 0, and
   // core 1 is left for LVGL and the hub.
@@ -234,18 +272,18 @@ bool begin(I2cBus& bus, Ch422g& ex, std::string& detail) {
   }
   g_fb_free = xSemaphoreCreateBinary();
   esp_lcd_rgb_panel_event_callbacks_t cbs = {};
-  cbs.on_frame_buf_complete = on_fb_complete;
-  esp_lcd_rgb_panel_register_event_callbacks(g_panel, &cbs, nullptr);
+  cbs.on_bounce_empty = on_bounce_empty;
+  cbs.on_vsync = on_vsync;
+  g_copies_per_frame = fb_bytes / 2 / c.bounce_buffer_size_px;
+  ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(g_panel, &cbs, nullptr));
   esp_lcd_panel_reset(g_panel);
   esp_lcd_panel_init(g_panel);
 
-  void *fb0 = nullptr, *fb1 = nullptr;
-  esp_lcd_rgb_panel_get_frame_buffer(g_panel, 2, &fb0, &fb1);
   lv_display_t* disp = lv_display_create(board::kLcdWidth, board::kLcdHeight);
   lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
-  // Direct mode with the panel's own two frame buffers: LVGL redraws only
+  // Direct mode with two full pictures: LVGL redraws only
   // what changed and copies those areas to the other buffer itself.
-  lv_display_set_buffers(disp, fb0, fb1, static_cast<uint32_t>(board::kLcdWidth) * board::kLcdHeight * 2,
+  lv_display_set_buffers(disp, g_fb[0], g_fb[1], static_cast<uint32_t>(fb_bytes),
                          LV_DISPLAY_RENDER_MODE_DIRECT);
   lv_display_set_flush_cb(disp, flush_cb);
   lv_display_add_event_cb(disp, [](lv_event_t*) { g_render_t0 = esp_timer_get_time(); }, LV_EVENT_RENDER_START,
@@ -274,6 +312,8 @@ bool raw_touch(int* x, int* y) {
 
 Perf take_perf() {
   Perf p = g_perf;
+  p.slips = g_slips.exchange(0);
+  p.copy_max_us = g_copy_max_us.exchange(0);
   g_perf = Perf{};
   return p;
 }

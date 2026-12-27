@@ -11,20 +11,31 @@ Apa's Waveshare board. The full list of versions is in the git log.
 | v0.2.3 | Two LVGL drawing threads | Smoother, 13 to 19 frames per second, but flickers while scrolling. |
 | v0.2.4 to v0.2.6 | Bounce buffers of 20 lines | Still flickers back and forth. |
 | v0.2.7 | Back to one drawing thread | Chosen by Apa: steady matters more than smooth. |
-| v0.2.8, v0.2.9 | Waits for `on_frame_buf_complete` instead of VSYNC | Not run on the board yet. |
+| v0.2.8, v0.2.9 | Waits for `on_frame_buf_complete` instead of VSYNC | Still flickers badly while scrolling (v0.2.9, 27 Dec 2026). |
+| v0.2.10 | Longer pause between frames (`kLcdVsyncFront` 4 to 28) | No flicker at any scrolling speed, seen by Apa on a test build with the same fix (27 Dec 2026). |
 
-The likely cause of the flicker: with bounce buffers, ESP-IDF 6.1.1 changes
-to the next picture before VSYNC, so waiting for VSYNC was too early.
+The cause of the flicker, measured on the board on 27 Dec 2026: the panel is
+fed 20 lines at a time by an interrupt that copies them out of PSRAM. A copy
+takes about 0.4 ms, but up to 1.31 ms while the hub is drawing. The pause
+between frames was only about 0.5 ms. So the last copy of a frame was often
+still running when the driver restarted the panel for the next one. In 5
+seconds of scrolling, 51 to 74 of about 152 frames lost step. With the longer
+pause (about 2.1 ms) none did.
+
+Also tried that day: leaving out the driver's cache flush of the whole picture
+for every frame. It made no difference to the flicker.
 
 Ideas not tried yet:
 
-- Two drawing threads again, if v0.2.9 shows no flicker.
+- Two drawing threads again. Risky: one copy already takes up to 1.31 ms of
+  the 1.34 ms it has, so more drawing load may bring the flicker back.
 - Drawing in small pieces in internal memory. This needs internal memory to
   be freed first (about 53 to 70 KB was free in these versions).
-- A pixel clock above 16 MHz.
+- A pixel clock above 16 MHz. This gives each copy less time (see above).
 
 The serial log prints a `perf:` line every 5 seconds with frames per second,
-drawing time and the load on each core. Ask for it when speed is discussed.
+drawing time, `slips` (frames that lost step, should be 0) and the load on
+each core. Ask for it when speed is discussed.
 
 ## Meter notes
 

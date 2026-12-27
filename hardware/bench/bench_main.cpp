@@ -3,6 +3,7 @@
 // hardware/design.toml. Usage: bench <netlist.txt>
 //
 // Prints one PASS/FAIL line per check and exits 0 only if all pass.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>

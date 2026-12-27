@@ -36,12 +36,17 @@ constexpr int kLcdHsyncBack = 30;
 constexpr int kLcdHsyncFront = 210;
 constexpr int kLcdVsyncPulse = 4;
 constexpr int kLcdVsyncBack = 4;
-constexpr int kLcdVsyncFront = 4;
+// Waveshare uses 4 here. 28 gives the last copy of a frame time to finish
+// before the panel restarts. With 4, about 4 in 10 frames lost step while
+// scrolling; with 28, none did (measured on the board, 27 Dec 2026). [ours]
+constexpr int kLcdVsyncFront = 28;
 constexpr bool kLcdPclkActiveNeg = true;
 // Bounce buffer in internal RAM, so PSRAM traffic does not make the picture
 // drift while the CPU draws (Espressif's advice for 800x480 RGB panels).
 constexpr int kLcdBounceLines = 20;  // [est] was 10; flicker while scrolling with 2 draw threads (21 Dec)
 constexpr int kLcdBounceLinesFallback = 10;  // used if internal RAM is too short for 20
+static_assert(kLcdVsyncFront + kLcdVsyncPulse > kLcdBounceLines,
+              "The pause between frames must be longer than one bounce buffer, or the screen flickers");
 
 // ---------------------------------------------------------------- I2C bus
 // One I2C bus on GPIO8/9. On the board it carries the GT911 touch chip and the

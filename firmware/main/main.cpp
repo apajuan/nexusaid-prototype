@@ -52,7 +52,7 @@ void print(const std::string& s) { console_io::print(s); }
 
 // ---- perf line: every 5 s, one line in the serial log, so drawing speed
 // can be reported from the real board. Example:
-//   perf: 28 fps, render 9 ms avg 31 max, lvgl 34% (touch 3%), hub 2%, ui 1%, cpu0 18% cpu1 41%, ram 96k psram 5980k
+//   perf: 28 fps, render 9 ms avg 31 max, slips 0 (copy 700 us max), lvgl 34% (touch 3%), hub 2%, ui 1%, cpu0 18% cpu1 41%, ram 96k psram 5980k
 struct LoopTimes {
   int64_t lvgl = 0, hub = 0, ui = 0;
 } g_lt;
@@ -91,11 +91,12 @@ void perf_log(int64_t now) {
   display::Perf p = display::take_perf();
   auto pct = [&](int64_t us) { return static_cast<int>(100 * us / span); };
   // Whole numbers only, so the line looks the same whatever printf the libc has.
-  ESP_LOGI(TAG, "perf: %d fps, render %u ms avg %u max, lvgl %d%% (touch %d%%), hub %d%%, ui %d%%, "
+  ESP_LOGI(TAG, "perf: %d fps, render %u ms avg %u max, slips %u (copy %u us max), lvgl %d%% (touch %d%%), hub %d%%, ui %d%%, "
                 "cpu0 %d%% cpu1 %d%%, ram %uk psram %uk",
            static_cast<int>((static_cast<int64_t>(p.frames) * 1000000 + span / 2) / span),
            p.frames ? static_cast<unsigned>(p.render_us / p.frames / 1000) : 0,
-           static_cast<unsigned>(p.render_max_us / 1000), pct(g_lt.lvgl), pct(p.touch_us), pct(g_lt.hub),
+           static_cast<unsigned>(p.render_max_us / 1000), static_cast<unsigned>(p.slips),
+           static_cast<unsigned>(p.copy_max_us), pct(g_lt.lvgl), pct(p.touch_us), pct(g_lt.hub),
            pct(g_lt.ui), static_cast<int>(busy(i0, li0) + 0.5), static_cast<int>(busy(i1, li1) + 0.5),
            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));

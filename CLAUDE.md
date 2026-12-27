@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # NexusAid hub: notes for Claude Code
 
 NexusAid is a portable diabetes kit for a Grade 12 capstone project. This
@@ -9,20 +13,21 @@ decision and why). `docs/HISTORY.md` has what was tried on the real board.
 
 ## Current state (27 Dec 2026)
 
-- Version 0.2.9. Screen, touch and menus were seen working on the real board
-  in v0.2.x. v0.2.8 and v0.2.9 have not been run on it yet.
-- Not tried on real hardware: sensors, buzzer, battery parts, TF card, and
-  Bluetooth with the real meter.
+- Version 0.2.10. Screen, touch and menus work on the real board. The flicker
+  while scrolling is fixed (seen on the board). Scrolling is steady but slow,
+  7 to 10 pictures per second.
+- The TF card is found at start-up and `status` says ok. Reading a log back
+  from it has not been checked.
+- Not tried on real hardware: sensors, buzzer, battery parts, and Bluetooth
+  with the real meter.
 
 Open items, in order:
 
-1. Flash v0.2.9 and scroll the Settings page for 10 seconds. Is the flicker
-   gone? If yes, two drawing threads can be tried again for speed.
-2. Pair the real Accu-Chek Instant and check that readings arrive by
+1. Pair the real Accu-Chek Instant and check that readings arrive by
    themselves.
-3. Work through `docs/BENCH_DAY.md` as the parts arrive, and replace the
+2. Work through `docs/BENCH_DAY.md` as the parts arrive, and replace the
    values marked `[est]` in `hardware/design.toml` with measured ones.
-4. The group still has to rewrite testing plan section 2.3 and test AS1 (no
+3. The group still has to rewrite testing plan section 2.3 and test AS1 (no
    SMS, test mode switch). That is paper work, not firmware.
 
 ## Hardware facts that are easy to get wrong
@@ -37,6 +42,8 @@ Open items, in order:
   (GPIO8 and 9, 100 kHz) with the touch chip. The buzzer is on GPIO6 (Sensor
   AD plug). GPIO4 in old notes is out of date.
 - The backlight is on or off only. It cannot dim.
+- `kLcdVsyncFront` is 28 on purpose, not Waveshare's 4. A shorter pause brings
+  the flicker back. More drawing load may too (`docs/HISTORY.md`).
 - The hub gets 5 V from a separate USB-C lead. The hinge cable carries no
   5 V. Unplug that lead before plugging in the PC.
 - Pins live in `firmware/hal/board_waveshare_lcd7.h`. Parts and wires live in
@@ -56,17 +63,83 @@ scripts/check.sh             # everything, do this before a flash
 From `firmware/`: `pio run -e hub` builds the hub. The first build downloads
 ESP-IDF and takes several minutes.
 
+One unit test, by name (doctest, `*` is a wildcard, `-ltc` lists them), from
+`firmware/`:
+
+```sh
+pio run -e native_test -s && .pio/build/native_test/program -tc="Gap 1*"
+```
+
+One simulator scenario, from `firmware/`:
+
+```sh
+pio run -e sim -s && .pio/build/sim/program --headless --fresh --script sim/scenarios/gaps.txt
+```
+
+Without PlatformIO, the unit tests also build with CMake, from the top folder
+(this build has the address sanitizer on):
+
+```sh
+cmake -S firmware/host -B build/host -DNEXUS_BUILD_SIM=OFF && cmake --build build/host -j 4 && build/host/nexus_tests
+```
+
+After a change to `hardware/design.toml`, from the top folder:
+
+```sh
+python3 hardware/check_design.py --docs docs    # checks, and rewrites PINMAP and WIRING
+python3 hardware/bench/run_bench.py             # real drivers on the virtual wiring, rewrites its RESULTS.md
+```
+
 - To update a board and keep dose times, alarm limits and meter pairing,
   write only the app at 0x10000 (the `_update.bin` file in `release/`).
 - A full image at 0x0 clears those settings. Say so before giving that command.
 - Never run `erase-flash` or anything with `efuse` or `burn` unless Apa asked
   for it. `erase-flash` also deletes the log.
 - A new release needs the version in `firmware/app/version.h`, both .bin
-  files in `release/`, and the names in `docs/FLASHING.md`.
+  files in `release/`, and the names in `docs/FLASHING.md`. The browser
+  flasher also needs `release/parts/nexusaid_hub.bin` (same file as
+  `_update.bin`) and the version in `release/manifest_hub.json`. `README.md`
+  names the version too.
 - `scripts/build_hub_cmake.sh` was made for a cloud machine that could not
   download the libraries. `pio run -e hub` is the normal way.
   The files in `release/` came from the script. A `pio` build was checked on
   27 Dec 2026 (it builds), but has not been run on the board.
+
+## How the code fits together
+
+The same `app/`, `ui/` and `hal/runtime.cpp` run on the board and in the
+simulator. Only the drivers differ (`hal/esp/` or `hal/sim/`).
+
+- `app/hub.*` (`Hub`) holds all state and rules. It never calls hardware. It
+  gets inputs (`on_temperature`, `on_glucose`, `tick`) and hands back a list of
+  `Request`s (play a sound, set the clock, pair the meter).
+- `hal/runtime.*` (`Runtime`) is the glue. Each `step()` reads the clock and
+  sensors, calls `Hub::tick`, runs the requests and copies the log to the card.
+  `app/` must not include `hal.h`. New hardware needs an interface in
+  `hal/hal.h`, a real and a fake driver, and a field in `Platform`.
+- `ui/` reads `Hub` getters and calls `Hub` actions. `ui::refresh()` runs 4
+  times a second.
+- One task does all of this, so there are no locks. Bluetooth and console
+  tasks only queue work for it (`firmware/main/main.cpp`). A slow call there
+  freezes the screen and can trip the watchdog.
+- Alarms are worked out again on every tick. `Hub::conditions()` lists what is
+  true now, and `AlarmManager` decides order, sound and silence.
+- The event log is the database. At boot `Hub::replay()` reads `events.csv`
+  from flash to rebuild readings, injections and the meter's last record
+  number. Settings are in NVS. So a change to a log line can break three
+  things: `replay()`, `tools/nexus_log.py`, and logs already on the board.
+
+Tests:
+
+- Unit tests use `Rig` in `firmware/test/fixture.h`: a `Hub` on storage in
+  memory, with a clock the test moves (`advance`, `reboot`, `set_clock`).
+- Scenario files drive the real screens. The commands (`start`, `advance`,
+  `press <object id>`, `expect ...`) are in `firmware/sim/sim_main.cpp`.
+- The virtual bench compiles the I2C, sensor, output and storage drivers
+  against small stand-ins in `hardware/bench/fake_idf/`. If one of those
+  drivers uses a new ESP-IDF call, add it there too.
+- `pio` lists its source folders in `platformio.ini`, and CMake in
+  `firmware/main/` and `firmware/host/`. A new folder must go in all of them.
 
 ## Rules for the code
 
