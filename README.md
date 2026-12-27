@@ -107,6 +107,8 @@ cd firmware && idf.py set-target esp32s3 && idf.py build
 - `docs/PINMAP.md` and `docs/WIRING.md`: written from `hardware/design.toml`.
 - `docs/FLASHING.md`: flashing on Arch Linux, or from the browser.
 - `docs/RECHECK_v0.2.8.md`: what the full recheck found and fixed.
+- `docs/HISTORY.md`: what was tried on the real board, and meter notes.
+- `docs/TOUCH_TEST.md`: first flash on a new board, with a backup.
 - `docs/BENCH_DAY.md`: what to do when the parts arrive.
 - `hardware/spice/RESULTS.md`: circuit simulation results and the estimates used.
 

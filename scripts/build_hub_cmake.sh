@@ -2,11 +2,11 @@
 # Build the hub firmware with plain CMake + Ninja, using PlatformIO's copy of
 # ESP-IDF 6.1.1, and merge it into one .bin for address 0x0.
 #
-# Why not `pio run -e hub`? PlatformIO's builder stops on LVGL 9.5, because
-# LVGL has several source files with the same name. The IDF build does not
-# care. Needs: `pio pkg install -e hub` done once, and the LVGL and LittleFS
-# components in a folder (default firmware/.local_components) if the
-# component manager cannot download them.
+# The normal way is `pio run -e hub` in firmware/. This script is for a
+# machine where the ESP-IDF component manager cannot download LVGL and
+# LittleFS. Needs: one `pio run -e hub` attempt first (it installs ESP-IDF and
+# its Python environment), and both components in a folder (default
+# firmware/.local_components).
 #
 # Usage: scripts/build_hub_cmake.sh [build_dir] [out.bin]
 set -euo pipefail

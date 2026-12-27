@@ -20,3 +20,7 @@ firmware/.local_components/
 firmware/sdkconfig.*
 !firmware/sdkconfig.defaults
 firmware/dependencies.lock
+
+# Original handoff files (name the school) and personal Claude Code notes
+handoff/
+CLAUDE.local.md
