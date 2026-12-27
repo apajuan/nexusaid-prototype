@@ -5,7 +5,7 @@ advance 30
 meter add 112 control
 advance 10
 expect readings 1
-expect text home.glucose --
+expect text home.glucose - -
 say Control readings are saved but not shown as the latest blood reading
 meter add 104
 advance 10

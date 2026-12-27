@@ -1,4 +1,4 @@
-// Home, Glucose and Insulin screens (R4.1.3 to R4.1.5).
+// Home, Glucose and Insulin pages (R4.1.3 to R4.1.5).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,68 +10,40 @@ namespace ui {
 
 namespace {
 
+const char* kDegC = " \xC2\xB0" "C";
+
+// "Yesterday 10:39 PM" or "14 Dec, 10:39 PM": short enough for a list row.
+std::string list_when(WallTime t, WallTime now) {
+  std::string s = timeutil::when(t, now);
+  if (s.find(',') != std::string::npos) s.erase(0, s.find(' ') + 1);  // older days lose the weekday
+  return s;
+}
+
 std::string f1(float v) {
   char b[16];
   snprintf(b, sizeof b, "%.1f", v);
   return b;
 }
 
-Tone gtone(GlucoseStatus s) {
+Pal glucose_pal(GlucoseStatus s) {
   switch (s) {
-    case GlucoseStatus::Low: return Tone::Bad;
-    case GlucoseStatus::High: return Tone::Warn;
-    case GlucoseStatus::AboveTarget: return Tone::Warn;
-    default: return Tone::Ok;
+    case GlucoseStatus::Low: return pal::kLightRed;
+    case GlucoseStatus::High: return pal::kLightOrange;
+    case GlucoseStatus::AboveTarget: return pal::kAmber;
+    default: return pal::kGreen;
   }
 }
 
-Tone ttone(TempLabel l) {
-  switch (l) {
-    case TempLabel::TooWarm:
-    case TempLabel::NearFreezing: return Tone::Bad;
-    case TempLabel::WarmSwap:
-    case TempLabel::SensorError: return Tone::Warn;
-    case TempLabel::Cool: return Tone::Info;
-    case TempLabel::NoData: return Tone::Muted;
-    default: return Tone::Ok;
-  }
-}
-
-uint32_t gcolor(int v, const Settings& s) {
-  if (v < s.glucose_low) return col::kBad;
-  if (v > s.glucose_high) return col::kWarn;
-  return col::kText;
-}
-
-std::string hshort(WallTime t) {
-  int m = timeutil::minute_of_day(t);
-  int h = m / 60;
-  const char* ap = h < 12 ? "a" : "p";
-  h %= 12;
-  if (!h) h = 12;
-  char b[16];
-  if (m % 60)
-    snprintf(b, sizeof b, "%d:%02d%s", h, m % 60, ap);
-  else
-    snprintf(b, sizeof b, "%d%s", h, ap);
-  return b;
-}
-
-std::vector<std::string> day_axis(WallTime now) {
-  std::vector<std::string> v;
-  for (int k = 0; k < 4; ++k) v.push_back(hshort(now - kDay + k * 6 * kHour));
-  v.push_back("Now");
-  return v;
-}
-
-std::vector<TimePlot::Pt> glucose_points(const Hub& h, WallTime t0, WallTime t1, bool with_control) {
+std::vector<TimePlot::Pt> glucose_points(const Hub& h, WallTime t0, WallTime t1) {
   std::vector<TimePlot::Pt> pts;
   const Settings& s = h.settings();
   for (const auto& r : h.readings()) {
     if (r.meter_time < t0 || r.meter_time > t1) continue;
-    if (r.control && !with_control) continue;
-    pts.push_back({r.meter_time, static_cast<float>(r.mgdl), r.control ? col::kMuted : gcolor(r.mgdl, s), r.control,
-                   !r.control});
+    const uint32_t c = r.control                  ? 0x7A808A
+                       : r.mgdl < s.glucose_low   ? col::kBad
+                       : r.mgdl > s.glucose_high  ? col::kMedium
+                                                  : col::kPrimary;
+    pts.push_back({r.meter_time, static_cast<float>(r.mgdl), c, r.control, !r.control});
   }
   std::sort(pts.begin(), pts.end(), [](const TimePlot::Pt& a, const TimePlot::Pt& b) { return a.t < b.t; });
   return pts;
@@ -86,366 +58,422 @@ std::string readings_key(const Hub& h) {
   return k + ":" + std::to_string(h.settings().glucose_low) + ":" + std::to_string(h.settings().glucose_high);
 }
 
+lv_obj_t* tile_head(lv_obj_t* t, const char* ic, const char* title, int y = 19) {
+  icon_at(t, &nx_i24, 0, 22, y, ic);
+  return text(t, &nx_s20, 0, 54, y + 18, title);
+}
+
 // ------------------------------------------------------------------ Home
 
 struct Home : ScreenView {
-  lv_obj_t *gcard, *tcard, *dcard;
-  lv_obj_t *g_count, *g_num, *g_unit, *g_chip, *g_time, *g_delta;
-  TimePlot g_plot;
-  lv_obj_t* g_plot_box;
-  lv_obj_t *t_num, *t_unit, *t_chip, *t_bar, *t_safe, *t_mark, *t_foot;
-  lv_obj_t *d_opt, *d_lamp[3], *d_time[3], *d_state[3], *d_last1, *d_last2, *d_btn;
-  int last_h = 0;
-  std::string plot_key;
+  // glucose
+  lv_obj_t *gt, *g_ic, *g_head, *g_num, *g_unit, *g_sub;
+  // temperature
+  lv_obj_t *tt, *t_ic, *t_head, *t_num, *t_state, *t_track, *t_dot;
+  // the dose that matters now, and the two others
+  lv_obj_t *dt, *d_ic, *d_head, *d_big, *d_sub, *d_rec, *d_set;
+  lv_obj_t *row[2], *r_ic[2], *r_name[2], *r_val[2];
+  int banner_ = -1;
+  std::string key;
 
   void build(lv_obj_t* parent) override {
-    root = lv_obj_create(parent);
-    lv_obj_set_size(root, kW, LV_PCT(100));
-    lv_obj_set_style_bg_opa(root, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(root, 0, 0);
-    lv_obj_set_style_pad_all(root, 0, 0);
-    no_scroll(root);
+    root = box(parent, 0, 0, kPanelW, kH);
+    gt = tile(root, 24, kTop, 320, 224, pal::kGrey.bg);
+    g_head = tile_head(gt, icon::drop, "Glucose");
+    g_ic = lv_obj_get_child(gt, 0);
+    g_num = text(gt, &nx_m112, 0, 22, 143, "--");
+    lv_obj_set_style_text_letter_space(g_num, -4, 0);
+    g_unit = text(gt, &nx_r20, 0, 0, 143, "mg/dL");
+    g_sub = text(gt, &nx_r20, 0, 22, 188);
 
-    // Glucose card
-    gcard = card(root, 10, 8, 248, 344);
-    label(gcard, f_20(), col::kMuted, "Glucose");
-    g_count = label(gcard, f_20(), col::kMuted, "");
-    lv_obj_align(g_count, LV_ALIGN_TOP_RIGHT, 0, 0);
-    g_num = label(gcard, f_big(), col::kText, "--");
-    lv_obj_set_pos(g_num, -4, 16);
-    g_unit = label(gcard, f_16(), col::kMuted, "mg/dL");
-    g_chip = chip(gcard);
-    lv_obj_set_pos(g_chip, 0, 128);
-    g_time = label(gcard, f_b22(), col::kText, "No reading yet");
-    lv_obj_set_pos(g_time, 0, 172);
-    g_delta = label(gcard, f_20(), col::kMuted, "");
-    lv_obj_set_pos(g_delta, 0, 202);
-    g_plot_box = lv_obj_create(gcard);
-    lv_obj_set_size(g_plot_box, 224, 70);
-    lv_obj_align(g_plot_box, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_style_bg_color(g_plot_box, lv_color_hex(0x1B2D25), 0);
-    lv_obj_set_style_border_width(g_plot_box, 0, 0);
-    lv_obj_set_style_radius(g_plot_box, 8, 0);
-    lv_obj_set_style_pad_all(g_plot_box, 0, 0);
-    no_scroll(g_plot_box);
-    g_plot.create(g_plot_box, 0, 0, 224, 70, false);
-    name(g_num, "home.glucose");
-    name(g_chip, "home.glucose_status");
+    tt = tile(root, 24, 300, 320, 156, pal::kGrey.bg);
+    t_head = tile_head(tt, icon::temp, "Insulin temperature");
+    t_ic = lv_obj_get_child(tt, 0);
+    t_num = text(tt, &nx_m48, 0, 22, 92, "--");
+    t_state = text(tt, &nx_r20, 0, 22, 92, "", At::Right);
+    t_track = tile(tt, 22, 113, 276, 12, 0, LV_RADIUS_CIRCLE);
+    t_dot = tile(tt, 22, 111, 16, 16, 0, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_border_width(t_dot, 2, 0);
+    lv_obj_set_style_border_color(t_dot, lv_color_hex(0xFFFFFF), 0);
 
-    // Temperature card
-    tcard = card(root, 268, 8, 232, 344);
-    label(tcard, f_20(), col::kMuted, "Insulin temp.");
-    t_num = label(tcard, f_big(), col::kText, "--");
-    lv_obj_set_pos(t_num, -4, 16);
-    t_unit = label(tcard, f_b30(), col::kMuted, "\xC2\xB0" "C");
-    t_chip = chip(tcard);
-    lv_obj_set_pos(t_chip, 0, 128);
-    t_bar = lv_obj_create(tcard);
-    lv_obj_set_pos(t_bar, 0, 182);
-    lv_obj_set_size(t_bar, 208, 16);
-    lv_obj_set_style_radius(t_bar, 8, 0);
-    lv_obj_set_style_border_width(t_bar, 0, 0);
-    lv_obj_set_style_bg_color(t_bar, lv_color_hex(0x5A2226), 0);
-    lv_obj_set_style_pad_all(t_bar, 0, 0);
-    no_scroll(t_bar);
-    // Scale -5..40 C over 208 px; safe band 2..30.
-    auto xs = [](float c) { return static_cast<int>((c + 5.0f) / 45.0f * 208.0f); };
-    t_safe = lv_obj_create(t_bar);
-    lv_obj_set_pos(t_safe, xs(2), 0);
-    lv_obj_set_size(t_safe, xs(30) - xs(2), 16);
-    lv_obj_set_style_bg_color(t_safe, lv_color_hex(0x1F6B48), 0);
-    lv_obj_set_style_border_width(t_safe, 0, 0);
-    lv_obj_set_style_radius(t_safe, 0, 0);
-    t_mark = lv_obj_create(tcard);
-    lv_obj_set_size(t_mark, 10, 30);
-    lv_obj_set_style_radius(t_mark, 5, 0);
-    lv_obj_set_style_bg_color(t_mark, lv_color_hex(col::kText), 0);
-    lv_obj_set_style_border_color(t_mark, lv_color_hex(col::kBar), 0);
-    lv_obj_set_style_border_width(t_mark, 2, 0);
-    lv_obj_t* l2 = label(tcard, f_16(), col::kMuted, "2\xC2\xB0");
-    lv_obj_set_pos(l2, xs(2) - 8, 206);
-    lv_obj_t* ls = label(tcard, f_16(), col::kMuted, "safe");
-    lv_obj_set_pos(ls, (xs(2) + xs(30)) / 2 - 16, 206);
-    lv_obj_t* l30 = label(tcard, f_16(), col::kMuted, "30\xC2\xB0");
-    lv_obj_set_pos(l30, xs(30) - 14, 206);
-    t_foot = label(tcard, f_16(), col::kMuted, "Sensor at the pen holder");
-    lv_obj_align(t_foot, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-    name(t_num, "home.temp");
-    name(t_chip, "home.temp_status");
+    dt = tile(root, 356, kTop, 320, 224, pal::kGrey.bg);
+    d_head = tile_head(dt, icon::pen, "Next dose");
+    d_ic = lv_obj_get_child(dt, 0);
+    d_big = text(dt, &nx_m40, 0, 22, 92);
+    d_sub = text(dt, &nx_r18, 0, 22, 120);
+    d_rec = button(dt, "Record injection", 22, 140, 276, 64);
+    d_set = button(dt, "Set time", 22, 140, 276, 64, Kind::Primary);
+    lv_obj_add_event_cb(d_rec, [](lv_event_t*) { open_record_dialog(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(d_set, [](lv_event_t*) { show_settings(SettingsPage::Date); }, LV_EVENT_CLICKED, nullptr);
 
-    // Doses card (teacher request: schedule, last injection, record button)
-    dcard = card(root, 510, 8, 280, 344);
-    label(dcard, f_20(), col::kMuted, "Doses today");
-    d_opt = chip(dcard);
-    lv_obj_align(d_opt, LV_ALIGN_TOP_RIGHT, 0, -4);
-    for (int i = 0; i < 3; ++i) {
-      d_lamp[i] = lamp(dcard, 22);
-      lv_obj_set_pos(d_lamp[i], 0, 42 + i * 40);
-      d_time[i] = label(dcard, f_20(), col::kText, "");
-      lv_obj_set_pos(d_time[i], 30, 41 + i * 40);
-      d_state[i] = label(dcard, f_16(), col::kMuted, "");
-      lv_obj_set_pos(d_state[i], 126, 44 + i * 40);
-      lv_obj_set_size(d_state[i], 130, 22);
-      lv_label_set_long_mode(d_state[i], LV_LABEL_LONG_MODE_DOTS);
+    for (int i = 0; i < 2; ++i) {
+      row[i] = tile(root, 356, 300 + i * 84, 320, 72, pal::kGrey.bg);
+      r_ic[i] = icon_at(row[i], &nx_i28, 0, 19, 22, icon::ring);
+      r_name[i] = text(row[i], &nx_s20, 0, 58, 43);
+      r_val[i] = text(row[i], &nx_r20, 0, 20, 43, "", At::Right);
+      const std::string id = "home.row" + std::to_string(i);
+      name(r_ic[i], id + ".icon");
+      name(r_name[i], id);
+      name(r_val[i], id + ".value");
     }
-    d_last1 = label(dcard, f_16(), col::kMuted, "");
-    lv_obj_set_pos(d_last1, 0, 166);
-    d_last2 = label(dcard, f_b22(), col::kText, "");
-    lv_obj_set_pos(d_last2, 0, 188);
-    d_btn = button(dcard, "Record injection", 256, 64, true, f_b22());
-    lv_obj_align(d_btn, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_add_event_cb(d_btn, [](lv_event_t*) { open_record_dialog(); }, LV_EVENT_CLICKED, nullptr);
-    name(d_btn, "home.record");
-    for (int i = 0; i < 3; ++i) name(d_state[i], "home.dose" + std::to_string(i));
-    name(d_last2, "home.last_injection");
+    name(g_num, "home.glucose");
+    name(g_sub, "home.glucose_status");
+    name(t_num, "home.temp");
+    name(t_state, "home.temp_status");
+    name(d_head, "home.dose");
+    name(d_big, "home.dose.state");
+    name(d_sub, "home.dose.detail");
+    name(d_rec, "home.record");
+    name(d_set, "home.settime");
+  }
+
+  // Under an alarm bar the tiles get shorter; the big numbers stay big.
+  void layout(bool ban) {
+    const int y = ban ? kTopBanner : kTop, h = ban ? 168 : 224;
+    const int y2 = ban ? 340 : 300, h2 = ban ? 116 : 156, rh = ban ? 52 : 72;
+    const int hy = ban ? 17 : 19;
+    auto frame = [](lv_obj_t* o, int yy, int hh) {
+      lv_obj_set_y(o, yy);
+      lv_obj_set_height(o, hh);
+    };
+    frame(gt, y, h);
+    frame(dt, y, h);
+    frame(tt, y2, h2);
+    for (lv_obj_t* o : {g_ic, d_ic}) place(o, 22, hy + 24);
+    for (lv_obj_t* o : {g_head, d_head}) place(o, 54, hy + 18);
+    place(t_ic, 22, ban ? 37 : 43);
+    place(t_head, 54, ban ? 31 : 37);
+    set_font(g_num, ban ? &nx_m88 : &nx_m112);
+    place(g_num, 22, ban ? 112 : 143);
+    place(g_unit, 0, ban ? 112 : 143);
+    place(g_sub, 22, ban ? 146 : 188);
+    lv_obj_set_y(t_track, ban ? 89 : 113);
+    lv_obj_set_y(t_dot, ban ? 87 : 111);
+    for (lv_obj_t* o : {d_rec, d_set}) frame(o, ban ? 98 : 140, ban ? 56 : 64);
+    set_font(d_big, ban ? &nx_m32 : &nx_m40);
+    place(d_big, 22, ban ? 77 : 92);
+    lv_obj_set_style_align(d_sub, ban ? LV_ALIGN_TOP_RIGHT : LV_ALIGN_TOP_LEFT, 0);
+    place(d_sub, ban ? -22 : 22, ban ? 77 : 120);
+    for (int i = 0; i < 2; ++i) {
+      frame(row[i], y2 + i * (rh + 12), rh);
+      place(r_ic[i], 19, rh / 2 + 14);
+      place(r_name[i], 58, rh / 2 + 7);
+      place(r_val[i], -20, rh / 2 + 7);
+    }
+  }
+
+  void refresh_glucose(const Hub& h, bool ban) {
+    const Settings& s = h.settings();
+    const WallTime now = h.now();
+    const GlucoseReading* r = h.latest_blood();
+    Pal p = pal::kGrey;
+    std::string num = "- -", sub = h.meter_bonded() ? "No reading yet. Test on the meter." : "No reading yet. Pair the meter.";
+    if (r) {
+      const GlucoseStatus st = glucose_status(r->mgdl, s.glucose_low, s.glucose_high);
+      p = glucose_pal(st);
+      num = glucose_display(r->mgdl);
+      // Today needs only the time. Older readings keep their day.
+      const bool today = h.clock_valid() && timeutil::day_start(r->meter_time) == timeutil::day_start(now);
+      sub = std::string(glucose_status_text(st)) + ", " +
+            (today ? timeutil::time12(r->meter_time) : timeutil::when(r->meter_time, now));
+    }
+    set_bg(gt, p.bg);
+    for (lv_obj_t* o : {g_ic, g_head, g_num, g_unit, g_sub}) set_color(o, p.fg);
+    set_text(g_num, num);
+    set_hidden(g_unit, !r);
+    lv_obj_set_x(g_unit, 22 + text_width(g_num) + (ban ? 8 : 10));
+    set_text(g_sub, sub);
+    set_font(g_sub, text_width(&nx_r20, sub) > 284 ? &nx_r18 : &nx_r20);
+  }
+
+  void refresh_temp(const Hub& h, bool ban) {
+    const TempMonitor& t = h.temp();
+    const TempLabel l = t.label();
+    Pal p = pal::kBlue;
+    uint32_t track = 0xA9C9F2;
+    if (l == TempLabel::TooWarm || l == TempLabel::NearFreezing) {
+      p = pal::kLightRed;
+      track = 0xFDE6E3;
+    } else if (l == TempLabel::WarmSwap || t.getting_cold()) {
+      p = pal::kAmber;
+      track = 0xF2C468;
+    } else if (l == TempLabel::SensorError) {
+      p = pal::kNotice;
+    } else if (!t.has_value()) {
+      p = pal::kGrey;
+    }
+    const bool has = t.has_value() && l != TempLabel::SensorError;
+    set_bg(tt, p.bg);
+    for (lv_obj_t* o : {t_ic, t_head, t_num, t_state}) set_color(o, p.fg);
+    const std::string num = has ? f1(t.value()) + kDegC : "--", state = temp_label_text(l);
+    set_text(t_num, num);
+    set_text(t_state, state);
+    // A long word needs room: the number gives a little.
+    const lv_font_t* nf = ban ? &nx_m40 : &nx_m48;
+    const lv_font_t* sf = &nx_r20;
+    if (text_width(nf, num) + text_width(sf, state) > 262) {
+      sf = &nx_r18;
+      nf = text_width(&nx_m40, num) + text_width(sf, state) > 268 ? &nx_m32 : &nx_m40;
+    }
+    set_font(t_num, nf);
+    set_font(t_state, sf);
+    const int base = ban ? 71 : 92;
+    place(t_num, 22, base);
+    place(t_state, -22, base);
+    set_hidden(t_track, !has);
+    set_hidden(t_dot, !has);
+    if (has) {
+      // The bar runs over the safe range, 2 to 30 degrees.
+      const float f = (t.value() - 2.0f) / 28.0f;
+      const int x = std::max(8, std::min(268, static_cast<int>(f * 276)));
+      set_bg(t_track, track);
+      set_bg(t_dot, p.fg);
+      lv_obj_set_x(t_dot, 22 + x - 8);
+    }
+  }
+
+  void set_row(int i, int slot, const char* ic, uint32_t c, const std::string& v, bool off) {
+    set_text(r_ic[i], ic);
+    set_color(r_ic[i], c);
+    set_text(r_name[i], std::string(slot_name(slot)) + " dose");
+    set_color(r_name[i], off ? col::kDim : col::kText);
+    set_text(r_val[i], v);
+    set_color(r_val[i], off ? col::kDim : col::kMuted);
+  }
+
+  void refresh_doses(const Hub& h, bool ban) {
+    const Settings& s = h.settings();
+    const ScheduleConfig& sc = s.schedule;
+    const WallTime now = h.now();
+    const bool clock = h.clock_valid();
+
+    // 1. The dose in the big tile: due or missed first, else the next one.
+    Pal p = pal::kGrey;
+    std::string head = "Next dose", big, sub;
+    Kind kind = Kind::Second;
+    int focus = -1;           // slot shown in the tile
+    bool focus_today = true;  // the tile shows today's dose of that slot
+    WallTime focus_time = 0;
+    if (!clock) {
+      big = "Set the time";
+      sub = "Reminders are off until then";
+    } else {
+      const DoseOccurrence* al = nullptr;
+      const std::vector<DoseOccurrence> alarms = dose_alarms(sc, h.injections(), now);
+      for (const auto& o : alarms)
+        if (!al || o.due_alarm) al = &o;
+      if (al) {
+        focus = al->slot;
+        focus_time = al->time;
+        focus_today = timeutil::day_start(al->time) == timeutil::day_start(now);
+        head = std::string(slot_name(al->slot)) + " dose";
+        big = al->due_alarm ? "Due now" : "Missed";
+        p = al->due_alarm ? pal::kAmber : pal::kOrange;
+        kind = al->due_alarm ? Kind::Amber : Kind::OnOrange;
+        sub = "Set for " + timeutil::time12(al->time) + (focus_today ? "" : " yesterday");
+        // No Silence button here: "due" beeps once, and a missed dose has the bar.
+      } else {
+        for (const auto& o : dose_occurrences(sc, h.injections(), now, now, now + 2 * kDay)) {
+          if (o.taken || o.time <= now) continue;
+          focus = o.slot;
+          focus_time = o.time;
+          focus_today = timeutil::day_start(o.time) == timeutil::day_start(now);
+          big = timeutil::time12(o.time);
+          sub = std::string(slot_name(o.slot)) + " dose";
+          const int m = static_cast<int>((o.time - now + 59) / 60);
+          if (!focus_today)
+            sub += ", tomorrow";
+          else if (!ban)
+            sub += ", in " + (m >= 60 ? std::to_string(m / 60) + " h " : std::string()) + std::to_string(m % 60) + " min";
+          break;
+        }
+      }
+    }
+    set_bg(dt, p.bg);
+    for (lv_obj_t* o : {d_ic, d_head, d_big, d_sub}) set_color(o, p.fg);
+    set_text(d_head, head);
+    set_text(d_big, big);
+    set_text(d_sub, sub);
+    if (ban) set_hidden(d_sub, text_width(d_big) + text_width(d_sub) > 268);
+    else set_hidden(d_sub, false);
+    set_hidden(d_set, clock);
+    set_hidden(d_rec, !clock);
+    button_set_kind(d_rec, kind);
+
+    // 2. The other doses of today, two rows. Slots that are off fill up.
+    const std::vector<DoseOccurrence> today = h.doses_today();
+    const std::vector<int> active = sc.active_slots();
+    std::vector<int> show;
+    for (int k : active)
+      if (!(k == focus && focus_today)) show.push_back(k);
+    // Three left over: the tile shows tomorrow's first dose or last night's missed
+    // one. Keep the two doses closest to now.
+    const bool tomorrow = clock && !focus_today && timeutil::day_start(focus_time) > timeutil::day_start(now);
+    while (show.size() > 2) show.erase(tomorrow ? show.begin() : show.end() - 1);
+    for (int k = 0; k < 3 && show.size() < 2; ++k)
+      if (std::find(active.begin(), active.end(), k) == active.end()) show.push_back(k);
+    std::sort(show.begin(), show.end());
+    for (int i = 0; i < 2; ++i) {
+      set_hidden(row[i], i >= static_cast<int>(show.size()));
+      if (i >= static_cast<int>(show.size())) continue;
+      const int k = show[i];
+      const std::string at = timeutil::hm12(sc.slot_min[k]);
+      if (std::find(active.begin(), active.end(), k) == active.end()) {
+        set_row(i, k, icon::ring, col::kDim, "Off", true);
+        continue;
+      }
+      const DoseOccurrence* o = nullptr;
+      for (const auto& d : today)
+        if (d.slot == k) o = &d;
+      if (!o)
+        set_row(i, k, icon::ring, col::kMuted, at, false);
+      else if (o->state == DoseState::Taken)
+        set_row(i, k, icon::okc, col::kOk, timeutil::time12(o->taken_at), false);
+      else if (o->state == DoseState::Missed)
+        set_row(i, k, icon::err, col::kMedium, "Missed", false);
+      else
+        set_row(i, k, icon::clock, col::kMuted, at, false);
+    }
   }
 
   void refresh() override {
     Hub& h = *ctx().hub;
-    const Settings& s = h.settings();
-    WallTime now = h.now();
-    int ch = content_height() - 16;
-    if (ch != last_h) {
-      last_h = ch;
-      lv_obj_set_height(gcard, ch);
-      lv_obj_set_height(tcard, ch);
-      lv_obj_set_height(dcard, ch);
-      set_hidden(g_plot_box, ch < 330);
-      set_hidden(t_foot, ch < 300);
-      // With an alarm banner up there is no room for the last-injection lines;
-      // the dose rows and the Record button matter more then.
-      set_hidden(d_last1, ch < 300);
-      set_hidden(d_last2, ch < 300);
+    const bool ban = banner_on();
+    if (banner_ != static_cast<int>(ban)) {
+      banner_ = ban;
+      layout(ban);
     }
-
-    // Glucose (R4.1.3)
-    const GlucoseReading* r = h.latest_blood();
-    int today = 0;
-    for (const auto& x : h.readings())
-      if (!x.control && h.clock_valid() && timeutil::day_start(x.meter_time) == timeutil::day_start(now)) ++today;
-    set_text(g_count, std::to_string(today) + " today");
-    if (r) {
-      set_text(g_num, glucose_display(r->mgdl));
-      GlucoseStatus st = glucose_status(r->mgdl, s.glucose_low, s.glucose_high);
-      chip_set(g_chip, glucose_status_text(st), gtone(st));
-      set_color(g_num, st == GlucoseStatus::Low ? col::kBad : col::kText);
-      set_text(g_time, timeutil::when(r->meter_time, now));
-      const GlucoseReading* p = h.previous_blood();
-      if (p) {
-        int d = r->mgdl - p->mgdl;
-        set_text(g_delta, (d >= 0 ? "+" : "") + std::to_string(d) + " since " + timeutil::time12(p->meter_time));
-      } else {
-        set_text(g_delta, "");
-      }
-      set_hidden(g_chip, false);
-    } else {
-      set_text(g_num, "--");
-      set_color(g_num, col::kMuted);
-      set_hidden(g_chip, true);
-      set_text(g_time, "No reading yet");
-      set_text(g_delta, h.meter_bonded() ? "Test on the meter" : "Pair the meter in Settings");
-    }
-    align_beside(g_unit, g_num, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -18);
-    std::string key = readings_key(h) + ":" + std::to_string(now / 600);
-    if (key != plot_key && !lv_obj_has_flag(g_plot_box, LV_OBJ_FLAG_HIDDEN)) {
-      plot_key = key;
-      g_plot.set_range(now - kDay, now, 40, 350);
-      g_plot.set_band(70, 180, col::kOk);
-      g_plot.set_points(glucose_points(h, now - kDay, now, false), col::kInfo, true);
-    }
-
-    // Temperature (R4.1.3, R4.5.4, R4.5.6)
-    const TempMonitor& t = h.temp();
-    TempLabel tl = t.label();
-    if (t.has_value()) {
-      set_text(t_num, f1(t.value()));
-      set_color(t_num, ttone(tl) == Tone::Bad ? col::kBad : col::kText);
-      set_hidden(t_mark, false);
-      float c = std::max(-5.0f, std::min(40.0f, t.value()));
-      lv_obj_set_pos(t_mark, static_cast<int>((c + 5.0f) / 45.0f * 208.0f) - 5, 175);
-    } else {
-      set_text(t_num, "--");
-      set_color(t_num, col::kMuted);
-      set_hidden(t_mark, true);
-    }
-    align_beside(t_unit, t_num, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -18);
-    chip_set(t_chip, temp_label_text(tl), ttone(tl));
-
-    // Doses (teacher request, R4.1.3)
-    chip_set(d_opt, std::string("Option ") + option_letter(s.schedule.option), Tone::Muted);
-    std::vector<DoseOccurrence> ds = h.doses_today();
-    std::vector<int> active = s.schedule.active_slots();
-    for (int i = 0; i < 3; ++i) {
-      bool on = std::find(active.begin(), active.end(), i) != active.end();
-      set_text(d_time[i], timeutil::hm12(s.schedule.slot_min[i]));
-      set_color(d_time[i], on ? col::kText : col::kDim);
-      const DoseOccurrence* o = nullptr;
-      for (const auto& d : ds)
-        if (d.slot == i) o = &d;
-      std::string st;
-      uint32_t lc = col::kDim;
-      bool fill = false;
-      uint32_t tc = col::kMuted;
-      if (!on) {
-        st = "Off";
-      } else if (!h.clock_valid()) {
-        st = "Set the time";
-      } else if (o) {
-        switch (o->state) {
-          case DoseState::Taken:
-            st = "Taken " + timeutil::time12(o->taken_at);
-            lc = col::kOk;
-            fill = true;
-            break;
-          case DoseState::Later: st = "Later"; lc = col::kOk; break;
-          case DoseState::Soon:
-            st = "Next, " + std::to_string((o->time - now + 59) / 60) + " min";
-            lc = col::kOk;
-            break;
-          case DoseState::Due:
-            st = "Due now";
-            lc = col::kInfo;
-            fill = true;
-            tc = col::kInfo;
-            break;
-          case DoseState::Missed:
-            st = "Missed";
-            lc = col::kWarn;
-            fill = true;
-            tc = col::kWarn;
-            break;
-        }
-      }
-      set_text(d_state[i], st);
-      set_color(d_state[i], tc);
-      lamp_set(d_lamp[i], lc, fill);
-    }
-    if (!h.injections().empty()) {
-      WallTime li = h.injections().back();
-      set_text(d_last1, "Last injection, " + timeutil::ago(li, now));
-      set_text(d_last2, timeutil::when(li, now));
-    } else {
-      set_text(d_last1, "Last injection");
-      set_text(d_last2, "None recorded");
-    }
+    refresh_glucose(h, ban);
+    refresh_temp(h, ban);
+    refresh_doses(h, ban);
   }
 };
 
-// ------------------------------------------------------------------ Glucose list
+// ------------------------------------------------------------------ lists
 
-struct Row {
-  lv_obj_t* box;
-  lv_obj_t* when;
-  lv_obj_t* value;
-  lv_obj_t* unit;
-  lv_obj_t* chip;
+// The column on the right of the Glucose and Insulin pages.
+struct SideList {
+  lv_obj_t *head, *count, *list, *empty;
+  void create(lv_obj_t* root, const char* title, const char* none) {
+    head = text(root, &nx_s20, col::kText, 426, 0, title);
+    count = text(root, &nx_r18, col::kMuted, 30, 0, "", At::Right);
+    list = box(root, 420, 0, 256, 100);
+    scroll_y(list);
+    empty = para(root, &nx_r18, col::kMuted, 426, 0, 244, none, 25);
+  }
+  void layout(int y, int bottom) {
+    place(head, 426, y + 27);
+    place(count, -30, y + 26);
+    lv_obj_set_y(list, y + 40);
+    lv_obj_set_height(list, bottom - y - 40);
+    place(empty, 426, y + 62);
+  }
+  lv_obj_t* row(int i) {
+    lv_obj_t* r = tile(list, 0, i * 70, 256, 62, pal::kGrey.bg, kRadiusIn);
+    return r;
+  }
 };
 
 struct GlucoseScreen : ScreenView {
-  lv_obj_t *chart_card, *list_card, *list, *count, *band_lab, *empty;
+  struct Row {
+    lv_obj_t *box, *when, *state, *pill, *value;
+  };
+  lv_obj_t *data, *chart, *none, *n_text, *n_btn, *n_icon, *n_head;
+  SideList side;
   TimePlot plot;
   std::vector<Row> rows;
   std::string key;
-  int last_h = 0;
+  int banner_ = -1;
 
   void build(lv_obj_t* parent) override {
-    root = lv_obj_create(parent);
-    lv_obj_set_size(root, kW, LV_PCT(100));
-    lv_obj_set_style_bg_opa(root, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(root, 0, 0);
-    lv_obj_set_style_pad_all(root, 0, 0);
-    no_scroll(root);
-    chart_card = card(root, 10, 8, 440, 344);
-    label(chart_card, f_20(), col::kMuted, "Last 24 h");
-    band_lab = label(chart_card, f_20(), col::kMuted, "");
-    lv_obj_align(band_lab, LV_ALIGN_TOP_RIGHT, 0, 0);
-    plot.create(chart_card, 0, 34, 416, 286, true);
-    list_card = card(root, 460, 8, 330, 344);
-    label(list_card, f_20(), col::kMuted, "Readings");
-    count = label(list_card, f_20(), col::kMuted, "");
-    lv_obj_align(count, LV_ALIGN_TOP_RIGHT, 0, 0);
-    list = lv_obj_create(list_card);
-    lv_obj_set_pos(list, 0, 32);
-    lv_obj_set_size(list, 306, 288);
-    lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(list, 0, 0);
-    lv_obj_set_style_pad_all(list, 0, 0);
-    lv_obj_set_style_pad_row(list, 8, 0);
-    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    empty = label(list, f_20(), col::kMuted, "No readings yet. Test on the meter and the result shows here.");
-    lv_obj_set_width(empty, 300);
-    lv_label_set_long_mode(empty, LV_LABEL_LONG_MODE_WRAP);
-    name(list, "glucose.list");
+    root = box(parent, 0, 0, kPanelW, kH);
+    data = box(root, 0, 0, kPanelW, kH);
+    chart = tile(data, 24, kTop, 384, 392, pal::kGrey.bg);
+    text(chart, &nx_s20, col::kText, 20, 35, "Last 24 hours");
+    text(chart, &nx_r18, col::kMuted, 20, 34, "Target 70 to 180", At::Right);
+    side.create(data, "Readings", "");
+    name(side.list, "glucose.list");
+    // Before the first reading.
+    none = tile(root, 24, kTop, 652, 392, pal::kGrey.bg);
+    n_icon = icon_at(none, &nx_i48, 0x7C93B2, 302, 78, icon::drop);
+    n_head = text(none, &nx_s28, col::kText, 0, 166, "No readings yet", At::Center);
+    n_text = para(none, &nx_r20, col::kMuted, 0, 209, 440, "", 28);
+    lv_obj_set_style_align(n_text, LV_ALIGN_TOP_MID, 0);
+    lv_obj_set_style_text_align(n_text, LV_TEXT_ALIGN_CENTER, 0);
+    n_btn = button(none, "Pair meter", 216, 259, 220, 64, Kind::Primary);
+    lv_obj_add_event_cb(n_btn, [](lv_event_t*) {
+      show_settings(SettingsPage::Meter);
+      ctx().hub->pair_start();
+      open_pair_list();
+    }, LV_EVENT_CLICKED, nullptr);
+    name(n_btn, "glucose.pair");
   }
 
-  Row make_row() {
-    Row r;
-    r.box = lv_obj_create(list);
-    lv_obj_set_size(r.box, 300, 76);
-    lv_obj_set_style_bg_color(r.box, lv_color_hex(col::kCard2), 0);
-    lv_obj_set_style_border_width(r.box, 0, 0);
-    lv_obj_set_style_radius(r.box, 12, 0);
-    lv_obj_set_style_pad_all(r.box, 8, 0);
-    no_scroll(r.box);
-    lv_obj_remove_flag(r.box, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(r.box, LV_OBJ_FLAG_EVENT_BUBBLE);
-    r.when = label(r.box, f_b22(), col::kText, "");
-    lv_obj_set_pos(r.when, 4, 0);
-    r.chip = chip(r.box);
-    lv_obj_set_pos(r.chip, 0, 30);
-    r.value = label(r.box, f_b30(), col::kText, "");
-    lv_obj_align(r.value, LV_ALIGN_TOP_RIGHT, -4, -2);
-    r.unit = label(r.box, f_16(), col::kMuted, "mg/dL");
-    lv_obj_align(r.unit, LV_ALIGN_BOTTOM_RIGHT, -4, 0);
-    return r;
+  void layout(bool ban) {
+    const int y = ban ? kTopBanner : kTop, h = kBottom - y;
+    lv_obj_set_y(chart, y);
+    lv_obj_set_height(chart, h);
+    plot.create(chart, 16, 47, 352, h - 64, col::kText, col::kPrimary, 2);
+    side.layout(y, kBottom);
+    lv_obj_set_y(none, y);
+    lv_obj_set_height(none, h);
+    const int up = ban ? 58 : 0;
+    place(n_icon, 302, 126 - up);
+    place(n_head, 0, 166 - up);
+    place(n_text, 0, 209 - up);
+    lv_obj_set_y(n_btn, 259 - up);
+    key.clear();
   }
 
   void refresh() override {
     Hub& h = *ctx().hub;
     const Settings& s = h.settings();
-    WallTime now = h.now();
-    int ch = content_height() - 16;
-    if (ch != last_h) {
-      last_h = ch;
-      lv_obj_set_height(chart_card, ch);
-      lv_obj_set_height(list_card, ch);
-      lv_obj_set_height(list, ch - 56);
-      plot.create(chart_card, 0, 34, 416, ch - 58, true);
-      key.clear();
+    const WallTime now = h.now();
+    if (banner_ != static_cast<int>(banner_on())) {
+      banner_ = banner_on();
+      layout(banner_);
     }
-    std::string k = readings_key(h) + ":" + std::to_string(now / 60);
+    const std::string k = readings_key(h) + ":" + std::to_string(now / 60) + (h.meter_bonded() ? "b" : "-");
     if (k == key) return;
     key = k;
-    set_text(count, std::to_string(h.readings().size()) + " saved");
-    set_text(band_lab, "Shaded: 70 to 180");
-    plot.set_range(now - kDay, now, 40, 400);
-    plot.set_band(70, 180, col::kOk);
-    plot.set_hlines({{static_cast<float>(s.glucose_low), col::kBad},
-                     {180.0f, col::kOk},
-                     {static_cast<float>(s.glucose_high), col::kWarn}});
-    plot.set_points(glucose_points(h, now - kDay, now, true), col::kInfo, true);
-    plot.set_xlabels(day_axis(now));
-
     const auto& rd = h.readings();
-    size_t n = std::min<size_t>(rd.size(), 50);
-    while (rows.size() < n) rows.push_back(make_row());
-    set_hidden(empty, n > 0);
+    set_hidden(none, !rd.empty());
+    set_hidden(data, rd.empty());
+    if (rd.empty()) {
+      set_hidden(n_btn, h.meter_bonded());
+      set_text(n_text, h.meter_bonded() ? "Test on the meter and the result shows here."
+                                        : "Test on the meter and the result shows here. If the meter is new, pair it first.");
+      return;
+    }
+    set_text(side.count, std::to_string(rd.size()) + " saved");
+    plot.set_range(now, 40, 400);
+    plot.set_band(70, 180, pal::kGreen.bg);
+    plot.set_limits({{static_cast<float>(s.glucose_low), 0xC4372C},
+                     {180.0f, 0x5C9E58},
+                     {static_cast<float>(s.glucose_high), 0xE08A1E}});
+    plot.set_points(glucose_points(h, now - kDay, now), true);
+
+    const size_t n = std::min<size_t>(rd.size(), 50);
+    while (rows.size() < n) {
+      Row r;
+      r.box = side.row(static_cast<int>(rows.size()));
+      r.when = text(r.box, &nx_s18, col::kText, 12, 26);
+      r.state = text(r.box, &nx_r18, col::kMuted, 12, 48);
+      r.pill = tile(r.box, 184, 10, 64, 42, 0, 6);
+      r.value = text(r.pill, &nx_s26, 0, 0, 30, "", At::Center);
+      rows.push_back(r);
+    }
     for (size_t i = 0; i < rows.size(); ++i) {
-      bool on = i < n;
-      set_hidden(rows[i].box, !on);
-      if (!on) continue;
+      set_hidden(rows[i].box, i >= n);
+      if (i >= n) continue;
       const GlucoseReading& r = rd[rd.size() - 1 - i];  // newest first
-      set_text(rows[i].when, timeutil::when(r.meter_time, now));
+      const GlucoseStatus st = glucose_status(r.mgdl, s.glucose_low, s.glucose_high);
+      const Pal p = r.control ? pal::kNotice : glucose_pal(st);
+      set_text(rows[i].when, list_when(r.meter_time, now));
+      set_text(rows[i].state, r.control ? "Control solution" : glucose_status_text(st));
       set_text(rows[i].value, glucose_display(r.mgdl));
-      if (r.control) {
-        chip_set(rows[i].chip, "Control", Tone::Muted);
-        set_color(rows[i].value, col::kMuted);
-      } else {
-        GlucoseStatus st = glucose_status(r.mgdl, s.glucose_low, s.glucose_high);
-        chip_set(rows[i].chip, glucose_status_text(st), gtone(st));
-        set_color(rows[i].value, gcolor(r.mgdl, s));
-      }
+      set_color(rows[i].value, p.fg);
+      set_bg(rows[i].pill, p.bg);
     }
   }
 };
@@ -453,96 +481,82 @@ struct GlucoseScreen : ScreenView {
 // ------------------------------------------------------------------ Insulin
 
 struct InsulinScreen : ScreenView {
-  lv_obj_t *list_card, *chart_card, *list, *count, *now_lab, *empty;
+  struct Row {
+    lv_obj_t *box, *when, *ago;
+  };
+  lv_obj_t *chart, *now_lab;
+  SideList side;
   TimePlot plot;
-  std::vector<std::pair<lv_obj_t*, std::pair<lv_obj_t*, lv_obj_t*>>> rows;
+  std::vector<Row> rows;
   std::string key;
-  int last_h = 0;
+  int banner_ = -1;
 
   void build(lv_obj_t* parent) override {
-    root = lv_obj_create(parent);
-    lv_obj_set_size(root, kW, LV_PCT(100));
-    lv_obj_set_style_bg_opa(root, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(root, 0, 0);
-    lv_obj_set_style_pad_all(root, 0, 0);
-    no_scroll(root);
-    list_card = card(root, 10, 8, 330, 344);
-    label(list_card, f_20(), col::kMuted, "Injections");
-    count = label(list_card, f_20(), col::kMuted, "");
-    lv_obj_align(count, LV_ALIGN_TOP_RIGHT, 0, 0);
-    list = lv_obj_create(list_card);
-    lv_obj_set_pos(list, 0, 32);
-    lv_obj_set_size(list, 306, 288);
-    lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(list, 0, 0);
-    lv_obj_set_style_pad_all(list, 0, 0);
-    lv_obj_set_style_pad_row(list, 8, 0);
-    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    empty = label(list, f_20(), col::kMuted, "No injections yet. Tap Record injection on Home after each one.");
-    lv_obj_set_width(empty, 300);
-    lv_label_set_long_mode(empty, LV_LABEL_LONG_MODE_WRAP);
-    chart_card = card(root, 350, 8, 440, 344);
-    label(chart_card, f_20(), col::kMuted, "Insulin temp., last 24 h");
-    now_lab = label(chart_card, f_20(), col::kMuted, "");
-    lv_obj_align(now_lab, LV_ALIGN_TOP_RIGHT, 0, 0);
-    plot.create(chart_card, 0, 34, 416, 286, true);
-    name(list, "insulin.list");
+    root = box(parent, 0, 0, kPanelW, kH);
+    chart = tile(root, 24, kTop, 384, 392, pal::kBlue.bg);
+    icon_at(chart, &nx_i24, pal::kBlue.fg, 20, 15, icon::temp);
+    text(chart, &nx_s20, pal::kBlue.fg, 52, 33, "Insulin temperature");
+    text(chart, &nx_r18, pal::kBlue.fg, 20, 59, "Last 24 hours");
+    now_lab = text(chart, &nx_m32, pal::kBlue.fg, 20, 50, "", At::Right);
+    side.create(root, "Injections", "None yet. Tap Record injection on Home after each one.");
+    name(side.list, "insulin.list");
+    name(now_lab, "insulin.temp");
+  }
+
+  void layout(bool ban) {
+    const int y = ban ? kTopBanner : kTop, h = kBottom - y;
+    lv_obj_set_y(chart, y);
+    lv_obj_set_height(chart, h);
+    plot.create(chart, 16, 75, 352, h - 92, pal::kBlue.fg, col::kPrimary, 3);
+    side.layout(y, kBottom);
+    key.clear();
   }
 
   void refresh() override {
     Hub& h = *ctx().hub;
-    WallTime now = h.now();
-    int ch = content_height() - 16;
-    if (ch != last_h) {
-      last_h = ch;
-      lv_obj_set_height(chart_card, ch);
-      lv_obj_set_height(list_card, ch);
-      lv_obj_set_height(list, ch - 56);
-      plot.create(chart_card, 0, 34, 416, ch - 58, true);
-      key.clear();
+    const WallTime now = h.now();
+    if (banner_ != static_cast<int>(banner_on())) {
+      banner_ = banner_on();
+      layout(banner_);
     }
     const auto& hist = h.temp().history();
-    std::string k = std::to_string(h.injections().size()) + ":" + std::to_string(hist.size()) + ":" +
-                    std::to_string(now / 60);
+    const std::string val = h.temp().has_value() ? f1(h.temp().value()) + kDegC : "--";
+    set_text(now_lab, val);
+    const std::string k = std::to_string(h.injections().size()) + ":" + std::to_string(hist.size()) + ":" +
+                          std::to_string(now / 60);
     if (k == key) return;
     key = k;
-    set_text(now_lab, h.temp().has_value() ? "Now " + f1(h.temp().value()) + " \xC2\xB0" "C" : "No reading");
-    plot.set_range(now - kDay, now, -5, 40);
-    plot.set_band(2, 30, col::kOk);
-    plot.set_hlines({{2.0f, col::kBad}, {8.0f, col::kInfo}, {30.0f, col::kBad}});
     std::vector<TimePlot::Pt> pts;
+    float lo = 0, hi = 34;  // wider if it was colder or hotter than that
     for (const auto& p : hist)
-      if (p.t >= now - kDay) pts.push_back({p.t, p.c, col::kInfo, false, true});
-    plot.set_points(pts, col::kInfo, false);
-    plot.set_xlabels(day_axis(now));
+      if (p.t >= now - kDay) {
+        pts.push_back({p.t, p.c, col::kPrimary, false, true});
+        lo = std::min(lo, p.c - 2);
+        hi = std::max(hi, p.c + 2);
+      }
+    plot.set_range(now, lo, hi);
+    plot.set_band(2, 30, 0xEAF3FE);
+    plot.set_limits({{2.0f, 0xC4372C}, {30.0f, 0xC4372C}});
+    plot.set_points(pts, false);
 
     const auto& inj = h.injections();
-    set_text(count, std::to_string(inj.size()) + " recorded");
-    size_t n = std::min<size_t>(inj.size(), 30);
+    set_text(side.count, std::to_string(inj.size()) + " recorded");
+    set_hidden(side.empty, !inj.empty());
+    const size_t n = std::min<size_t>(inj.size(), 30);
     while (rows.size() < n) {
-      lv_obj_t* box = lv_obj_create(list);
-      lv_obj_set_size(box, 300, 70);
-      lv_obj_set_style_bg_color(box, lv_color_hex(col::kCard2), 0);
-      lv_obj_set_style_border_width(box, 0, 0);
-      lv_obj_set_style_radius(box, 12, 0);
-      lv_obj_set_style_pad_all(box, 8, 0);
-      no_scroll(box);
-      lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_t* a = label(box, f_b22(), col::kText, "");
-      lv_obj_set_pos(a, 4, 0);
-      lv_obj_t* b = label(box, f_20(), col::kMuted, "");
-      lv_obj_set_pos(b, 4, 30);
-      rows.push_back({box, {a, b}});
+      Row r;
+      r.box = side.row(static_cast<int>(rows.size()));
+      icon_at(r.box, &nx_i28, col::kOk, 15, 17, icon::okc);
+      r.when = text(r.box, &nx_s18, col::kText, 54, 26);
+      r.ago = text(r.box, &nx_r18, col::kMuted, 54, 48);
+      rows.push_back(r);
     }
-    set_hidden(empty, n > 0);
     for (size_t i = 0; i < rows.size(); ++i) {
-      bool on = i < n;
-      set_hidden(rows[i].first, !on);
-      if (!on) continue;
-      WallTime t = inj[inj.size() - 1 - i];
-      set_text(rows[i].second.first, timeutil::when(t, now));
-      set_text(rows[i].second.second, timeutil::ago(t, now));
+      set_hidden(rows[i].box, i >= n);
+      if (i >= n) continue;
+      const WallTime t = inj[inj.size() - 1 - i];
+      set_text(rows[i].when, list_when(t, now));
+      set_text(rows[i].ago, timeutil::ago(t, now));
     }
   }
 };

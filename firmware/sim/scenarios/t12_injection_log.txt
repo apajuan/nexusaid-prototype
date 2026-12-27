@@ -11,7 +11,9 @@ expect log INJECTION 1
 say Tap, then switch off and on
 power cycle
 expect injections 1
-expect text home.dose0 Taken 6:55
+expect text home.row0 Morning dose
+expect icon home.row0.icon okc
+expect text home.row0.value 6:55 AM
 say Tap then Undo
 advance_to 11:50
 wake

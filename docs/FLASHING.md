@@ -115,7 +115,7 @@ Type `help` for the commands. Useful ones: `version`, `selftest`, `i2cscan`,
 `time set 2026-12-20 08:00:00`, `log tail`.
 
 On boot the hub prints its version and build date, and shows them on the
-screen and in Settings > About.
+screen and in Settings > Records and about.
 
 ## Flash from the browser instead
 

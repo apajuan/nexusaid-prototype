@@ -12,12 +12,14 @@ namespace {
 bool (*g_raw_touch)(int*, int*) = nullptr;
 
 struct SelfTestScreen : ScreenView {
+  SubPage page;
   lv_obj_t* rows[SelfTest::kCount];
   lv_obj_t* res[SelfTest::kCount];
-  lv_obj_t* panel;
   lv_obj_t* p_title;
   lv_obj_t* p_text;
+  lv_obj_t* p_note;
   lv_obj_t* p_btn[4];
+  int banner_ = -1;
   int step = -1;          // the interactive step on show, -1 = overview
   int sub = 0;            // sub-step (alarm level, backlight level, touch target)
   MonoMs sub_start = 0;
@@ -31,30 +33,30 @@ struct SelfTestScreen : ScreenView {
 
   void build(lv_obj_t* parent) override {
     me = this;
-    root = lv_obj_create(parent);
-    lv_obj_set_size(root, kW, LV_PCT(100));
-    lv_obj_set_style_bg_opa(root, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(root, 0, 0);
-    lv_obj_set_style_pad_all(root, 0, 0);
-    no_scroll(root);
-    lv_obj_t* list = card(root, 10, 8, 380, 344);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    page.create(parent, "Self-test", [](lv_event_t*) { show_settings(SettingsPage::About); }, "selftest.back");
+    root = page.root;
+    lv_obj_t* list = tile(page.body, 24, 8, 320, 336, pal::kGrey.bg);
     for (int i = 0; i < SelfTest::kCount; ++i) {
-      rows[i] = label(list, f_20(), col::kText, ctx().st->steps()[i].name);
-      lv_obj_set_pos(rows[i], 0, i * 32);
-      res[i] = label(list, f_b22(), col::kMuted, "----");
-      lv_obj_align(res[i], LV_ALIGN_TOP_RIGHT, 0, i * 32);
+      rows[i] = tile(list, 8, 8 + i * 32, 304, 32, pal::kGrey.bg, kRadiusS);
+      // "3. DS3231 clock": the number gets its own column.
+      const std::string full = ctx().st->steps()[i].name;
+      const size_t dot = full.find(". ");
+      text(rows[i], &nx_r18, col::kMuted, 10, 22, full.substr(0, dot).c_str());
+      text(rows[i], &nx_r18, col::kText, 40, 22, full.substr(dot + 2).c_str());
+      res[i] = text(rows[i], &nx_s18, col::kMuted, 10, 22, "", At::Right);
     }
-    panel = card(root, 400, 8, 390, 344);
-    p_title = label(panel, f_b30(), col::kText, "");
-    p_text = label(panel, f_20(), col::kText, "");
-    lv_obj_set_pos(p_text, 0, 44);
-    lv_obj_set_width(p_text, 366);
-    lv_label_set_long_mode(p_text, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_t* panel = tile(page.body, 356, 8, 320, 336, 0xFFFFFF);
+    lv_obj_set_style_border_width(panel, 2, 0);
+    lv_obj_set_style_border_color(panel, lv_color_hex(0xDDE3EE), 0);
+    // Children count from inside the 2 px border.
+    p_title = text(panel, &nx_s26, col::kText, 18, 41);
+    p_text = para(panel, &nx_r18, col::kText, 18, 75, 282, "", 25);
+    p_note = para(panel, &nx_s18, col::kBad, 18, 153, 282, "", 23);
+    lv_obj_set_height(p_note, 46);
+    lv_label_set_long_mode(p_note, LV_LABEL_LONG_MODE_DOTS);
     for (int i = 0; i < 4; ++i) {
-      p_btn[i] = button(panel, "", 176, 58, i % 2 == 1);
-      lv_obj_set_pos(p_btn[i], (i % 2) * 190, 200 + (i / 2) * 66);
+      p_btn[i] = button(panel, "", 18 + (i % 2) * 145, 184 + (i / 2) * 70, 135, 60,
+                        i == 1 ? Kind::Primary : Kind::Second, &nx_s18);
       lv_obj_add_event_cb(p_btn[i], btn_cb, LV_EVENT_CLICKED, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
       name(p_btn[i], "selftest.b" + std::to_string(i));
     }
@@ -67,6 +69,8 @@ struct SelfTestScreen : ScreenView {
     for (int i = 0; i < 4; ++i) {
       set_hidden(p_btn[i], t[i] == nullptr);
       if (t[i]) button_set_text(p_btn[i], t[i]);
+      // Two buttons: use the lower row, the text above may be long.
+      lv_obj_set_y(p_btn[i], i >= 2 || !c ? 254 : 184);
     }
   }
 
@@ -90,26 +94,16 @@ struct SelfTestScreen : ScreenView {
 
   void show_touch_target() {
     close_overlay();
-    overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(overlay, kW, kH);
-    lv_obj_set_pos(overlay, 0, 0);
-    lv_obj_set_style_bg_color(overlay, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_border_width(overlay, 0, 0);
-    lv_obj_set_style_radius(overlay, 0, 0);
-    // The theme's padding would shift the crosses about 20 px from the spot
-    // where the tap is expected, and fail a good touch panel.
-    lv_obj_set_style_pad_all(overlay, 0, 0);
-    no_scroll(overlay);
-    lv_obj_t* t = label(overlay, f_24(), col::kText, "");
-    lv_label_set_text_fmt(t, "Tap the centre of the cross (%d of %d)", sub + 1, kTargets);
-    lv_obj_align(t, LV_ALIGN_CENTER, 0, sub == 4 ? 60 : 0);
+    overlay = tile(lv_layer_top(), 0, 0, kW, kH, col::kPanel, 0);
+    lv_obj_add_flag(overlay, LV_OBJ_FLAG_CLICKABLE);
+    const int ty0 = sub == 4 ? 330 : 240;  // clear of the cross in the middle
+    text(overlay, &nx_s26, col::kText, 0, ty0 - 10, "Tap the centre of the cross", At::Center);
+    text(overlay, &nx_r20, col::kMuted, 0, ty0 + 24, (std::to_string(sub + 1) + " of " + std::to_string(kTargets)).c_str(),
+         At::Center);
+    tile(overlay, tx(sub) - 26, ty(sub) - 26, 52, 52, col::kSelBg, LV_RADIUS_CIRCLE);
     for (int k = 0; k < 2; ++k) {
-      lv_obj_t* bar = lv_obj_create(overlay);
-      lv_obj_set_size(bar, k ? 4 : 50, k ? 50 : 4);
-      lv_obj_set_pos(bar, tx(sub) - (k ? 2 : 25), ty(sub) - (k ? 25 : 2));
-      lv_obj_set_style_bg_color(bar, lv_color_hex(col::kWarn), 0);
-      lv_obj_set_style_border_width(bar, 0, 0);
-      lv_obj_remove_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_t* bar = tile(overlay, tx(sub) - (k ? 2 : 30), ty(sub) - (k ? 30 : 2), k ? 4 : 60, k ? 60 : 4,
+                           col::kPrimary, 0);
       if (k) name(bar, "selftest.cross");
     }
     lv_obj_add_event_cb(overlay, [](lv_event_t* e) {
@@ -137,37 +131,18 @@ struct SelfTestScreen : ScreenView {
   // --- step 7: colour bars and a 1-pixel grid ---
   void show_display_test() {
     close_overlay();
-    overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(overlay, kW, kH);
-    lv_obj_set_pos(overlay, 0, 0);
-    lv_obj_set_style_bg_color(overlay, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_border_width(overlay, 0, 0);
-    lv_obj_set_style_radius(overlay, 0, 0);
-    lv_obj_set_style_pad_all(overlay, 0, 0);
-    no_scroll(overlay);
+    overlay = tile(lv_layer_top(), 0, 0, kW, kH, 0x000000, 0);
+    lv_obj_add_flag(overlay, LV_OBJ_FLAG_CLICKABLE);
     const uint32_t bars[8] = {0xFFFFFF, 0xFFFF00, 0x00FFFF, 0x00FF00, 0xFF00FF, 0xFF0000, 0x0000FF, 0x000000};
     const char* names[8] = {"white", "yellow", "cyan", "green", "magenta", "red", "blue", "black"};
     for (int i = 0; i < 8; ++i) {
-      lv_obj_t* b = lv_obj_create(overlay);
-      lv_obj_set_pos(b, i * 100, 0);
-      lv_obj_set_size(b, 100, 240);
-      lv_obj_set_style_bg_color(b, lv_color_hex(bars[i]), 0);
-      lv_obj_set_style_border_width(b, 0, 0);
-      lv_obj_set_style_radius(b, 0, 0);
-      lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_t* l = label(b, f_16(), i < 4 ? 0x000000 : 0xFFFFFF, names[i]);
-      lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -4);
+      lv_obj_t* b = tile(overlay, i * 100, 0, 100, 240, bars[i], 0);
+      text(b, &nx_r16, i < 4 ? 0x000000 : 0xFFFFFF, 0, 230, names[i], At::Center);
     }
     // Grey ramp shows banding from a wrong colour depth.
     for (int i = 0; i < 32; ++i) {
-      lv_obj_t* b = lv_obj_create(overlay);
-      lv_obj_set_pos(b, i * 25, 240);
-      lv_obj_set_size(b, 25, 60);
       uint32_t g = static_cast<uint32_t>(i * 255 / 31);
-      lv_obj_set_style_bg_color(b, lv_color_hex((g << 16) | (g << 8) | g), 0);
-      lv_obj_set_style_border_width(b, 0, 0);
-      lv_obj_set_style_radius(b, 0, 0);
-      lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
+      tile(overlay, i * 25, 240, 25, 60, (g << 16) | (g << 8) | g, 0);
     }
     // 1-pixel grid every 10 px, and a 1-pixel frame on the panel edge.
     static lv_point_precise_t pts[200][2];
@@ -186,28 +161,20 @@ struct SelfTestScreen : ScreenView {
       lv_obj_set_style_line_width(l, 1, 0);
       lv_obj_set_style_line_color(l, lv_color_hex(0xFFFFFF), 0);
     }
-    lv_obj_t* frame = lv_obj_create(overlay);
-    lv_obj_set_pos(frame, 0, 0);
-    lv_obj_set_size(frame, kW, kH);
-    lv_obj_set_style_bg_opa(frame, LV_OPA_TRANSP, 0);
+    lv_obj_t* frame = box(overlay, 0, 0, kW, kH);
     lv_obj_set_style_border_color(frame, lv_color_hex(0xFF0000), 0);
     lv_obj_set_style_border_width(frame, 1, 0);
-    lv_obj_set_style_radius(frame, 0, 0);
-    lv_obj_remove_flag(frame, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t* ok = button(overlay, "Looks right", 220, 60, true);
-    lv_obj_set_pos(ok, 560, 410);
+    lv_obj_t* ok = button(overlay, "Looks right", 590, 410, 190, 60, Kind::Primary);
     lv_obj_add_event_cb(ok, [](lv_event_t*) {
       me->finish(SelfTest::DISPLAY, StepResult::Pass, "Colours in order, grid sharp, red frame on all 4 edges");
     }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* bad = button(overlay, "Looks wrong", 220, 60, false);
-    lv_obj_set_pos(bad, 320, 410);
+    lv_obj_t* bad = button(overlay, "Looks wrong", 388, 410, 190, 60);
     lv_obj_add_event_cb(bad, [](lv_event_t*) {
       me->finish(SelfTest::DISPLAY, StepResult::Fail, "Colours, grid or edge looked wrong: check panel timing and RGB order");
     }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* hint = label(overlay, f_16(), col::kText,
-                           "Bars: white, yellow, cyan, green,\nmagenta, red, blue, black. Smooth grey ramp.\n"
-                           "Even grid. Red line on every edge.");
-    lv_obj_set_pos(hint, 10, 404);
+    para(overlay, &nx_r16, 0xFFFFFF, 14, 424, 366,
+         "Bars: white, yellow, cyan, green, magenta, red, blue, black. Smooth grey ramp. Even grid. Red line on every "
+         "edge.", 21);
     name(ok, "selftest.display.ok");
     name(bad, "selftest.display.bad");
   }
@@ -245,7 +212,7 @@ struct SelfTestScreen : ScreenView {
             }
         }
         if (b == 2) h.save_selftest();
-        if (b == 3) show(Screen::Settings);
+        if (b == 3) show_settings(SettingsPage::About);
         break;
       case SelfTest::ALARM:  // [Did not hear] [Heard it] [Play again] [Skip]
         if (b == 0 || b == 1) {
@@ -290,25 +257,33 @@ struct SelfTestScreen : ScreenView {
   void refresh() override {
     SelfTest& st = *ctx().st;
     Hub& h = *ctx().hub;
-    for (int i = 0; i < SelfTest::kCount; ++i) {
-      StepResult r = st.steps()[i].result;
-      set_text(res[i], step_result_text(r));
-      set_color(res[i], r == StepResult::Pass   ? col::kOk
-                        : r == StepResult::Fail ? col::kBad
-                        : r == StepResult::Skip ? col::kWarn
-                                                : col::kMuted);
-      set_color(rows[i], i == step ? col::kWarn : col::kText);
+    if (banner_ != static_cast<int>(banner_on())) {
+      banner_ = banner_on();
+      page.layout(banner_);
     }
+    for (int i = 0; i < SelfTest::kCount; ++i) {
+      const StepResult r = st.steps()[i].result;
+      set_text(res[i], r == StepResult::Pass   ? "Pass"
+                       : r == StepResult::Fail ? "Fail"
+                       : r == StepResult::Skip ? "Skipped"
+                                               : "");
+      set_color(res[i], r == StepResult::Pass ? col::kOk : r == StepResult::Fail ? col::kBad : col::kMuted);
+      set_bg(rows[i], i == step ? col::kSelBg : pal::kGrey.bg);
+    }
+    set_hidden(p_note, step != -1);
     static const char* lvn[3] = {"high", "medium", "low"};
     switch (step) {
       case -1: {
-        set_text(p_title, "Self-test");
-        std::string t = "Steps 1 to 5 check the parts on the I2C bus and the SD card. Steps 6 to 10 need you.\n\n";
-        int last = -1;
-        for (int i = 0; i < SelfTest::kCount; ++i)
-          if (st.steps()[i].result != StepResult::NotRun) last = i;
-        if (last >= 0) t += std::string(st.steps()[last].name) + ": " + st.steps()[last].detail;
-        set_text(p_text, t);
+        int done = 0, fail = -1;
+        for (int i = 0; i < SelfTest::kCount; ++i) {
+          const StepResult r = st.steps()[i].result;
+          if (r != StepResult::NotRun) ++done;
+          if (r == StepResult::Fail && fail < 0) fail = i;
+        }
+        set_text(p_title, std::to_string(done) + " of " + std::to_string(static_cast<int>(SelfTest::kCount)) + " done");
+        set_text(p_text, "Steps 1 to 5 check the parts by themselves. Steps 6 to 10 need you.");
+        const std::string num = fail < 0 ? "" : std::to_string(fail + 1) + ". ";
+        set_text(p_note, fail < 0 ? "" : num + st.steps()[fail].detail);
         set_buttons("Run 1 to 5", "Next step", "Save report", "Exit");
         break;
       }

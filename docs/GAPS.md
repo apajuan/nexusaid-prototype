@@ -154,6 +154,27 @@ These were not asked for. Each one closes a hole found while writing tests.
 8. **"Clock not set" is its own low alarm.** Dose reminders cannot work
    without the time, so the hub says so instead of staying quiet.
 
+## Screen design (27 Dec 2026)
+
+Apa picked the "tonal tiles" design out of several mockups and approved all
+43 views before it was built. It follows a wall tablet: a menu on the left,
+flat coloured tiles, big numbers. The alarm rules did not change. These
+choices came with it:
+
+| Choice | Why |
+| --- | --- |
+| On Home, "dose due" shows only in the dose tile, not also in an alarm bar. Other pages show the bar. "Set the time" works the same way. | The bar would say the same thing twice (Apa). |
+| The dose tile has no Silence button when a dose is due. The mockup had one. | A dose due alarm beeps once, so there is nothing to silence. A missed dose does repeat, and its bar has Silence while it sounds. |
+| The alarm bar sits at the top, under the time. The page below gets shorter. | The advice stays next to the numbers it is about. |
+| The bar shows the most urgent alarm. "2 more" opens the list of all of them. | "+2" was not clear (Apa). |
+| Next to "2 more" on Home, the bar has no Record button. | Home has Record injection in the dose tile, and the advice text needs the room. |
+| The self-test page hides notices (missing sensor, no SD card), but no alarms. | It lists missing parts itself and needs the whole page. |
+| "Last injection" and the "Option C" label are not on Home. | They are on Insulin and Schedule (Apa). |
+| Settings is a menu with seven pages. | No long page to scroll. Scrolling is the slowest thing on this board. |
+| Nothing moves: pages switch at once. | A motion test on the board comes first (`docs/HISTORY.md` has the flicker story). |
+
+Every view is in `firmware/sim/scenarios/views.txt`.
+
 ## Wiring changes from the electrical checks
 
 The wiring checks (`hardware/check_design.py`) and circuit simulations

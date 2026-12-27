@@ -1,0 +1,269 @@
+# Every page, pop-up and alarm of the hub, one picture each. The names are the
+# same as in the design mockups, so the two can be put side by side.
+say Home on a normal day
+start 2026-12-14 12:30:00
+temp 6 now
+battery 80
+meter add 142 ago 5m
+advance 15
+press home.record
+advance 1
+press dlg.record.ok
+advance_to 13:30
+temp 8.4
+meter add 188 ago 1m
+advance_to 18:20
+temp 5
+meter add 205 ago 1m
+advance_to 20:02
+wake
+press home.record
+advance 1
+press dlg.record.ok
+advance_to 22:40
+temp 7
+meter add 96 ago 1m
+advance_to 06:45
+temp 6
+meter add 131 ago 1m
+advance_to 06:50
+wake
+press home.record
+advance 1
+press dlg.record.ok
+advance_to 11:53
+meter add 118 ago 1m
+battery 80
+advance_to 12:10
+wake
+press nav.home
+expect alarm DOSE_DUE
+expect hidden banner
+expect text home.dose Midday dose
+expect text home.dose.state Due now
+expect text home.dose.detail Set for 12:00 PM
+expect icon home.row0.icon okc
+expect icon home.row1.icon clock
+screenshot VHome
+say Another page shows the same dose in the bar
+press nav.glucose
+expect visible banner
+expect text banner.title Dose due: 12:00 PM
+expect visible banner.record
+screenshot VDue
+press nav.home
+advance_to 12:14
+wake
+press home.record
+advance 1
+expect text dlg.record.slot , for the midday dose.
+screenshot VRecord
+press dlg.record.ok
+advance 1
+expect text home.dose Next dose
+expect text home.dose.state 8:00 PM
+expect text toast.text Injection recorded
+screenshot VHomeSaved
+advance_to 12:20
+wake
+press home.record
+advance 1
+screenshot VRecordAgain
+press dlg.record.cancel
+show glucose
+screenshot VGlucose
+show insulin
+screenshot VInsulin
+show schedule
+screenshot VSchedule
+press sched.opt.B
+press sched.0.+15
+expect text sched.1.time Off
+expect text sched.msg Not saved yet
+screenshot VScheduleEdit
+press nav.settings
+expect hidden settings.back
+screenshot VSettings
+press opt.cold
+press opt.cold
+press settings.date
+screenshot VDate
+press settings.back
+press settings.limits
+screenshot VLimits
+press settings.back
+press settings.meter
+screenshot VMeter
+press settings.back
+press settings.sound
+screenshot VSound
+press settings.back
+press settings.screen
+screenshot VScreen
+press settings.back
+press settings.test
+screenshot VTestOff
+press settings.back
+press settings.about
+screenshot VAbout
+press records.export
+advance 1
+screenshot VExported
+press dlg.ok
+press about.selftest
+expect page selftest
+press selftest.b0
+advance 3
+screenshot VSelftest
+press selftest.b1
+screenshot VSelfTouch
+press_cross
+press_cross
+press_cross
+press_cross
+press_cross
+advance 1
+press selftest.b1
+screenshot VSelfDisplay
+press selftest.display.ok
+advance 1
+press selftest.b1
+screenshot VSelfSound
+press nav.home
+
+say Nothing to do, then things that need a look
+advance_to 14:05
+meter add 124
+battery 80
+advance_to 14:20
+wake
+screenshot VHomeCalm
+meter add 142
+advance 3
+expect text toast.text New reading: 142 mg/dL
+screenshot VNewReading
+meter add 212
+temp 27.1 now
+advance 60
+screenshot VHomeWarm
+temp 6 now
+advance 60
+
+say Alarms
+temp 31.2 now
+advance 40
+expect alarm TEMP_WARM
+expect text banner.title Insulin too warm: 31.2 °C
+screenshot VWarm
+temp 1.8 now
+advance 40
+screenshot VFreeze
+temp 3.8 now
+advance 11m
+wake
+screenshot VCold
+temp 6 now
+advance 60
+meter add 268
+advance 10
+screenshot VHigh
+meter add 124
+advance 10
+battery 18
+advance 6m
+wake
+expect alarm BATTERY_LOW
+screenshot VBattery
+battery 80
+advance 6m
+card out
+advance 60
+wake
+screenshot VNoSd
+card in
+advance 60
+sensor unplug
+advance 90
+wake
+screenshot VSensor
+sensor plug
+advance 90
+battery 80
+advance_to 21:01
+wake
+expect alarm MISSED_DOSE
+screenshot VMissed
+press nav.schedule
+screenshot VScheduleAlarm
+press nav.settings
+screenshot VSettingsAlarm
+press settings.limits
+screenshot VLimitsAlarm
+press settings.back
+press settings.date
+screenshot VDateAlarm
+press nav.home
+battery 18
+advance 6m
+meter add 52
+advance 60
+wake
+expect top GLUCOSE_LOW
+expect text banner.more 2 more
+screenshot VLow
+press nav.glucose
+screenshot VLowGlucose
+press nav.home
+press banner.more
+screenshot VAlerts
+advance 1
+press dlg.alarms.silence
+advance 1
+expect silent
+screenshot VSilenced
+
+say First start: no clock, no meter, no card
+start 2026-12-15 12:10:00
+rtc unplug
+meter unpair
+console meter forget
+power cycle
+setup_prompt
+advance 1
+screenshot VSetTime
+press dlg.setup.later
+advance 1
+expect hidden banner
+expect text home.dose.state Set the time
+screenshot VHomeFirst
+press nav.glucose
+expect visible banner.setup
+screenshot VClock
+press banner.setup
+expect page settings
+expect visible settings.back
+press nav.home
+press home.settime
+expect page settings
+press clock.set
+advance 1
+press nav.glucose
+screenshot VGlucoseEmpty
+press glucose.pair
+expect page settings
+advance 3
+screenshot VPair
+press pair.device0
+advance 3
+press pin.1
+press pin.2
+press pin.3
+screenshot VPin
+press pin.cancel
+press settings.back
+press settings.test
+press opt.testmode
+advance 18m
+wake
+screenshot VTest
+expect idle_redraw 8000

@@ -14,6 +14,9 @@ void init(Hub& hub, SelfTest& st);
 // Update text and charts from the hub. Call 2 to 5 times a second.
 void refresh();
 void show(Screen s);
+// The pages behind the Settings menu.
+enum class SettingsPage { Menu, Date, Limits, Meter, Sound, Display, Test, About };
+void show_settings(SettingsPage p);
 Screen current();
 const char* screen_name(Screen s);
 // Close any dialog.
@@ -23,10 +26,6 @@ void close_dialogs();
 void play_splash();
 bool splash_playing();
 void end_splash();
-// Look of setup notices such as "Set the time": 1 = gear + "Set time" button,
-// 2 = bell + "SETUP NEEDED" tag, whole banner tappable (the default).
-void set_setup_style(int s);
-int setup_style();
 // Power-on prompt "Set the time first" (Set time / Later), once per boot,
 // if the clock is not set. Shown when the opening animation ends.
 void maybe_setup_prompt();

@@ -89,13 +89,13 @@ The same firmware also builds with plain ESP-IDF 6.1.1:
 cd firmware && idf.py set-target esp32s3 && idf.py build
 ```
 
-## Test results at version 0.2.10
+## Test results (0.2.10 with the new screens, 27 Dec 2026)
 
 | Check | Result |
 | --- | --- |
 | Unit tests | 52 test cases, 38,944 checks, all pass (also under AddressSanitizer) |
-| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck) | 243 checks, all pass |
-| Hub firmware | builds, 1.78 MB, 58% of the app partition free |
+| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck, every view) | 387 checks, all pass |
+| Hub firmware | builds, 1.69 MB, 60% of the app partition free |
 | Log tool | 8 tests pass |
 | Wiring checks | 145 pass |
 | Virtual bench (real drivers on the wiring) | 41 pass; 21 of 21 planted wiring mistakes are caught |
@@ -123,7 +123,9 @@ day (step 4).
 ## Licences
 
 - LVGL: MIT.
-- Montserrat font (used for the large numbers and bold text in `firmware/ui/fonts/`):
-  SIL Open Font License 1.1.
+- Google Sans Flex font (all text on the screen, `firmware/ui/fonts/nx_*.c`):
+  SIL Open Font License 1.1, in `firmware/ui/fonts/src/OFL.txt`.
+- Material Symbols icons (`firmware/ui/fonts/nx_i*.c`): Apache License 2.0, in
+  `firmware/ui/fonts/src/icons/LICENSE.txt`.
 - doctest: MIT.
 - esp_littlefs: MIT. ESP-IDF and NimBLE: Apache 2.0.

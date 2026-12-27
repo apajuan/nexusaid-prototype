@@ -7,7 +7,7 @@
 //
 // Timeline (ms):
 //   0-900     ring draws itself round
-//   250-850   green disc grows in the ring, cross fades in
+//   250-850   blue disc grows in the ring, cross fades in
 //   700-1300  "NexusAid" rises and fades in
 //   1100-1500 "Diabetes care kit" fades in
 //   900-2200  thin progress line fills
@@ -18,9 +18,9 @@ namespace ui {
 namespace {
 
 constexpr int kCx = kW / 2;
-constexpr int kRingY = 150;   // centre of the ring, from the top
-constexpr int kRing = 150;    // ring diameter
-constexpr int kDisc = 112;    // disc diameter when grown
+constexpr int kRingY = 164;   // centre of the ring, from the top
+constexpr int kRing = 148;    // ring diameter
+constexpr int kDisc = 108;    // disc diameter when grown
 constexpr uint32_t kTotalMs = 2600;
 constexpr uint32_t kFadeOutAt = 2300;
 
@@ -110,14 +110,14 @@ void frame(int32_t t_ms) {
   if (ti != L.title) {
     L.title = ti;
     lv_obj_set_style_opa(S.title, opa_of(ti * 16), 0);
-    lv_obj_align(S.title, LV_ALIGN_TOP_MID, 0, 262 + (64 - ti) * 24 / 64);
+    place(S.title, 0, 309 + (64 - ti) * 24 / 64);
   }
   int32_t tg = step(t, 1100, 1500) / 32;
   if (tg != L.tag) {
     L.tag = tg;
     lv_obj_set_style_opa(S.tag, opa_of(tg * 32), 0);
   }
-  int32_t w = 1 + step(t, 900, 2200) * 239 / 1024;
+  int32_t w = 1 + step(t, 900, 2200) * 219 / 1024;
   if (w != L.line) {
     L.line = w;
     lv_obj_set_width(S.line, w);
@@ -163,22 +163,12 @@ bool urgent_alarm() {
   return top && (top->c.level == AlarmLevel::High || top->c.level == AlarmLevel::Medium);
 }
 
-lv_obj_t* plain(lv_obj_t* parent) {
-  lv_obj_t* o = lv_obj_create(parent);
-  lv_obj_remove_style_all(o);
-  lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
-  return o;
-}
-
 }  // namespace
 
 void play_splash() {
   if (S.ov) return;
   if (urgent_alarm()) return;  // never cover an alarm (no prompt either then)
-  S.ov = plain(lv_layer_top());
-  lv_obj_set_size(S.ov, kW, kH);
-  lv_obj_set_style_bg_color(S.ov, lv_color_hex(col::kBar), 0);
-  lv_obj_set_style_bg_opa(S.ov, LV_OPA_COVER, 0);
+  S.ov = tile(lv_layer_top(), 0, 0, kW, kH, col::kPanel, 0);
   lv_obj_add_flag(S.ov, LV_OBJ_FLAG_CLICKABLE);  // a tap ends it
   lv_obj_add_event_cb(S.ov, [](lv_event_t*) { fade_out_now(); }, LV_EVENT_CLICKED, nullptr);
   name(S.ov, "splash");
@@ -190,45 +180,21 @@ void play_splash() {
   lv_obj_set_size(S.ring, kRing, kRing);
   lv_obj_align(S.ring, LV_ALIGN_TOP_MID, 0, kRingY - kRing / 2);
   lv_arc_set_bg_angles(S.ring, 0, 360);
-  lv_obj_set_style_arc_color(S.ring, lv_color_hex(col::kLine), LV_PART_MAIN);
-  lv_obj_set_style_arc_width(S.ring, 6, LV_PART_MAIN);
-  lv_obj_set_style_arc_color(S.ring, lv_color_hex(col::kAccent), LV_PART_INDICATOR);
-  lv_obj_set_style_arc_width(S.ring, 6, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(S.ring, lv_color_hex(0xEEF1F8), LV_PART_MAIN);
+  lv_obj_set_style_arc_width(S.ring, 8, LV_PART_MAIN);
+  lv_obj_set_style_arc_color(S.ring, lv_color_hex(col::kSelBg), LV_PART_INDICATOR);
+  lv_obj_set_style_arc_width(S.ring, 8, LV_PART_INDICATOR);
   lv_obj_set_style_arc_rounded(S.ring, true, LV_PART_INDICATOR);
 
-  S.disc = plain(S.ov);
-  lv_obj_set_style_radius(S.disc, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(S.disc, lv_color_hex(col::kAccent), 0);
-  lv_obj_set_style_bg_opa(S.disc, LV_OPA_COVER, 0);
+  S.disc = tile(S.ov, 0, 0, 1, 1, col::kPrimary, LV_RADIUS_CIRCLE);
+  // A plain medical cross on the disc.
+  S.bar_h = tile(S.ov, kCx - 34, kRingY - 7, 68, 15, 0xFFFFFF, LV_RADIUS_CIRCLE);
+  S.bar_v = tile(S.ov, kCx - 7, kRingY - 34, 15, 68, 0xFFFFFF, LV_RADIUS_CIRCLE);
 
-  // A plain medical cross, drawn in the background colour on the disc.
-  S.bar_h = plain(S.ov);
-  lv_obj_set_size(S.bar_h, 58, 18);
-  lv_obj_align(S.bar_h, LV_ALIGN_TOP_MID, 0, kRingY - 9);
-  S.bar_v = plain(S.ov);
-  lv_obj_set_size(S.bar_v, 18, 58);
-  lv_obj_align(S.bar_v, LV_ALIGN_TOP_MID, 0, kRingY - 29);
-  for (lv_obj_t* b : {S.bar_h, S.bar_v}) {
-    lv_obj_set_style_radius(b, 5, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(col::kBar), 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-  }
-
-  S.title = label(S.ov, f_48(), col::kText, "NexusAid");
-  S.tag = label(S.ov, f_20(), col::kMuted, "Diabetes care kit");
-  lv_obj_align(S.tag, LV_ALIGN_TOP_MID, 0, 330);
-
-  lv_obj_t* track = plain(S.ov);
-  lv_obj_set_size(track, 240, 4);
-  lv_obj_align(track, LV_ALIGN_TOP_MID, 0, 380);
-  lv_obj_set_style_radius(track, 2, 0);
-  lv_obj_set_style_bg_color(track, lv_color_hex(col::kCard2), 0);
-  lv_obj_set_style_bg_opa(track, LV_OPA_COVER, 0);
-  S.line = plain(track);
-  lv_obj_set_height(S.line, 4);
-  lv_obj_set_style_radius(S.line, 2, 0);
-  lv_obj_set_style_bg_color(S.line, lv_color_hex(col::kAccent), 0);
-  lv_obj_set_style_bg_opa(S.line, LV_OPA_COVER, 0);
+  S.title = text(S.ov, &nx_s52, col::kText, 0, 309, "NexusAid", At::Center);
+  S.tag = text(S.ov, &nx_r20, col::kMuted, 0, 346, "Diabetes care kit", At::Center);
+  lv_obj_t* track = tile(S.ov, kCx - 110, 385, 220, 6, 0xE4E9F2, 3);
+  S.line = tile(track, 0, 0, 1, 6, col::kPrimary, 3);
 
   frame(0);
 

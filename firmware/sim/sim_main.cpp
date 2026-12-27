@@ -26,6 +26,7 @@
 #include <sstream>
 #include <string>
 
+#include "config_defaults.h"
 #include "lvgl.h"
 #include "sound_patterns.h"
 #include "runtime.h"
@@ -100,7 +101,7 @@ bool write_png(const std::string& path) {
     for (int x = 0; x < W; ++x) {
       uint16_t p = g_fb[y * W + x];
       int r = ((p >> 11) & 0x1F) * 255 / 31, g = ((p >> 5) & 0x3F) * 255 / 63, b = (p & 0x1F) * 255 / 31;
-      if (bl < 100 && bl >= 0) {  // show the backlight level like the panel would
+      if (bl < cfg::kBacklightOnPct && bl >= 0) {  // dark, or the low level some boards can do
         float k = bl < 5 ? 0.06f : bl / 100.0f;
         r = static_cast<int>(r * k), g = static_cast<int>(g * k), b = static_cast<int>(b * k);
       }
@@ -403,6 +404,9 @@ void exec_line(const std::string& line, int ln) {
   } else if (cmd == "rtc") {  // rtc unplug | plug
     is >> a;
     w.rtc_present = a == "plug";
+  } else if (cmd == "setup_prompt") {  // what the hub does when the opening animation ends
+    ui::maybe_setup_prompt();
+    render_now();
   } else if (cmd == "press_cross") {  // tap the self-test cross exactly where it is drawn
     check(click("selftest.cross"), "tap the cross", "no cross on the screen");
   } else if (cmd == "press") {
@@ -480,6 +484,15 @@ void exec_line(const std::string& line, int ln) {
       else if (o && lv_obj_get_child_count(o) && lv_obj_check_type(lv_obj_get_child(o, 0), &lv_label_class))
         got = lv_label_get_text(lv_obj_get_child(o, 0));
       check(got.find(want) != std::string::npos, "text of " + b + " has \"" + want + "\"", got);
+    } else if (a == "icon") {  // expect icon <object> <name>: names are in ui/fonts/nx_icons.h
+      is >> b >> c;
+      lv_obj_t* o = ui::find(b);
+      const std::string got = o && lv_obj_check_type(o, &lv_label_class) ? ui::icon_name(lv_label_get_text(o)) : "(missing)";
+      check(got == c, "icon of " + b + " is " + c, got);
+    } else if (a == "visible" || a == "hidden") {  // expect visible|hidden <object>
+      is >> b;
+      lv_obj_t* o = ui::find(b);
+      check(o && lv_obj_is_visible(o) == (a == "visible"), b + " is " + a, o ? (a == "visible" ? "hidden" : "visible") : "(missing)");
     } else if (a == "log") {  // expect log <needle> <count>
       std::string rest;
       std::getline(is, rest);
@@ -706,11 +719,11 @@ int main(int argc, char** argv) {
 
   if (!script.empty() || do_shots) S.splash = false;
   if (do_setup) {
-    // The "Set the time" notice: the power-on prompt and both banner looks.
+    // The "Set the time" notice: the power-on prompt, the dose tile and the bar.
     S.headless = true;
     S.splash = false;
     sim::world().rtc_lost_power = true;
-    sim::world().sht_present = false;  // a second notice, so the "+1" button shows too
+    sim::world().sht_present = false;  // a second notice, so the "1 more" button shows too
     int rc = 0;
     // Power-on as on the board: animation, then the prompt.
     S.splash = true;
@@ -725,21 +738,14 @@ int main(int argc, char** argv) {
     lv_obj_clean(lv_screen_active());
     S.rt.reset();
     S.splash = false;
-    for (int style = 1; style <= 2; ++style) {
-      ui::set_setup_style(style);
-      build_runtime("poweron");
-      advance(90000);  // long enough for the missing sensor to raise its notice
-      char n[32];
-      snprintf(n, sizeof n, "setup_style%d", style);
-      if (!screenshot(n)) rc = 1;
-      ui::show(ui::Screen::Settings);
+    build_runtime("poweron");
+    advance(90000);  // long enough for the missing sensor to raise its notice
+    const std::pair<ui::Screen, const char*> pages[3] = {
+        {ui::Screen::Home, "setup_home"}, {ui::Screen::Glucose, "setup_glucose"}, {ui::Screen::Settings, "setup_settings"}};
+    for (const auto& pg : pages) {
+      ui::show(pg.first);
       advance(500);
-      snprintf(n, sizeof n, "setup_style%d_settings", style);
-      screenshot(n);
-      ui::close_dialogs();
-      lv_obj_clean(lv_layer_top());
-      lv_obj_clean(lv_screen_active());
-      S.rt.reset();
+      if (!screenshot(pg.second)) rc = 1;
     }
     return rc;
   }
@@ -832,7 +838,7 @@ int main(int argc, char** argv) {
       SDL_RenderClear(ren);
       SDL_RenderCopy(ren, tex, nullptr, nullptr);
       int bl = sim::world().backlight;
-      if (bl < 100) {
+      if (bl < cfg::kBacklightOnPct) {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(ren, 0, 0, 0, static_cast<Uint8>(bl <= 0 ? 245 : (100 - bl) * 2));
         SDL_RenderFillRect(ren, nullptr);

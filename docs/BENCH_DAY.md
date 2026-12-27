@@ -39,7 +39,8 @@ Hold a finger on the screen while it starts to enter the self-test, or type
 - I2C scan finds GT911 (0x5D) and the CH422G (0x23, 0x24, 0x26, 0x38)? ______
 - Self-test step 10: does the screen go dark for 3 seconds and come back?
   ______ (On or off only; this board cannot dim.)
-- Scroll the Settings page up and down for 10 seconds. Any flicker? ______
+- On the Glucose page, scroll the list of readings up and down for 10 seconds
+  (it needs 6 or more readings). Any flicker? ______
   (v0.2.8 changed how the picture is swapped; see `docs/RECHECK_v0.2.8.md`.)
 - Card in the board's TF slot: self-test SD step PASS? ______ (SPI pins
   11/12/13 come from Waveshare's 4.3B board; if this fails, check the

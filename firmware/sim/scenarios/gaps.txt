@@ -72,6 +72,7 @@ expect sounding
 say Gap 4 low limit stops at 55 so 54 always alarms
 start 2026-12-15 09:00:00
 show settings
+press settings.limits
 press glow.-
 press glow.-
 press glow.-

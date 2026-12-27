@@ -86,6 +86,7 @@ expect log ,GLUCOSE, 2
 console meter forget
 advance 2
 show settings
+press settings.meter
 press meter.pair
 advance 3
 press pair.device0
@@ -102,7 +103,11 @@ expect readings 2
 expect log ,GLUCOSE, 2
 
 say Pairing stops while the number pad is open: the pad gives way to the list that says why
+expect text dlg.pair.cancel Done
+press dlg.pair.cancel
 press meter.forget
+advance 1
+press dlg.ok
 press meter.pair
 advance 3
 press pair.device0
@@ -116,6 +121,26 @@ say More screens at rest
 show selftest
 expect idle_redraw 8000
 show settings
+expect idle_redraw 8000
+press settings.date
+expect idle_redraw 8000
+press settings.back
+press settings.limits
+expect idle_redraw 8000
+press settings.back
+press settings.meter
+expect idle_redraw 8000
+press settings.back
+press settings.sound
+expect idle_redraw 8000
+press settings.back
+press settings.screen
+expect idle_redraw 8000
+press settings.back
+press settings.test
+expect idle_redraw 8000
+press settings.back
+press settings.about
 expect idle_redraw 8000
 show insulin
 expect idle_redraw 8000

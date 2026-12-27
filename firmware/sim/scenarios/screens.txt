@@ -19,8 +19,8 @@ show schedule
 screenshot s04_schedule
 show settings
 screenshot s05_settings
-scroll settings.scroll 480
-screenshot s06_settings_options
+press settings.date
+screenshot s06_settings_date
 show selftest
 press selftest.b0
 advance 3

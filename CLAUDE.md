@@ -119,6 +119,12 @@ simulator. Only the drivers differ (`hal/esp/` or `hal/sim/`).
   `hal/hal.h`, a real and a fake driver, and a field in `Platform`.
 - `ui/` reads `Hub` getters and calls `Hub` actions. `ui::refresh()` runs 4
   times a second.
+- The look lives in `ui/ui_common.*`: colours, tiles, buttons, text placed by its
+  baseline. Everything `refresh()` calls must change only what is different
+  (`set_text`, `set_color`, `set_hidden`), or the whole screen is redrawn 4 times
+  a second. `expect idle_redraw` in the scenarios checks that. Fonts and icons
+  come from `ui/fonts/src/make_fonts.py`; a new letter or icon must be added
+  there. `sim/scenarios/views.txt` makes a picture of every page and pop-up.
 - One task does all of this, so there are no locks. Bluetooth and console
   tasks only queue work for it (`firmware/main/main.cpp`). A slow call there
   freezes the screen and can trip the watchdog.
