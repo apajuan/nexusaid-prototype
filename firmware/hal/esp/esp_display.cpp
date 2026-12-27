@@ -16,6 +16,27 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
+// ---------------------------------------------------------------- memory
+// LVGL's memory (LV_STDLIB_CUSTOM in ui/lv_conf.h). Every screen part is a few
+// small blocks, and malloc() puts small blocks in internal RAM. That left 2.5 KB
+// free there, which Bluetooth and the drivers need too. In PSRAM it leaves
+// 90 KB or more and drawing is as fast (measured on the board, 27 Dec 2026).
+extern "C" {
+void lv_mem_init(void) {}
+void lv_mem_deinit(void) {}
+lv_mem_pool_t lv_mem_add_pool(void*, size_t) { return nullptr; }
+void lv_mem_remove_pool(lv_mem_pool_t) {}
+void* lv_malloc_core(size_t n) {
+  return heap_caps_malloc_prefer(n, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_DEFAULT);
+}
+void* lv_realloc_core(void* p, size_t n) {
+  return heap_caps_realloc_prefer(p, n, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_DEFAULT);
+}
+void lv_free_core(void* p) { heap_caps_free(p); }
+void lv_mem_monitor_core(lv_mem_monitor_t*) {}
+lv_result_t lv_mem_test_core(void) { return LV_RESULT_OK; }
+}
+
 namespace display {
 namespace {
 const char* TAG = "display";

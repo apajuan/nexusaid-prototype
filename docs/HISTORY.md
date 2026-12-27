@@ -25,12 +25,24 @@ pause (about 2.1 ms) none did.
 Also tried that day: leaving out the driver's cache flush of the whole picture
 for every frame. It made no difference to the flicker.
 
+### Memory with the new screens (27 Dec 2026)
+
+The new screens have about 50 % more parts. The first flash left only 12 KB of
+internal memory free (42 KB before), and 2.5 KB at the lowest while flipping
+through the pages. Bluetooth needs that memory too. LVGL now keeps its parts in
+PSRAM (`hal/esp/esp_display.cpp`). Measured on the board:
+
+| Screen parts in | Free internal memory | Lowest seen | Whole screen redrawn | Slips |
+|---|---|---|---|---|
+| internal memory (`malloc`) | 13 KB | 2.5 KB | 135 ms | 0 |
+| PSRAM (used now) | 126 KB | 92 KB | 135 ms | 0 |
+
 Ideas not tried yet:
 
 - Two drawing threads again. Risky: one copy already takes up to 1.31 ms of
   the 1.34 ms it has, so more drawing load may bring the flicker back.
-- Drawing in small pieces in internal memory. This needs internal memory to
-  be freed first (about 53 to 70 KB was free in these versions).
+- Drawing in small pieces in internal memory. This needs internal memory.
+  About 126 KB is free since the change above.
 - A pixel clock above 16 MHz. This gives each copy less time (see above).
 
 The serial log prints a `perf:` line every 5 seconds with frames per second,

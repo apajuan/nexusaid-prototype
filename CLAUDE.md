@@ -125,6 +125,8 @@ simulator. Only the drivers differ (`hal/esp/` or `hal/sim/`).
   a second. `expect idle_redraw` in the scenarios checks that. Fonts and icons
   come from `ui/fonts/src/make_fonts.py`; a new letter or icon must be added
   there. `sim/scenarios/views.txt` makes a picture of every page and pop-up.
+- LVGL's memory comes from PSRAM on the board (`hal/esp/esp_display.cpp`), to keep
+  internal RAM for Bluetooth. Check `ram` in the `perf:` line after adding screens.
 - One task does all of this, so there are no locks. Bluetooth and console
   tasks only queue work for it (`firmware/main/main.cpp`). A slow call there
   freezes the screen and can trip the watchdog.
