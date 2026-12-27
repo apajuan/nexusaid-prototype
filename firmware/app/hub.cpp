@@ -103,11 +103,22 @@ void Hub::replay() {
   // writes then lost that reading for good.
 }
 
+// Saved in minutes, because the store holds 32-bit numbers.
+void Hub::remember_time() {
+  if (!wall_valid_) return;
+  remembered_ = wall_;
+  kv_.set_int("lastmin", static_cast<int32_t>(wall_ / kMinute));
+  next_remember_ = mono_ + cfg::kRememberTimeEveryMin * 60 * 1000;
+}
+
 void Hub::boot(WallTime wall, bool wall_valid, MonoMs mono, const std::string& reset_reason) {
   wall_ = wall;
   wall_valid_ = wall_valid && wall >= timeutil::kEarliestValid;
   mono_ = mono;
   set_.load(kv_);
+  int32_t last_min = 0;
+  if (kv_.get_int("lastmin", last_min) && last_min * kMinute >= timeutil::kEarliestValid) remembered_ = last_min * kMinute;
+  next_remember_ = mono;
   temp_.set_caution_enabled(set_.cold_caution);
   replay();
   ++boot_count_;
@@ -219,6 +230,8 @@ void Hub::tick(WallTime wall, bool wall_valid, MonoMs mono) {
   AlarmManager::Output out;
   alarms_.update(conditions(), mono_, out);
   flush_alarm_output(out);
+
+  if (mono_ >= next_remember_) remember_time();
 
   // Periodic logs.
   if (temp_.take_log_due(wall_)) log("TEMP", {f1(temp_.value()), "C", "rh=" + f1(last_rh_)});
@@ -435,6 +448,7 @@ bool Hub::set_clock(const Civil& c, const char* source) {
   wall_valid_ = true;
   temp_.on_clock_changed(nt);
   request({Request::SetClock, 0, nt});
+  remember_time();
   log("TIME_SET", {"old=" + old, "new=" + timeutil::iso(nt), std::string("source=") + source});
   show_toast("Clock set to " + timeutil::time12(nt) + ", " + timeutil::date_short(nt), false, 4);
   return true;

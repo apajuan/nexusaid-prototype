@@ -120,7 +120,7 @@ class Hub {
   void selftest_ble_scan() { found_.clear(); request({Request::SelfTestBleScan}); }
   void save_selftest() { request({Request::SaveSelfTest}); }
   void selftest_backlight(int pct) { request({Request::Backlight, pct}); }
-  void reboot() { log_note("reboot requested"); request({Request::Reboot}); }
+  void reboot() { remember_time(); log_note("reboot requested"); request({Request::Reboot}); }
 
   // ---- outputs for the platform ----
   std::vector<Request> take_requests();
@@ -130,6 +130,9 @@ class Hub {
   // ---- state for the screens ----
   WallTime now() const { return wall_; }
   bool clock_valid() const { return wall_valid_; }
+  // The last time this hub knew before it was switched off, 0 if none. Only a
+  // starting point for the Set time page: it is never used as the clock.
+  WallTime remembered_time() const { return remembered_; }
   MonoMs mono() const { return mono_; }
   const Settings& settings() const { return set_; }
   const AlarmManager& alarms() const { return alarms_; }
@@ -163,6 +166,7 @@ class Hub {
   void flush_alarm_output(const AlarmManager::Output& out);
   std::vector<AlarmCondition> conditions() const;
   void replay();
+  void remember_time();
   bool sync_settled() const;  // no meter history is still coming in
   void show_toast(const std::string& msg, bool undo, int seconds);
   void request(Request r) { requests_.push_back(std::move(r)); }
@@ -189,6 +193,8 @@ class Hub {
 
   WallTime wall_ = 0;
   bool wall_valid_ = false;
+  WallTime remembered_ = 0;
+  MonoMs next_remember_ = 0;
   MonoMs mono_ = 0;
   bool booted_ = false;
   int boot_count_ = 0;

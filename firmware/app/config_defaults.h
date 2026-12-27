@@ -73,6 +73,9 @@ constexpr float kChargingBelowmA = -50.0f;   // [estimate] current into the pack
 // fuse, shunt, wires). Used to undo the voltage drop under load. [estimate]
 constexpr float kPackPathOhms = 0.18f;
 constexpr int kBatteryLogEveryMin = 15;   // [req] R4.7.5
+// How often the time is saved, to fill in the Set time page after a power cut
+// without a clock chip. The flash spreads the writes, so this does not wear it.
+constexpr int kRememberTimeEveryMin = 10;
 constexpr float kBatterySmoothTauSec = 60.0f;  // [gap] smoothing time constant
 
 // ---------------- Alarms (R4.6) ----------------

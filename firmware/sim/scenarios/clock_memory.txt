@@ -1,0 +1,29 @@
+# Without a clock chip the hub fills in the last saved time after a power cut.
+# It stays a suggestion: no dose reminders until Set clock is pressed.
+say The last time is filled in, and reminders stay off
+start 2026-12-15 06:00:00
+rtc unplug
+clock set 2026-12-15 06:50:00
+advance 25m
+expect alarm DOSE_DUE
+power cycle
+advance 2
+expect alarm CLOCK_NOT_SET
+expect no-alarm DOSE
+expect text home.dose.state Set the time
+press nav.settings
+press settings.date
+advance 1
+expect text clock.date Tuesday
+expect text clock.time 7:10 AM
+expect text clock.note last saved time
+screenshot c01_remembered
+advance 30m
+expect no-alarm DOSE
+say Correct it and set it
+press clock.+5
+press clock.set
+advance 1
+expect no-alarm CLOCK_NOT_SET
+expect alarm DOSE_DUE
+expect text clock.note Dose reminders use this clock

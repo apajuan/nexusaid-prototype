@@ -213,3 +213,32 @@ TEST_CASE("No dose logic while the clock is not set (R4.8.2)") {
   std::string why;
   CHECK_FALSE(h.can_record_injection(why));
 }
+
+TEST_CASE("After a power cut without a clock chip the last time is only a suggestion") {
+  Rig r("2026-12-15 06:00:00");
+  CHECK(r.hub.remembered_time() == T("2026-12-15 06:00:00"));
+  r.advance_min(65);  // 7:05, the 7:00 dose is due
+  CHECK(r.has_alarm("DOSE_DUE"));
+
+  // Back on, and the clock is not known.
+  Hub h(r.store, r.kv);
+  h.boot(946684800 /* 2000-01-01 */, false, 0, "test");
+  for (int s = 1; s < 3600; ++s) h.tick(946684800 + s, false, s * 1000);
+  const WallTime last = h.remembered_time();
+  CHECK(last <= T("2026-12-15 07:05:00"));
+  CHECK(last >= T("2026-12-15 06:55:00"));  // at most 10 minutes behind
+  CHECK_FALSE(h.clock_valid());
+  bool clock_alarm = false, dose_alarm = false;
+  for (auto& a : h.alarms().active()) {
+    if (a.c.id == "CLOCK_NOT_SET") clock_alarm = true;
+    if (a.c.id.find("DOSE") != std::string::npos) dose_alarm = true;
+  }
+  CHECK(clock_alarm);
+  CHECK_FALSE(dose_alarm);
+  std::string why;
+  CHECK_FALSE(h.can_record_injection(why));
+
+  // Setting the clock back is remembered at once.
+  CHECK(h.set_clock(timeutil::to_civil(T("2026-12-14 20:30:00")), "test"));
+  CHECK(h.remembered_time() == T("2026-12-14 20:30:00"));
+}

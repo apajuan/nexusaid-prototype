@@ -93,8 +93,8 @@ cd firmware && idf.py set-target esp32s3 && idf.py build
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 52 test cases, 38,944 checks, all pass (also under AddressSanitizer) |
-| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck, every view) | 387 checks, all pass |
+| Unit tests | 53 test cases, 38,954 checks, all pass (also under AddressSanitizer) |
+| Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck, every view, the last time) | 402 checks, all pass |
 | Hub firmware | builds, 1.69 MB, 60% of the app partition free |
 | Log tool | 8 tests pass |
 | Wiring checks | 145 pass |

@@ -274,6 +274,7 @@ struct SettingsScreen : ScreenView {
     }, "clock.set");
     name(clk_date, "clock.date");
     name(clk_time, "clock.time");
+    name(clk_note, "clock.note");
   }
 
   // Under an alarm bar the tiles get shorter, so Set clock stays in view.
@@ -462,7 +463,10 @@ struct SettingsScreen : ScreenView {
     }
     if (p == SettingsPage::Date) {
       const Hub& h = *ctx().hub;
-      clk = h.clock_valid() ? (h.now() / 60) * 60 : timeutil::kEarliestValid + 351 * kDay + 7 * kHour;
+      const WallTime last = h.remembered_time();
+      clk = h.clock_valid() ? h.now() / kMinute * kMinute
+            : last          ? last
+                            : timeutil::kEarliestValid + 351 * kDay + 7 * kHour;
     }
   }
 
@@ -505,6 +509,8 @@ struct SettingsScreen : ScreenView {
       case SettingsPage::Date:
         set_text(clk_date, weekday_long(clk));
         set_text(clk_time, timeutil::time12(clk));
+        set_text(clk_note, h.clock_valid() || !h.remembered_time() ? "Dose reminders use this clock."
+                                                                   : "This is the last saved time. Check it first.");
         break;
       case SettingsPage::Limits:
         set_text(glo, std::to_string(s.glucose_low));

@@ -153,6 +153,10 @@ These were not asked for. Each one closes a hole found while writing tests.
    turns on.
 8. **"Clock not set" is its own low alarm.** Dose reminders cannot work
    without the time, so the hub says so instead of staying quiet.
+9. **The last time is filled in, but not used** (Apa, 27 Dec 2026). Without the
+   DS3231 the hub cannot know how long it was off. It saves the time every 10
+   minutes and shows it on the Set time page after a power cut. The clock stays
+   "not set", with no dose reminders, until someone presses Set clock.
 
 ## Screen design (27 Dec 2026)
 
