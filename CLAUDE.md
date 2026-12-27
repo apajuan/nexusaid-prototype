@@ -65,6 +65,8 @@ ESP-IDF and takes several minutes.
   files in `release/`, and the names in `docs/FLASHING.md`.
 - `scripts/build_hub_cmake.sh` was made for a cloud machine that could not
   download the libraries. `pio run -e hub` is the normal way.
+  The files in `release/` came from the script. A `pio` build was checked on
+  27 Dec 2026 (it builds), but has not been run on the board.
 
 ## Rules for the code
 
@@ -78,8 +80,8 @@ ESP-IDF and takes several minutes.
 - Library versions are pinned. Do not raise one without asking.
 - The alarm rules in `docs/GAPS.md` are Apa's decisions. Do not change alarm
   behaviour without asking, and add new decisions to that file.
-- Low glucose alarms must never be hidden by a silence, a screen or an old
-  time stamp.
+- Silence pauses only the alarms that are sounding. A new alarm during the
+  pause must still sound. A low reading alarms even with an old meter time.
 
 ## Working with Apa
 

@@ -5,7 +5,7 @@ Apa's Waveshare board. The full list of versions is in the git log.
 
 | Version | Change | Result on the board |
 | --- | --- | --- |
-| touch test v1 | QIO flash mode | Restarts forever (`ets_loader.c 78`). v2 uses DIO and works. |
+| touch test v1 | QIO flash mode | Restarts forever (`ets_loader.c 78`). v2 uses DIO, and so does every hub version since. |
 | v0.2.1 | Opening animation | Laggy. Scrolling also a bit laggy, taps fine. |
 | v0.2.2 | Animation redraws only what changed, 1000 Hz tick, bigger instruction cache | Scrolling 10 to 13 frames per second, 45 to 55 ms per picture, second core idle. |
 | v0.2.3 | Two LVGL drawing threads | Smoother, 13 to 19 frames per second, but flickers while scrolling. |
