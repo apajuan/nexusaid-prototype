@@ -264,7 +264,7 @@ def run_checks(d, fw=None):
     r.check("i2c", tr <= limit, f"rise time about {tr:.0f} ns at {bus['hz'] // 1000} kHz (limit {limit} ns); ngspice checks this too")
 
     # 5. Firmware pin file matches the wiring.
-    roles = {"BUZ_DRV": "kPiezoGpio", "SDA_S": "kSensorSda", "SCL_S": "kSensorScl"}
+    roles = {"BUZ_DRV": "kBuzzerGpio", "SDA_S": "kSensorSda", "SCL_S": "kSensorScl"}
     used = []
     for pin, a in hub["pins"].items():
         if a["kind"] != "gpio":
@@ -308,7 +308,7 @@ def run_checks(d, fw=None):
         r.check("sd", fw.get("kSdMode") == "SdMode::Spi", "firmware uses the board's own TF slot (SPI)")
         r.check("sd", fw.get("kSdCs") == -1, "TF chip select is on the expander, not a GPIO")
 
-    # 7. Piezo driver.
+    # 7. Buzzer driver.
     buz_pin = next((pin for pin, a in hub["pins"].items() if a["net"] in ("BUZ_DRV", nets.net_of("Q1", "B"))), "GPIO?")
     rb = resistor_between(d, hub["pins"].get(buz_pin, {}).get("net"), nets.net_of("Q1", "B"))
     r.check("buzzer", rb is not None and 470 <= rb["value_ohm"] <= 4700,
@@ -323,12 +323,10 @@ def run_checks(d, fw=None):
             and {part["pins"]["1"]["net"], part["pins"]["2"]["net"]} == {nets.net_of("BZ1", "+"), "GND"}]
     r.check("buzzer", any(c >= 10 for c in caps) and any(c <= 0.1 for c in caps),
             f"10 uF and 100 nF across the buzzer supply at the driver ({', '.join(f'{c:g} uF' for c in caps) or 'none'})")
-    r.check("buzzer", nets.net_of("BZ1", "-") == nets.net_of("Q1", "C"), "buzzer between supply and Q1 collector")
-    if parts["BZ1"].get("type") == "piezo":
-        r.check("buzzer", resistor_between(d, nets.net_of("BZ1", "+"), nets.net_of("BZ1", "-")) is not None,
-                "resistor across the piezo so it can discharge (else it goes quiet after the first pulse)")
-    else:
-        r.check("buzzer", any(p.startswith("D") for p in parts), "flyback diode across a magnetic buzzer")
+    r.check("buzzer", nets.net_of("BZ1", "-") == nets.net_of("Q1", "C"), "buzzer black wire on the Q1 collector, red wire on the supply")
+    r.check("buzzer", parts["BZ1"].get("type") == "active", "active buzzer, as the firmware expects (it only switches on and off)")
+    r.check("buzzer", resistor_between(d, nets.net_of("BZ1", "+"), nets.net_of("BZ1", "-")) is not None,
+            "1k across the buzzer takes the transistor's leak, so it is silent at power-up")
 
     # 8. Power path order.
     r.check("power", nets.net_of("F1", "1") == nets.net_of("BAT", "+"), "fuse is the first part after the battery")
@@ -365,6 +363,7 @@ def run_checks(d, fw=None):
     load_ma = sum(parts[p].get("current_ma", 0) for p in ("RTC", "SHT31", "INA219", "SD") if p in parts)
     if "R_BZ" in parts:
         load_ma += 3.3 / parts["R_BZ"]["value_ohm"] * 1000  # buzzer on
+    load_ma += parts["BZ1"].get("on_ma", 0)
     load_ma += sum(3.3 / parts[p]["value_ohm"] * 1000 for p in parts if p.startswith("R_SDD") or p == "R_SDCMD")
     spare = sum(a.get("max_ma", 0) for a in hub["pins"].values() if a["kind"] == "power_out")
     r.check("power", load_ma <= spare, f"3V3 load at most {load_ma:.0f} mA of the {spare} mA spare (estimate)")
@@ -390,7 +389,7 @@ def write_docs(d, fw, out_dir):
              "**ours** = our choice. Nothing is confirmed on the real board yet (bench day).", "",
              "The board has no bare GPIO header. Everything we add goes through its plugs.", "",
              "## Pins we wire", "", "| GPIO | Plug | Goes to | Firmware name | Source |", "| --- | --- | --- | --- | --- |"]
-    roles = {"BUZ_DRV": ("Sensor AD plug, AD pin", "1k resistor to 2N5551 base (piezo buzzer)", "kPiezoGpio"),
+    roles = {"BUZ_DRV": ("Sensor AD plug, AD pin", "1k resistor to 2N5551 base (active buzzer)", "kBuzzerGpio"),
              "SDA_S": ("I2C plug, SDA", "SDA: DS3231, and through the hinge SHT31 + INA219 (shared with touch)", "kSensorSda"),
              "SCL_S": ("I2C plug, SCL", "SCL (shared with touch)", "kSensorScl")}
     used = []
@@ -438,8 +437,8 @@ def write_docs(d, fw, out_dir):
         for i, wire in enumerate(c["wires"], 1):
             w.append(f"| {wire.get('pin', i)} | {wire['signal']} | {wire['a'] if c['from'] == 'lid' else wire['b']} | {wire['b'] if c['from'] == 'lid' else wire['a']} |")
     w += ["", "## Notes", "",
-          "- Piezo driver: GPIO6 (Sensor AD plug) -> 1k -> 2N5551 base, 10k base to ground, emitter to ground, piezo from 3V3 to the collector, 1k across the piezo. "
-          "A magnetic buzzer would need a 1N4148 across it instead of the 1k.",
+          "- Buzzer driver: GPIO6 (Sensor AD plug) -> 1k -> 2N5551 base, 10k base to ground, emitter to ground. Buzzer red wire to 3V3, black wire to the collector, 1k across the buzzer. "
+          "The buzzer makes its own tone, so swapping red and black keeps it silent.",
           "- The DS3231 module (ZS-042) has a 200 ohm resistor and diode that try to charge the coin cell. At 3.3 V no current flows into the cell "
           "(see hardware/spice/RESULTS.md), but removing that resistor is still the safe choice with a non-rechargeable CR2032.",
           "- microSD: use the board's own TF slot. No SD breakout.",

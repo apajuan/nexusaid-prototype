@@ -45,9 +45,9 @@ class AlarmSound {
   virtual void play(AlarmLevel level) = 0;
   virtual void stop() = 0;
   virtual bool playing() = 0;
-  virtual void set_volume(int level_1_to_3) = 0;  // ignored by a piezo
+  virtual void set_volume(int level_1_to_3) = 0;  // ignored by the buzzer
   virtual bool has_volume() = 0;
-  virtual void poll(MonoMs now) = 0;  // steps the tone sequence
+  virtual void poll(MonoMs now) = 0;  // for drivers that need the main loop
 };
 
 class Backlight {

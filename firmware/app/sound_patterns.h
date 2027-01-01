@@ -1,30 +1,30 @@
-// Alarm tone patterns for the passive piezo (R3.1, R4.6.3).
+// Alarm beep patterns for the active buzzer (R3.1, R4.6.3).
 //
-// Shaped after IEC 60601-1-8 so the three levels sound different even to
-// someone who does not look at the screen:
-//   high   = 3 + 2 fast pulses (the standard's high-priority rhythm), highest pitch
-//   medium = 3 slower pulses
-//   low    = 2 long, low pulses
+// The bought buzzer makes its own tone as soon as it has power (tested by Apa
+// on 1 Jan 2027: a steady beep from one AA cell). The hub can only switch it
+// on and off, so the levels differ by the number and length of the beeps:
+//   high   = 3 + 2 short fast beeps (the rhythm of IEC 60601-1-8)
+//   medium = 3 beeps
+//   low    = 1 long beep
 // The hub repeats a pattern every 5 s (high) or 10 s (medium); low plays once.
-// Pitches sit near a typical piezo disc resonance (2 to 4 kHz), where it is
-// loudest. Kept in app/ so the simulator and the board play the same thing.
+// Kept in app/ so the simulator and the board play the same thing.
 #pragma once
 #include <cstdint>
 
 #include "alarms.h"
 
-struct ToneStep {
-  uint16_t hz;  // 0 = silence
+struct BeepStep {
+  bool on;
   uint16_t ms;
 };
 
 namespace sound {
-constexpr ToneStep kHigh[] = {{3100, 120}, {0, 80},  {3100, 120}, {0, 80},  {3100, 120},
-                              {0, 300},    {3100, 120}, {0, 80},  {3100, 120}};
-constexpr ToneStep kMedium[] = {{2700, 200}, {0, 150}, {2700, 200}, {0, 150}, {2700, 200}};
-constexpr ToneStep kLow[] = {{2200, 300}, {0, 200}, {2200, 300}};
+constexpr BeepStep kHigh[] = {{true, 120}, {false, 80},  {true, 120}, {false, 80}, {true, 120},
+                              {false, 300}, {true, 120}, {false, 80}, {true, 120}};
+constexpr BeepStep kMedium[] = {{true, 200}, {false, 150}, {true, 200}, {false, 150}, {true, 200}};
+constexpr BeepStep kLow[] = {{true, 800}};
 
-inline const ToneStep* pattern(AlarmLevel l, int& n) {
+inline const BeepStep* pattern(AlarmLevel l, int& n) {
   switch (l) {
     case AlarmLevel::High: n = sizeof kHigh / sizeof kHigh[0]; return kHigh;
     case AlarmLevel::Medium: n = sizeof kMedium / sizeof kMedium[0]; return kMedium;
@@ -34,7 +34,7 @@ inline const ToneStep* pattern(AlarmLevel l, int& n) {
 }
 inline int pattern_ms(AlarmLevel l) {
   int n = 0, t = 0;
-  const ToneStep* p = pattern(l, n);
+  const BeepStep* p = pattern(l, n);
   for (int i = 0; i < n; ++i) t += p[i].ms;
   return t;
 }

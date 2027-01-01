@@ -36,10 +36,10 @@ struct Wire {
   int pin = 0;
 };
 
-struct ToneEvent {
+struct BeepEvent {
   int64_t t_ms;
   int gpio;
-  uint32_t hz;  // 0 = off
+  bool on;
   bool audible;
 };
 
@@ -50,7 +50,8 @@ struct BuzzerCheck {
   double base_ma = 0;      // base current after the pull-down takes its share
   double boot_base_v = 0;  // base voltage at power-up with the GPIO's weak pull-up on
   bool boot_silent = false;
-  double piezo_vpp = 0;
+  double buzzer_v = 0;     // across the buzzer while the transistor is on
+  double collector_ma = 0;
   std::string why;         // reason when not audible
 };
 
@@ -74,13 +75,13 @@ class Board {
 
   // ---- time
   int64_t now_us = 0;
-  void advance_ms(int64_t ms) { now_us += ms * 1000; }
+  void advance_ms(int64_t ms);  // also runs esp_timer callbacks that come due
 
   // ---- results
   const std::vector<std::string>& faults() const { return faults_; }
   void clear_faults() { faults_.clear(); fault_set_.clear(); }
-  const std::vector<ToneEvent>& tones() const { return tones_; }
-  void clear_tones() { tones_.clear(); }
+  const std::vector<BeepEvent>& beeps() const { return beeps_; }
+  void clear_beeps() { beeps_.clear(); }
   std::set<int> firmware_gpios;  // every GPIO the firmware configured
 
   // ---- topology and power
@@ -107,7 +108,7 @@ class Board {
   // ---- called from fake_idf
   int i2c_xfer(int sda, int scl, bool internal_pu, uint32_t hz, uint8_t addr, const uint8_t* w, size_t wn,
                uint8_t* r, size_t rn);
-  void pwm(int gpio, uint32_t hz, double duty);
+  void drive(int gpio, bool on);  // a plain output pin
   int sd_mount(int clk, int cmd, int d0, int width);
   int tf_mount(int mosi, int sck, int miso);
   bool shared_gpio(int g) const;
@@ -153,7 +154,7 @@ class Board {
   bool hub_on_ = false;
   std::vector<std::string> faults_;
   std::set<std::string> fault_set_;
-  std::vector<ToneEvent> tones_;
+  std::vector<BeepEvent> beeps_;
 };
 
 Board& board();

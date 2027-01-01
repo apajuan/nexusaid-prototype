@@ -1,79 +1,79 @@
 #include "esp_outputs.h"
 
+#include "driver/gpio.h"
 #include "driver/ledc.h"
 
 namespace {
 constexpr ledc_mode_t kMode = LEDC_LOW_SPEED_MODE;
-constexpr ledc_timer_t kPiezoTimer = LEDC_TIMER_0;
-constexpr ledc_channel_t kPiezoCh = LEDC_CHANNEL_0;
 constexpr ledc_timer_t kBlTimer = LEDC_TIMER_1;
 constexpr ledc_channel_t kBlCh = LEDC_CHANNEL_1;
-constexpr ledc_timer_bit_t kPiezoRes = LEDC_TIMER_10_BIT;
 constexpr ledc_timer_bit_t kBlRes = LEDC_TIMER_10_BIT;
 }  // namespace
 
-// ---------------------------------------------------------------- piezo
-bool PiezoSound::begin(int gpio) {
-  ledc_timer_config_t t = {};
-  t.speed_mode = kMode;
-  t.duty_resolution = kPiezoRes;
-  t.timer_num = kPiezoTimer;
-  t.freq_hz = 2700;
-  t.clk_cfg = LEDC_AUTO_CLK;
-  if (ledc_timer_config(&t) != ESP_OK) return false;
-  ledc_channel_config_t c = {};
-  c.gpio_num = gpio;
-  c.speed_mode = kMode;
-  c.channel = kPiezoCh;
-  c.timer_sel = kPiezoTimer;
-  c.duty = 0;  // silent; transistor off
-  c.hpoint = 0;
-  ok_ = ledc_channel_config(&c) == ESP_OK;
-  return ok_;
+// ---------------------------------------------------------------- buzzer
+bool BuzzerSound::begin(int gpio) {
+  gpio_set_level(static_cast<gpio_num_t>(gpio), 0);  // before the pin is an output, so it never blips
+  gpio_config_t c = {};
+  c.pin_bit_mask = 1ULL << gpio;
+  c.mode = GPIO_MODE_OUTPUT;
+  if (gpio_config(&c) != ESP_OK) return false;
+  esp_timer_create_args_t t = {};
+  t.callback = [](void* self) { static_cast<BuzzerSound*>(self)->step(); };
+  t.arg = this;
+  t.name = "buzzer";
+  if (esp_timer_create(&t, &timer_) != ESP_OK) return false;
+  gpio_ = gpio;
+  return true;
 }
 
-void PiezoSound::tone(uint16_t hz) {
-  if (!ok_) return;
-  if (hz) {
-    ledc_set_freq(kMode, kPiezoTimer, hz);
-    ledc_set_duty(kMode, kPiezoCh, 1u << (kPiezoRes - 1));  // 50 % square wave: loudest for a piezo
-  } else {
-    ledc_set_duty(kMode, kPiezoCh, 0);
-  }
-  ledc_update_duty(kMode, kPiezoCh);
-}
-
-void PiezoSound::play(AlarmLevel level) {
+void BuzzerSound::play(AlarmLevel level) {
+  if (gpio_ < 0) return;
+  std::lock_guard<std::mutex> lock(mu_);
+  esp_timer_stop(timer_);  // an error only means it was not running
   steps_ = sound::pattern(level, n_);
   if (!steps_ || n_ == 0) {
-    stop();
+    off();
     return;
   }
   i_ = 0;
-  start_ = true;  // timing starts at the next poll, which knows the time
+  start_step(esp_timer_get_time());
 }
 
-void PiezoSound::stop() {
+void BuzzerSound::stop() {
+  if (gpio_ < 0) return;
+  std::lock_guard<std::mutex> lock(mu_);
+  esp_timer_stop(timer_);
+  off();
+}
+
+bool BuzzerSound::playing() {
+  std::lock_guard<std::mutex> lock(mu_);
+  return steps_ != nullptr;
+}
+
+void BuzzerSound::off() {
   steps_ = nullptr;
-  tone(0);
+  gpio_set_level(static_cast<gpio_num_t>(gpio_), 0);
 }
 
-void PiezoSound::poll(MonoMs now) {
-  if (!steps_) return;
-  if (start_) {
-    start_ = false;
-    tone(steps_[0].hz);
-    step_end_ = now + steps_[0].ms;
+void BuzzerSound::start_step(int64_t at_us) {
+  step_end_us_ = at_us + steps_[i_].ms * 1000LL;
+  gpio_set_level(static_cast<gpio_num_t>(gpio_), steps_[i_].on ? 1 : 0);
+  // If the timer cannot start, be silent rather than beep forever.
+  if (esp_timer_start_once(timer_, steps_[i_].ms * 1000ULL) != ESP_OK) off();
+}
+
+void BuzzerSound::step() {
+  std::lock_guard<std::mutex> lock(mu_);
+  // A callback that waited for the lock while play() or stop() ran is out of
+  // date: the new pattern has its own timer.
+  const int64_t now = esp_timer_get_time();
+  if (!steps_ || now < step_end_us_) return;
+  if (++i_ >= n_) {
+    off();
     return;
   }
-  while (steps_ && now >= step_end_) {
-    if (++i_ >= n_) {
-      stop();
-      return;
-    }
-    tone(steps_[i_].hz);
-    step_end_ += steps_[i_].ms;
-  }
+  start_step(now);
 }
 
 // ---------------------------------------------------------------- backlight

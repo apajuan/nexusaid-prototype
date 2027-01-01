@@ -106,8 +106,13 @@ def m_100k_pulldown(d):
     d["parts"]["R_BPD"]["value_ohm"] = 100000
 
 
-def m_no_piezo_resistor(d):
-    del d["parts"]["R_BZ"]
+def m_buzzer_reversed(d):
+    pin(d, "BZ1", "+", "BUZ_C")
+    pin(d, "BZ1", "-", "+3V3")
+
+
+def m_passive_buzzer(d):
+    d["parts"]["BZ1"]["type"] = "piezo"
 
 
 def m_no_buzzer_caps(d):
@@ -166,7 +171,8 @@ MUTATIONS = [
     ("INA219 VIN- on the same side of the shunt as VIN+", m_ina_same_side),
     ("Buzzer transistor base pull-down left out", m_no_base_pulldown),
     ("Buzzer pull-down 100k instead of 10k", m_100k_pulldown),
-    ("1k across the piezo left out", m_no_piezo_resistor),
+    ("Buzzer red and black wires swapped", m_buzzer_reversed),
+    ("A passive piezo fitted instead of the active buzzer", m_passive_buzzer),
     ("10 uF capacitor at the buzzer left out", m_no_buzzer_caps),
     ("2N5551 put in backwards (collector and emitter swapped)", m_q1_ce_swapped),
     ("Buzzer on the UART2 plug (GPIO43) instead of Sensor AD (GPIO6)", m_buzzer_wrong_gpio),

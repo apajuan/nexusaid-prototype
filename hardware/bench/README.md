@@ -30,7 +30,7 @@ It needs g++ and Python 3.11 or newer. It takes about 10 seconds and writes
 | DS3231 | Register map, BCD time, 24 h mode, OSF (lost power) flag, keeps time on the coin cell while the hub is unplugged. The AT24C32 EEPROM answers at 0x57. |
 | SHT31 | Single-shot command 0x2400, refuses to answer before the 15 ms measurement time, Sensirion CRC, address from the ADR pin (0x44 or 0x45). |
 | INA219 | Config register, PGA range and overflow flag, shunt and bus registers. The shunt voltage comes from the real current along the battery path and the way VIN+ and VIN- are wired. |
-| Buzzer | Follows the buzzer GPIO (GPIO6, Sensor AD plug) through the base resistor to the transistor, checks the pull-down keeps it off at power-up (weak pull-up on), the emitter goes to ground, the piezo has a supply and a resistor across it, and the 3V3 rail has its 10 uF. Records every tone the driver plays. |
+| Buzzer | Follows the buzzer GPIO (GPIO6, Sensor AD plug) through the base resistor to the transistor, checks the pull-down keeps it off at power-up (weak pull-up on), the emitter goes to ground, the buzzer is the active kind and the right way round, and the 3V3 rail has its 10 uF. Records every beep the driver plays, with the main loop standing still. |
 | microSD | The board's own TF slot. Checks the driver asks for the slot's SPI pins (11, 12, 13) and that nothing of ours is wired to them. (An external SD breakout, if one is ever added back, is checked for pins, power and pull-ups.) |
 
 ## What it does not cover
