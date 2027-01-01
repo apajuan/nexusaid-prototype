@@ -2,7 +2,7 @@
 
 This kit runs from one 18650 lithium cell. A technician, or a teacher who
 knows lithium batteries, does this page. Students can watch. Use it with
-`docs/wiring/wiring_diagram.pdf` (revision C5).
+`docs/wiring/wiring_diagram.pdf` (revision C6).
 
 Do not use the blue cell printed "ICR 18650 2800mAh". It has no brand, so
 nobody can check how it was made.

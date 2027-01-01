@@ -46,7 +46,7 @@ GPIO43, GPIO44 (GPIO43/44 only with the UART switch on UART2.)
 | --- | --- |
 | 0x68 | DS3231 clock module (ZS-042) with AT24C32 EEPROM and CR2032 holder |
 | 0x57 | DS3231 clock module (ZS-042) with AT24C32 EEPROM and CR2032 holder |
-| 0x44 | SHT4x temperature and humidity module (the one already bought; maker and exact type still to check) |
+| 0x44 | SHT4x temperature and humidity board, purple, pins VIN 3Vo GND SCL SDA (the bought one) |
 | 0x40 | INA219 current and voltage module (GY-INA219), 0.1 ohm shunt |
 | 0x5D (or 0x14) | GT911 touch, on the board |
 | 0x23, 0x24, 0x26, 0x38 | CH422G expander, on the board (one address per command) |

@@ -97,9 +97,9 @@ cd firmware && idf.py set-target esp32s3 && idf.py build
 | Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck, every view, the last time) | 402 checks, all pass |
 | Hub firmware | builds, 1.69 MB, 60% of the app partition free |
 | Log tool | 8 tests pass |
-| Wiring checks | 163 pass |
-| Virtual bench (real drivers on the wiring) | 49 pass; 25 of 25 planted wiring mistakes are caught. Also passes with the SHT4x at 0x45 and 0x46, and with an SHT31 |
-| Circuit simulations | 34 pass; see `hardware/spice/RESULTS.md` |
+| Wiring checks | 164 pass |
+| Virtual bench (real drivers on the wiring) | 49 pass; 26 of 26 planted wiring mistakes are caught. Also passes with the SHT4x at 0x45 and 0x46, and with an SHT31 |
+| Circuit simulations | 36 pass; see `hardware/spice/RESULTS.md` |
 
 ## Documents
 

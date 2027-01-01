@@ -348,7 +348,7 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
     const char* name = line ? "SCL" : "SDA";
     std::string net = hub_net(g);
     std::string n = net.empty() ? "" : node(net);
-    double G = 0, I = 0, C = bus_pf_.count("HUB") ? bus_pf_["HUB"] : 10;
+    double G = 0, Gfar = 0, I = 0, C = bus_pf_.count("HUB") ? bus_pf_["HUB"] : 10;
     if (internal_pu && hub_on_) {
       G += 1 / kWeakPullupOhm;
       I += 3.3 / kWeakPullupOhm;
@@ -380,6 +380,7 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
               if (std::isnan(v) && !gnd) continue;  // module fully cut off: its pull-up floats
               if (std::isnan(v)) v = 0;             // unpowered module: its pull-up drags the line down
               G += 1 / p.p("pullup_ohm");
+              if (v > 0 && p.p("pullup_chip_ohm") > 0) Gfar += 1 / p.p("pullup_chip_ohm");  // behind its level shifter
               I += v / p.p("pullup_ohm");
             }
         }
@@ -409,7 +410,8 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
     h.cap_pf = std::max(h.cap_pf, C);
     h.rise_ns = std::max(h.rise_ns, rise);
     h.high_v = line == 0 ? V : std::min(h.high_v, V);
-    h.sink_ma = std::max(h.sink_ma, V / R * 1000);
+    const double sink = (V - 0.4) * (G + Gfar) * 1000;  // at the 0.4 V the I2C spec allows for a low
+    h.sink_ma = std::max(h.sink_ma, sink);
     if (V < 0.75 * 3.3) {
       h.ok = false;
       h.why = std::string(name) + " only rises to " + fmt("%.2f V", V) +
@@ -421,9 +423,9 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
       h.why = std::string(name) + " rise time " + fmt("%.0f ns", rise) + " is over the " + fmt("%.0f ns", rise_limit) + " limit";
       return h;
     }
-    if (V / R * 1000 > kI2cSinkMaxMa) {
+    if (sink > kI2cSinkMaxMa) {
       h.ok = false;
-      h.why = std::string(name) + " pull-ups too strong: " + fmt("%.1f mA", V / R * 1000) + " to pull low (I2C limit 3 mA)";
+      h.why = std::string(name) + " pull-ups too strong: " + fmt("%.1f mA", sink) + " to pull low (I2C limit 3 mA)";
       return h;
     }
   }

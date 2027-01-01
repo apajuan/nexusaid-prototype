@@ -2,22 +2,24 @@
 
 Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 
-**34 of 34 checks pass.** Values marked [est] are estimates; docs/BENCH_DAY.md lists how to measure them.
+**36 of 36 checks pass.** Values marked [est] are estimates; docs/BENCH_DAY.md lists how to measure them.
 
 ## I2C sensor bus
 
-- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): rise time 103 ns (100 kHz limit 1000 ns)
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): rise time 101 ns (100 kHz limit 1000 ns)
 - PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): fall time 3 ns (limit 300 ns)
-- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): ESP32 pulls low to 86 mV, far end sees 86 mV
-- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): a base sensor pulls low to 166 mV, the ESP32 sees 166 mV (reads low below 0.82 V)
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): ESP32 pulls low to 96 mV, far end sees 96 mV
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): a base sensor pulls low to 184 mV, the ESP32 sees 184 mV (reads low below 0.82 V)
+- PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): behind the SHT4x board's level shifter the chip sees 97 mV low and 3.30 V high
 - PASS: nominal (0.5 m cable, 10 pF per pin, 70 pF/m): idle high level 3.30 V
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): rise time 283 ns (100 kHz limit 1000 ns)
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): fall time 8 ns (limit 300 ns)
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): ESP32 pulls low to 86 mV, far end sees 86 mV
-- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): a base sensor pulls low to 166 mV, the ESP32 sees 166 mV (reads low below 0.82 V)
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): rise time 274 ns (100 kHz limit 1000 ns)
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): fall time 9 ns (limit 300 ns)
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): ESP32 pulls low to 96 mV, far end sees 96 mV
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): a base sensor pulls low to 184 mV, the ESP32 sees 184 mV (reads low below 0.82 V)
+- PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): behind the SHT4x board's level shifter the chip sees 97 mV low and 3.30 V high
 - PASS: worst (1.0 m cable, 20 pF per pin, 150 pF/m): idle high level 3.30 V
 - PASS: crosstalk: when SCL falls, SDA dips to 3.05 V (reads high above 2.47 V; the I2C driver ignores glitches under 87 ns)
-- Note: At 400 kHz the limit is 300 ns; nominal rise is 103 ns, so fast mode would also work.
+- Note: At 400 kHz the limit is 300 ns; nominal rise is 101 ns, so fast mode would also work.
 - Note: Keep the GND wire between SDA and SCL in the hinge cable (pins 3, 4, 5). It lowers the coupling below the 20 pF/m used here. A dip while SCL is falling is harmless anyway: SDA is only read while SCL is high.
 
 ## Buzzer driver (3.3 V)

@@ -65,7 +65,7 @@ Turn off before each change. After each one, run `i2cscan`.
 | Add | Expect on the sensor bus | Seen |
 | --- | --- | --- |
 | DS3231 module (lid) | 0x68 and 0x57 | ______ |
-| Hinge cable, then SHT4x (base) | 0x44 (0x45 or 0x46 is also fine) | ______ |
+| Hinge cable, then SHT4x (base) | 0x44 | ______ |
 | INA219 (base) | 0x40 | ______ |
 
 - Set the clock: `time set YYYY-MM-DD HH:MM:SS`. Turn off for a minute, turn

@@ -18,7 +18,7 @@ It needs g++ and Python 3.11 or newer. It takes about 10 seconds and writes
 3. When a driver calls the I2C, PWM (LEDC) or SD functions, the call goes to
    `virtual_board.cpp`. The virtual board looks up what the wiring connects to
    that GPIO and answers the way the real part would.
-4. `run_bench.py` then makes 22 copies of the design, each with one wiring
+4. `run_bench.py` then makes 23 copies of the design, each with one wiring
    mistake put in on purpose, and checks that the bench fails on every one.
 
 ## What the models cover
