@@ -10,7 +10,7 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 | --- | --- | --- |
 | HUB | Waveshare ESP32-S3-Touch-LCD-7 Rev1.2 (ESP32-S3, 7 inch 800x480, GT911 touch, CH422G expander, TF slot) | lid |
 | RTC | DS3231 clock module (ZS-042) with AT24C32 EEPROM and CR2032 holder | lid |
-| SHT4X | SHT4x temperature and humidity module (the one already bought; maker and exact type still to check) | base, on the pen holder |
+| SHT4X | SHT4x temperature and humidity board, purple, pins VIN 3Vo GND SCL SDA (the bought one) | base, on the pen holder |
 | INA219 | INA219 current and voltage module (GY-INA219), 0.1 ohm shunt | base, in the power path |
 | R_BASE | 1k base resistor, buzzer driver | lid protoboard |
 | R_BPD | 10k base pull-down: keeps the buzzer silent while the ESP32 boots (spice: 100k is not enough if the pin's weak pull-up is on) | lid protoboard |
@@ -30,7 +30,7 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 | Net | Pins on it |
 | --- | --- |
 | +3V3 | HUB.I2C_VCC, HUB.AD_3V3, RTC.VCC, BZ1.+, R_BZ.1, C_BZ1.1, C_BZ2.1 |
-| +3V3_BASE | SHT4X.VCC, INA219.VCC |
+| +3V3_BASE | SHT4X.VIN, INA219.VCC |
 | +5V_BASE | SW1.2 |
 | +5V_HUB | HUB.VBUS |
 | +5V_SW_IN | PWR.VOUT, SW1.1 |

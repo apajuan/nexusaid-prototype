@@ -253,7 +253,10 @@ def run_checks(d, fw=None):
     if "board_pullup_ohm" in hub and hub_on_bus:
         pull.append(hub["board_pullup_ohm"])
     rp = 1.0 / sum(1.0 / x for x in pull) if pull else float("inf")
-    sink_ma = 3.3 / rp * 1000
+    # A level shifter passes the low on to the pull-ups behind it. Minimum
+    # pull-up per the I2C spec (UM10204): (VDD - 0.4 V) / 3 mA.
+    far = [parts[p]["pullup_chip_ohm"] for p in i2c_devices(d) if "pullup_chip_ohm" in parts[p]]
+    sink_ma = (3.3 - 0.4) * (1.0 / rp + sum(1.0 / x for x in far)) * 1000
     r.check("i2c", sink_ma <= 3.0, f"pull-ups in parallel {rp:.0f} ohm: {sink_ma:.2f} mA to pull low (I2C limit 3 mA)")
     c_pins = sum(bus["pin_pf"].values())
     c_cable = d["cables"]["HINGE"]["length_m"] * d["cables"]["HINGE"]["pf_per_m"]

@@ -13,7 +13,7 @@
 
 [meta]
 title = "NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7)"
-revision = "C4 (1 Jan 2027, active buzzer, SHT4x sensor)"
+revision = "C5 (1 Jan 2027, active buzzer, SHT4x board from photo)"
 
 # ------------------------------------------------------------------ boards
 
@@ -59,14 +59,19 @@ SQW = { net = "NC", kind = "nc" }
 "32K" = { net = "NC", kind = "nc" }
 
 [parts.SHT4X]
-what = "SHT4x temperature and humidity module (the one already bought; maker and exact type still to check)"
+what = "SHT4x temperature and humidity board, purple, pins VIN 3Vo GND SCL SDA (the bought one)"
 where = "base, on the pen holder"
-vrange = [1.08, 3.6]               # ds, the bare chip. Some modules have a regulator and take 5 V, but use 3V3 for all
-i2c = [0x44]                       # ds, AD1B parts (the usual ones). BD1B = 0x45, CD1B = 0x46; the firmware looks at all three
-pullup_ohm = 10000                 # est, common on these modules
+# The board in the photos (1 Jan 2027) has the same layout as Adafruit's SHT40
+# breakout, whose files are public (github.com/adafruit/Adafruit-SHT40-PCB):
+# VIN -> 3.3 V regulator -> chip, and a level shifter on SDA and SCL.
+vrange = [3.0, 5.5]                # printed on the board: 3-5VDC. We use 3V3, because the pull-ups go to VIN
+i2c = [0x44]                       # printed on the board. The firmware also looks at 0x45 and 0x46
+pullup_ohm = 10000                 # "103" resistor pack in the photo, SDA and SCL to VIN
+pullup_chip_ohm = 10000            # the same pack, on the chip's side of the level shifter: adds to the pull-low current only
 current_ma = 0.5                   # est, while measuring (the hub never turns the chip's heater on)
 [parts.SHT4X.pins]
-VCC = { net = "+3V3_BASE", kind = "power_in", vmax = 3.6 }
+VIN = { net = "+3V3_BASE", kind = "power_in", vmax = 5.5 }
+"3Vo" = { net = "NC", kind = "nc" }       # the regulator's output: leave it free
 GND = { net = "GND", kind = "ground" }
 SDA = { net = "SDA_B", kind = "i2c_sda" }
 SCL = { net = "SCL_B", kind = "i2c_scl" }

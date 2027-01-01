@@ -49,7 +49,7 @@ class PlantedMistakes(unittest.TestCase):
 
     def test_sht4x_on_5v(self):
         d = mutate()
-        d["parts"]["SHT4X"]["pins"]["VCC"]["net"] = "+5V_BASE"
+        d["parts"]["SHT4X"]["pins"]["VIN"]["net"] = "+5V_BASE"
         f = failures(d)
         self.assertCaught(f, "SHT4X runs from 5.1 V")
 
@@ -128,6 +128,12 @@ class PlantedMistakes(unittest.TestCase):
         d = mutate()
         d["parts"]["RTC"]["pullup_ohm"] = 1000
         self.assertCaught(failures(d), "pull-ups in parallel")
+
+    def test_power_on_3vo_instead_of_vin(self):
+        d = mutate()
+        p = d["parts"]["SHT4X"]["pins"]
+        p["VIN"]["net"], p["3Vo"]["net"] = "NC", "+3V3_BASE"
+        self.assertCaught(failures(d), "SHT4X.VIN left unconnected")
 
     def test_bus_too_long(self):
         d = mutate()

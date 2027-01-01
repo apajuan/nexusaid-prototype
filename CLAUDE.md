@@ -46,7 +46,7 @@ Open items, in order:
   a timer does the beeps, not the main loop. Old notes say passive piezo.
 - The temperature sensor is an SHT4x (0x44, 0x45 or 0x46), not the SHT31 in old
   notes. Never send it SHT31 commands: 0x24 turns its heater on. `ShtSensor`
-  in `hal/esp/esp_sensors.cpp` checks which chip is there first. 3V3 only.
+  in `hal/esp/esp_sensors.cpp` checks which chip is there first. 3V3 goes to its VIN pin, not 3Vo.
 - The backlight is on or off only. It cannot dim.
 - `kLcdVsyncFront` is 28 on purpose, not Waveshare's 4. A shorter pause brings
   the flicker back. More drawing load may too (`docs/HISTORY.md`).

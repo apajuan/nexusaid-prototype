@@ -30,6 +30,7 @@ MODELS = """
 .model Q2N5551 NPN(IS=2.511f XTI=3 EG=1.11 VAF=100 BF=242.6 NE=1.249 ISE=2.511f IKF=.3458
 + XTB=1.5 BR=3.197 NC=2 ISC=0 IKR=0 RC=1 CJC=4.883p MJC=.3047 VJC=.75 FC=.5
 + CJE=18.79p MJE=.3416 VJE=.75 TR=1.202n TF=560p ITF=50m VTF=5 XTF=8 RB=10)
+.model BSS138 NMOS(LEVEL=1 VTO=1.2 KP=0.3)
 .model D1N4148 D(IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n BV=100 IBV=100u)
 """
 
@@ -135,6 +136,8 @@ def i2c_deck(d, case, cable_m, pin_pf, pf_per_m, scale=1):
         nxt = "b" if i == seg - 1 else f"n{i}"
         lines += [f"Rc{i} {prev} {nxt} {r_seg}", f"Cc{i} {nxt} 0 {c_seg}p"]
         prev = nxt
+    # SHT4x board: a BSS138 level shifter with its own pull-up on the chip's side
+    lines += [f"Mls b vdd chip chip BSS138", f"Rchip vdd chip {parts['SHT4X']['pullup_chip_ohm']}", f"Cchip chip 0 {pin_pf}p"]
     lines += [f"Cb b 0 {c_base}p",
               ".model SWM SW(Ron=1 Roff=1G Vt=0.5 Vh=0.1)",
               # ESP32 pulls low from 2 to 7 us; a base sensor pulls low from 15 to 20 us
@@ -148,6 +151,8 @@ def i2c_deck(d, case, cable_m, pin_pf, pf_per_m, scale=1):
               f".meas tran tr_far TRIG v(b) VAL={0.3*3.3} RISE=1 TARG v(b) VAL={0.7*3.3} RISE=1",
               ".meas tran vol_hub FIND v(hub) AT=6u",
               ".meas tran vol_far_by_hub FIND v(b) AT=6u",
+              ".meas tran vol_chip FIND v(chip) AT=6u",
+              ".meas tran chip_high FIND v(chip) AT=13u",
               ".meas tran vol_slave FIND v(b) AT=19u",
               ".meas tran vol_slave_at_hub FIND v(hub) AT=19u",
               ".meas tran vhigh FIND v(hub) AT=13u",
@@ -207,6 +212,8 @@ def sim_i2c(d, R):
         R.check(sec, v["vol_slave_at_hub"] <= LIMITS["esp_vil"],
                 f"{label}: a base sensor pulls low to {v['vol_slave']*1000:.0f} mV, the ESP32 sees "
                 f"{v['vol_slave_at_hub']*1000:.0f} mV (reads low below {LIMITS['esp_vil']:.2f} V)")
+        R.check(sec, v["vol_chip"] <= 0.3 * 3.3 and v["chip_high"] >= 0.7 * 3.3,
+                f"{label}: behind the SHT4x board's level shifter the chip sees {v['vol_chip']*1000:.0f} mV low and {v['chip_high']:.2f} V high")
         R.check(sec, v["vhigh"] >= LIMITS["esp_vih"], f"{label}: idle high level {v['vhigh']:.2f} V")
     v = run("i2c_xtalk", i2c_xtalk_deck(d, cable["length_m"], pin_pf, cable["pf_per_m"], EST["cable_cc_pf_m"]))
     dip = min(v["sda_min_near"], v["sda_min_far"])

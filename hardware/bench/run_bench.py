@@ -77,7 +77,7 @@ def m_sht_no_gnd(d):
 
 
 def m_base_on_5v(d):
-    pin(d, "SHT4X", "VCC", "+5V_BASE")
+    pin(d, "SHT4X", "VIN", "+5V_BASE")
     pin(d, "INA219", "VCC", "+5V_BASE")
 
 
@@ -86,8 +86,13 @@ def m_rtc_on_5v(d):
 
 
 def m_sht_power_swapped(d):
-    pin(d, "SHT4X", "VCC", "GND")
+    pin(d, "SHT4X", "VIN", "GND")
     pin(d, "SHT4X", "GND", "+3V3_BASE")
+
+
+def m_sht_on_3vo(d):
+    pin(d, "SHT4X", "VIN", "NC")
+    pin(d, "SHT4X", "3Vo", "+3V3_BASE")
 
 
 def m_ina_reversed(d):
@@ -167,7 +172,8 @@ MUTATIONS = [
     ("SHT4x GND not connected", m_sht_no_gnd),
     ("SHT4x and INA219 fed from 5 V instead of 3V3", m_base_on_5v),
     ("DS3231 fed from the hub's 5 V", m_rtc_on_5v),
-    ("SHT4x VCC and GND swapped", m_sht_power_swapped),
+    ("SHT4x VIN and GND swapped", m_sht_power_swapped),
+    ("3V3 on the SHT4x board's 3Vo pin instead of VIN", m_sht_on_3vo),
     ("INA219 VIN+ and VIN- swapped", m_ina_reversed),
     ("INA219 VIN- on the same side of the shunt as VIN+", m_ina_same_side),
     ("Buzzer transistor base pull-down left out", m_no_base_pulldown),

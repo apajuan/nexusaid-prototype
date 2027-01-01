@@ -24,7 +24,7 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 - PASS: sensor I2C bus on GPIO8 (SDA) and GPIO9 (SCL), 100 kHz
 - PASS: bus idles at 3.30 V with 1153 ohm of pull-up in total
 - PASS: rise time 103 ns with 105 pF on the line (100 kHz limit 1000 ns)
-- PASS: the ESP32 sinks 2.86 mA to pull a line low (I2C limit 3 mA)
+- PASS: the ESP32 sinks 2.81 mA to pull a line low (I2C limit 3 mA)
 - PASS: I2C scan finds 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68 (expected 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68)
 - PASS: buzzer output set up on GPIO6
 
@@ -99,16 +99,17 @@ The same firmware, with another sensor in the same place. Each one goes through 
 
 ## Planted wiring mistakes
 
-**22 of 22 caught.** Each row is the real design with one mistake put in on purpose. The bench must fail on every one; the last column says whether the older rule check (`check_design.py`) also catches it.
+**23 of 23 caught.** Each row is the real design with one mistake put in on purpose. The bench must fail on every one; the last column says whether the older rule check (`check_design.py`) also catches it.
 
 | Mistake | Bench | First thing the bench reports | Rule check |
 | --- | --- | --- | --- |
 | SDA and SCL swapped in the 6-pin hinge plug | caught | SHT4X: SDA and SCL are crossed | caught |
 | 3V3 wire left out of the hinge cable | caught | failed: SHT4X has power and ground through the hinge cable | caught |
 | SHT4x GND not connected | caught | failed: SHT4X has power and ground through the hinge cable | caught |
-| SHT4x and INA219 fed from 5 V instead of 3V3 | caught | failed: SHT4X has power and ground through the hinge cable | caught |
+| SHT4x and INA219 fed from 5 V instead of 3V3 | caught | GPIO8 is pulled up to 5.1 V by SHT4X's own pull-up (ESP32-S3 limit 3.6 V) | caught |
 | DS3231 fed from the hub's 5 V | caught | GPIO8 is pulled up to 5.1 V by RTC's own pull-up (ESP32-S3 limit 3.6 V) | caught |
-| SHT4x VCC and GND swapped | caught | failed: SHT4X has power and ground through the hinge cable | caught |
+| SHT4x VIN and GND swapped | caught | failed: SHT4X has power and ground through the hinge cable | caught |
+| 3V3 on the SHT4x board's 3Vo pin instead of VIN | caught | failed: SHT4X has power and ground through the hinge cable | caught |
 | INA219 VIN+ and VIN- swapped | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads -814 mA (+ means discharging) | caught |
 | INA219 VIN- on the same side of the shunt as VIN+ | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 0 mA (+ means discharging) | missed |
 | Buzzer transistor base pull-down left out | caught | Buzzer sounds at power-up: base sits at 3.30 V while GPIO6 is not driven (needs a stronger pull-down) | caught |
@@ -124,4 +125,4 @@ The same firmware, with another sensor in the same place. Each one goes through 
 | Rocker switch wired from 5 V to ground | caught | Short circuit: PWR 5 V output is wired straight to ground | caught |
 | IP5306 BAT+ wired before the shunt (INA219 bypassed) | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 0 mA (+ means discharging) | caught |
 | USB-C power lead to the hub missing | caught | failed: switch on: the hub gets 5 V through the USB-C lead and starts | caught |
-| Extra 1k pull-ups added on SDA and SCL | caught | I2C bus on GPIO8/9: SDA pull-ups too strong: 5.5 mA to pull low (I2C limit 3 mA) | caught |
+| Extra 1k pull-ups added on SDA and SCL | caught | I2C bus on GPIO8/9: SDA pull-ups too strong: 5.1 mA to pull low (I2C limit 3 mA) | caught |
