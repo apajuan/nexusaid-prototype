@@ -192,7 +192,7 @@ std::vector<AlarmCondition> Hub::conditions() const {
   // 4. Battery (decision 5).
   if (batt_.ok() && batt_.low())
     v.push_back({"BATTERY_LOW", AlarmKind::BatteryLow, AlarmLevel::Low,
-                 "Battery low: " + std::to_string(batt_.percent()) + "%", "Plug in the USB-C charger."});
+                 "Battery low: " + std::to_string(batt_.percent()) + "%", "Switch off, then charge by Micro-USB."});
   // 5. Storage (R4.6.1 item 7, R5.3).
   if (!log_.internal_ok())
     v.push_back({"STORAGE_ERROR", AlarmKind::Storage, AlarmLevel::Low, "Memory error",

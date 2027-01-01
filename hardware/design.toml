@@ -13,7 +13,7 @@
 
 [meta]
 title = "NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7)"
-revision = "C4 (1 Jan 2027, active buzzer, SHT4x sensor)"
+revision = "C5 (1 Jan 2027, one-cell battery)"
 
 # ------------------------------------------------------------------ boards
 
@@ -84,7 +84,7 @@ VCC = { net = "+3V3_BASE", kind = "power_in", vmax = 6.0 }
 GND = { net = "GND", kind = "ground" }
 SDA = { net = "SDA_B", kind = "i2c_sda" }
 SCL = { net = "SCL_B", kind = "i2c_scl" }
-"VIN+" = { net = "VBAT_FUSED", kind = "sense", vmax = 26 }
+"VIN+" = { net = "VBAT_PROT", kind = "sense", vmax = 26 }
 "VIN-" = { net = "VBAT_SENSED", kind = "sense", vmax = 26 }
 
 # ------------------------------------------------------------------ small parts (lid protoboard)
@@ -146,36 +146,50 @@ value_uf = 0.1
 # ------------------------------------------------------------------ power (base)
 
 [parts.BAT]
-what = "3 x 18650 protected cells in parallel (holder)"
+what = "One genuine 18650 cell with spot-welded tabs (Samsung INR18650-25R or similar)"
 where = "base floor"
-cells = 3
-cell_mah = 2600                    # ds of the cells to buy (3000 also fine)
-cell_ir_ohm = 0.07                 # est, including the protection board
+cells = 1
+cell_mah = 2500                    # ds, Samsung 25R
+cell_ir_ohm = 0.05                 # est, a good 18650 (an old or fake cell is higher)
 v_range = [3.0, 4.2]
 [parts.BAT.pins]
 "+" = { net = "VBAT", kind = "power_out", v = 4.2 }
-"-" = { net = "GND", kind = "ground" }
+"-" = { net = "CELL_NEG", kind = "cell_minus" }   # NOT ground: the blue board switches this side
 
 [parts.F1]
-what = "T4A slow-blow fuse in an inline holder"
-where = "base, on the battery lead"
-rating_a = 4
-resistance_ohm = 0.025             # ds, typical cold resistance of a 4 A 5x20 fuse
+what = "T3A slow-blow fuse in an inline holder (2 A to 4 A slow-blow also works)"
+where = "base, on the cell's + tab, as close as possible"
+rating_a = 3
+resistance_ohm = 0.04              # est, cold resistance of a 3 A 5x20 fuse
 [parts.F1.pins]
 "1" = { net = "VBAT", kind = "passive" }
 "2" = { net = "VBAT_FUSED", kind = "passive" }
+
+[parts.PROT]
+what = "Blue Micro-USB charger board with protection (03962A, TP4056 type)"
+where = "base floor, Micro-USB port reachable from outside"
+trip_v = 0.15                      # ds, DW01A over-current level across its two switch transistors
+fet_ohm = 0.05                     # est, both transistors in series; trip current = trip_v / fet_ohm = 3 A
+charge_a = 1.0                     # ds, with a 1.2k resistor (marked 122) at R3; read it on the real board
+cutoff_v = 2.4                     # ds, DW01A over-discharge level
+[parts.PROT.pins]
+"B+" = { net = "VBAT_FUSED", kind = "passive", vmax = 4.5 }
+"B-" = { net = "CELL_NEG", kind = "cell_minus" }
+"OUT+" = { net = "VBAT_PROT", kind = "passive", vmax = 4.5 }
+"OUT-" = { net = "GND", kind = "ground" }
 
 [parts.SHUNT]
 what = "INA219 module shunt (0.1 ohm, on the INA219 board)"
 where = "base, on the INA219 board"
 value_ohm = 0.1
 [parts.SHUNT.pins]
-"1" = { net = "VBAT_FUSED", kind = "passive" }
+"1" = { net = "VBAT_PROT", kind = "passive" }
 "2" = { net = "VBAT_SENSED", kind = "passive" }
 
 [parts.PWR]
-what = "IP5306 charge and boost module (USB-C in, 5 V out)"
+what = "Black 5V 2A board (IP5306 type), used only to make 5 V; its USB-C port is covered"
 where = "base floor"
+usb_covered = true                 # ours: it would charge at up to 2.1 A, too fast, and past the blue board's charger
 cutoff_ma = 45                     # ds, turns 5 V off below this load for about 32 s
 cutoff_s = 32
 uvlo_v = 3.0                        # est, battery cut-off
@@ -186,9 +200,11 @@ boost_eff = 0.88                    # ds curve at 0.5 A, est
 "BAT-" = { net = "GND", kind = "ground" }
 VOUT = { net = "+5V_SW_IN", kind = "power_out", v = 5.1 }
 GND = { net = "GND", kind = "ground" }
+K = { net = "NC", kind = "nc" }              # push button pad, only needed if the board does not wake by itself
 
 [parts.SW1]
-what = "KCD11 rocker switch on the 5 V line (pack still charges when off)"
+what = "KCD11 rocker switch on the 5 V line (turn it off before charging)"
+rating_a = 3                        # ds, usual KCD11 marking; read it on the real switch
 where = "base, side wall"
 contact_ohm = 0.02                  # ds
 [parts.SW1.pins]
@@ -198,10 +214,10 @@ contact_ohm = 0.02                  # ds
 # ------------------------------------------------------------------ cables
 
 [cables.USBC_LEAD]
-what = "USB-C to USB-C power lead through the hinge, 30 cm"
+what = "USB-C to USB-C power lead through the hinge, 60 cm to 1 m"
 from = "base"
 to = "lid"
-length_m = 0.30
+length_m = 1.00                     # the longest allowed; the case needs at least 60 cm
 ohm_per_m_each = 0.21               # ds, 28 AWG power pair in a cheap lead (est)
 wires = [
   { a = "+5V_BASE", b = "+5V_HUB", signal = "5 V" },

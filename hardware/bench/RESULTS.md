@@ -52,14 +52,14 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 
 ## INA219 battery current and voltage (driver: Ina219)
 
-- PASS: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 814 mA (+ means discharging)
-- PASS: screen_on, pack at 3.7 V: firmware reads the pack at 3.580 V
-- PASS: screen_dim, pack at 3.7 V: pack current 814 mA, firmware reads 814 mA (+ means discharging)
-- PASS: screen_dim, pack at 3.7 V: firmware reads the pack at 3.580 V
-- PASS: screen_off, pack at 3.3 V: pack current 299 mA, firmware reads 299 mA (+ means discharging)
-- PASS: screen_off, pack at 3.3 V: firmware reads the pack at 3.256 V
-- PASS: charging at 2.1 A: pack current -2100 mA, firmware reads -2100 mA (+ means discharging)
-- PASS: charging at 2.1 A: firmware reads the pack at 4.212 V
+- PASS: screen_on, pack at 3.7 V: cell current 814 mA, firmware reads 814 mA (+ means discharging)
+- PASS: screen_on, pack at 3.7 V: firmware reads the pack at 3.504 V
+- PASS: screen_dim, pack at 3.7 V: cell current 814 mA, firmware reads 814 mA (+ means discharging)
+- PASS: screen_dim, pack at 3.7 V: firmware reads the pack at 3.504 V
+- PASS: screen_off, pack at 3.3 V: cell current 299 mA, firmware reads 299 mA (+ means discharging)
+- PASS: screen_off, pack at 3.3 V: firmware reads the pack at 3.228 V
+- PASS: charger plugged into the blue board, hub left on: cell current 773 mA, firmware reads 773 mA (+ means discharging)
+- PASS: charger plugged into the blue board, hub left on: firmware reads the pack at 3.716 V
 
 ## Hinge cable unplugged and plugged back
 
@@ -99,7 +99,7 @@ The same firmware, with another sensor in the same place. Each one goes through 
 
 ## Planted wiring mistakes
 
-**22 of 22 caught.** Each row is the real design with one mistake put in on purpose. The bench must fail on every one; the last column says whether the older rule check (`check_design.py`) also catches it.
+**25 of 25 caught.** Each row is the real design with one mistake put in on purpose. The bench must fail on every one; the last column says whether the older rule check (`check_design.py`) also catches it.
 
 | Mistake | Bench | First thing the bench reports | Rule check |
 | --- | --- | --- | --- |
@@ -109,8 +109,8 @@ The same firmware, with another sensor in the same place. Each one goes through 
 | SHT4x and INA219 fed from 5 V instead of 3V3 | caught | failed: SHT4X has power and ground through the hinge cable | caught |
 | DS3231 fed from the hub's 5 V | caught | GPIO8 is pulled up to 5.1 V by RTC's own pull-up (ESP32-S3 limit 3.6 V) | caught |
 | SHT4x VCC and GND swapped | caught | failed: SHT4X has power and ground through the hinge cable | caught |
-| INA219 VIN+ and VIN- swapped | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads -814 mA (+ means discharging) | caught |
-| INA219 VIN- on the same side of the shunt as VIN+ | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 0 mA (+ means discharging) | missed |
+| INA219 VIN+ and VIN- swapped | caught | failed: screen_on, pack at 3.7 V: cell current 814 mA, firmware reads -814 mA (+ means discharging) | caught |
+| INA219 VIN- on the same side of the shunt as VIN+ | caught | failed: screen_on, pack at 3.7 V: cell current 814 mA, firmware reads 0 mA (+ means discharging) | missed |
 | Buzzer transistor base pull-down left out | caught | Buzzer sounds at power-up: base sits at 3.30 V while GPIO6 is not driven (needs a stronger pull-down) | caught |
 | Buzzer pull-down 100k instead of 10k | caught | Buzzer sounds at power-up: base sits at 2.26 V while GPIO6 is not driven (needs a stronger pull-down) | missed |
 | Buzzer red and black wires swapped | caught | GPIO6 is on but nothing sounds: BZ1 is in backwards: its red wire must go to the supply, its black wire to the transistor | caught |
@@ -122,6 +122,9 @@ The same firmware, with another sensor in the same place. Each one goes through 
 | Sensor wires on the UART2 plug instead of the I2C plug | caught | failed: I2C scan finds 0x23 0x24 0x26 0x38 0x5D (expected 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68) | caught |
 | Buzzer wire on a TF slot pin (GPIO12) | caught | GPIO12 belongs to the TF slot but something is wired to it | caught |
 | Rocker switch wired from 5 V to ground | caught | Short circuit: PWR 5 V output is wired straight to ground | caught |
-| IP5306 BAT+ wired before the shunt (INA219 bypassed) | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 0 mA (+ means discharging) | caught |
+| IP5306 BAT+ wired before the shunt (INA219 bypassed) | caught | failed: screen_on, pack at 3.7 V: cell current 814 mA, firmware reads 0 mA (+ means discharging) | caught |
+| Cell minus wired to GND instead of B- on the blue board | caught | Protection bypassed: cell minus is not on PROT B- | caught |
+| Cell minus, B- and GND all joined (protection bypassed) | caught | Protection bypassed: PROT B- and OUT- are joined by a wire | caught |
+| B- and OUT- swapped on the blue board | caught | Protection bypassed: cell minus is not on PROT B- | caught |
 | USB-C power lead to the hub missing | caught | failed: switch on: the hub gets 5 V through the USB-C lead and starts | caught |
 | Extra 1k pull-ups added on SDA and SCL | caught | I2C bus on GPIO8/9: SDA pull-ups too strong: 5.5 mA to pull low (I2C limit 3 mA) | caught |

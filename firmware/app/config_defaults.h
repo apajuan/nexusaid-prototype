@@ -69,9 +69,9 @@ constexpr int kTempFailReads = 3;         // [gap] 3 failed reads in a row = "Se
 constexpr int kBatteryLowPercent = 20;    // [decision 5]
 constexpr int kBatteryLowClearPercent = 23;  // [gap] small hysteresis so it does not flicker
 constexpr float kChargingBelowmA = -50.0f;   // [estimate] current into the pack = charging
-// Resistance between the cells and the INA219 bus pin (3 cells in parallel,
-// fuse, shunt, wires). Used to undo the voltage drop under load. [estimate]
-constexpr float kPackPathOhms = 0.18f;
+// Resistance between the cell and the INA219 bus pin (one cell, fuse, blue
+// protection board, shunt, wires: 0.05 + 0.04 + 0.05 + 0.10 + 0.02). Used to undo the voltage drop under load. [estimate]
+constexpr float kPackPathOhms = 0.26f;
 constexpr int kBatteryLogEveryMin = 15;   // [req] R4.7.5
 // How often the time is saved, to fill in the Set time page after a power cut
 // without a clock chip. The flash spreads the writes, so this does not wear it.

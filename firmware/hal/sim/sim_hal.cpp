@@ -1,5 +1,7 @@
 #include "sim_hal.h"
 
+#include "config_defaults.h"
+
 #include <sys/stat.h>
 
 #include <cmath>
@@ -63,7 +65,7 @@ bool Battery::read(float& v, float& ma) {
       break;
     }
   ma = w.charger ? -1500.0f : 450.0f;
-  v = ocv - ma / 1000.0f * 0.18f;
+  v = ocv - ma / 1000.0f * cfg::kPackPathOhms;
   return true;
 }
 

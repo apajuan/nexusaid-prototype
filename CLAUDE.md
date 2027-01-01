@@ -13,7 +13,7 @@ decision and why). `docs/HISTORY.md` has what was tried on the real board.
 
 ## Current state (1 Jan 2027)
 
-- Version 0.2.12. Screen, touch and menus work on the real board. The flicker
+- Version 0.2.13. Screen, touch and menus work on the real board. The flicker
   while scrolling is fixed (seen on the board). Scrolling is steady but slow,
   7 to 10 pictures per second.
 - The TF card is found at start-up and `status` says ok. Reading a log back

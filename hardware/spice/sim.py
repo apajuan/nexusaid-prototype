@@ -48,7 +48,7 @@ EST = {
     "hub_33_share": 0.55,   # [est] share of hub current that goes through the 3.3 V regulator
     "bod_v": 2.9,           # [est] ESP32-S3 brown-out level 7 (about 2.9-3.0 V)
     "coin_ohm": 15.0,       # [est] CR2032 internal resistance
-    "batt_wire_ohm": 0.02,  # [est] battery holder springs and leads
+    "batt_wire_ohm": 0.02,  # [est] tabs and leads
     "cell_nom_v": 3.6,      # [ds] average cell voltage over a discharge
 }
 
@@ -292,11 +292,15 @@ def power_deck(d, name, p_in_w=None, i_charge=None):
          "Vb cell 0 3.7",
          f"Rint cell p1 {rint}",
          f"Rw p1 p2 {EST['batt_wire_ohm']}",
-         f"Rf p2 fused {parts['F1']['resistance_ohm']}",
+         f"Rf p2 prot {parts['F1']['resistance_ohm']}",
+         # The switch transistors sit in the minus wire; seen from the kit's ground that is the same drop here.
+         f"Rfet prot fused {parts['PROT']['fet_ohm']}",
          f"Rsh fused sensed {parts['SHUNT']['value_ohm']}"]
     if i_charge is not None:
-        L.append(f"Ich 0 sensed {i_charge}")   # charger pushes current into the pack
-        L += [".op", ".control", "op", "print v(fused)-v(sensed) v(sensed) v(cell)", ".endc", ".end"]
+        L.append(f"Ich 0 fused {i_charge}")   # the blue board's charger, between OUT- and B+
+        if p_in_w:
+            L.append(f"Bin sensed 0 I = {p_in_w} / max(v(sensed), 1.0)")
+        L += [".op", ".control", "op", "print i(Vb)", "print v(fused)-v(sensed)", ".endc", ".end"]
         return "\n".join(L) + "\n"
     # IP5306 battery side as a constant-power load
     L.append(f"Bin sensed 0 I = {p_in_w} / max(v(sensed), 1.0)")
@@ -387,20 +391,34 @@ def sim_power(d, R):
         R.check(sec, abs(v["vsh_at_32"]) * 1000 <= LIMITS["ina_range_mv"],
                 f"{name}: INA219 shunt {v['vsh_at_37']*1000:.0f} mV at 3.7 V, {v['vsh_at_32']*1000:.0f} mV at 3.2 V (range {LIMITS['ina_range_mv']:.0f} mV)")
         R.note(sec, f"{name}: the IP5306 stops at {parts['PWR']['uvlo_v']} V on its pin, which happens when the cells rest at "
-                    f"{stop:.2f} V, about {pct:.0f}% left in the pack (pack current {v['i_at_37']*-1000:.0f} mA at 3.7 V)")
+                    f"{stop:.2f} V, about {pct:.0f}% left in the cell (cell current {v['i_at_37']*-1000:.0f} mA at 3.7 V)")
     R.check(sec, percent_from_ocv(stops["screen_on"]) < 20,
             f"with the screen on, the kit shuts down at about {percent_from_ocv(stops['screen_on']):.0f}%: below the 20% low battery alarm, so the alarm always comes first")
-    run("power_charge", power_deck(d, "charge", i_charge=parts["PWR"]["charge_a"]))
-    out = subprocess.run(["ngspice", "-b", os.path.join(DECKS, "power_charge.cir")], capture_output=True, text=True, cwd=OUT).stdout
-    m = re.search(r"v\(fused\)-v\(sensed\)\s*=\s*([-0-9.e+]+)", out)
-    vsh = float(m.group(1)) * 1000 if m else float("nan")
-    R.check(sec, abs(vsh) <= LIMITS["ina_range_mv"], f"charging at {parts['PWR']['charge_a']} A: shunt {vsh:.0f} mV, inside the INA219 range")
+    # The blue board charges the cell. The hub should be off; this shows what happens if it is not.
+    ich = parts["PROT"]["charge_a"]
+    got = {}
+    for name, p_in in (("charge_hub_off", None), ("charge_hub_on", vout * hub["screen_on"] / 1000 / eff)):
+        run(f"power_{name}", power_deck(d, name, i_charge=ich, p_in_w=p_in))
+        out = subprocess.run(["ngspice", "-b", os.path.join(DECKS, f"power_{name}.cir")], capture_output=True, text=True, cwd=OUT).stdout
+        m = re.search(r"i\(vb\)\s*=\s*([-0-9.e+]+)", out)
+        got[name] = float(m.group(1)) * 1000 if m else float("nan")
+    R.check(sec, got["charge_hub_off"] >= 950, f"charging with the hub off: the cell gets {got['charge_hub_off']:.0f} mA")
+    R.note(sec, f"Charging with the hub on: the cell gets only {got['charge_hub_on']:.0f} mA at 3.7 V, because the hub takes the rest. "
+                "The charger never sees its current drop to the 100 mA that ends a charge, so it never finishes. Switch the hub off first.")
+    R.note(sec, f"The blue board turns the difference between 5 V and the cell into heat: about {(5 - 3.7) * ich:.1f} W at 3.7 V. "
+                "Keep it off the cell, and keep the lid open while charging.")
+    trip = parts["PROT"]["trip_v"] / parts["PROT"]["fet_ohm"]
+    i_max = vout * peak_ma / 1000 / eff / parts["PWR"]["uvlo_v"]
+    R.check(sec, trip >= 2 * i_max, f"highest cell current {i_max:.2f} A (peak load, nearly empty cell); the protection trips at about {trip:.1f} A [est]")
     cut = parts["PWR"]["cutoff_ma"]
     R.check(sec, hub["screen_off"] >= 2 * cut,
             f"IP5306 auto-off: hub draws about {hub['screen_off']} mA with the screen off [est], {hub['screen_off'] / cut:.1f} times the {cut} mA cut-off. Measure on bench day")
-    rpath = parts["BAT"]["cell_ir_ohm"] / parts["BAT"]["cells"] + EST["batt_wire_ohm"] + parts["F1"]["resistance_ohm"] + parts["SHUNT"]["value_ohm"]
-    R.note(sec, f"Resistance from the cells to the INA219 bus pin is {rpath:.3f} ohm in this model; the firmware uses "
-                "kPackPathOhms = 0.18 to undo the drop. Close enough; bench day can refine it.")
+    rpath = (parts["BAT"]["cell_ir_ohm"] / parts["BAT"]["cells"] + EST["batt_wire_ohm"] + parts["F1"]["resistance_ohm"]
+             + parts["PROT"]["fet_ohm"] + parts["SHUNT"]["value_ohm"])
+    with open(os.path.join(HERE, "..", "..", "firmware", "app", "config_defaults.h"), encoding="utf-8") as f:
+        fw_r = float(re.search(r"kPackPathOhms = ([0-9.]+)f", f.read()).group(1))
+    R.check(sec, abs(rpath - fw_r) <= 0.02, f"resistance from the cell to the INA219 bus pin is {rpath:.2f} ohm in this model; the firmware "
+                                            f"undoes the drop with kPackPathOhms = {fw_r:.2f}. Measure on bench day")
     # 3V3 over the hinge
     i_base_ma = parts["SHT4X"]["current_ma"] + parts["INA219"]["current_ma"]
     drop_mv = i_base_ma * 2 * d["cables"]["HINGE"]["ohm_per_m_each"] * d["cables"]["HINGE"]["length_m"]
@@ -420,7 +438,7 @@ def sim_power(d, R):
         R.note(sec2, f"{k.replace('_', ' ')} all the time: {runtime_hours(d, p[k], percent_from_ocv(stops[k])):.0f} hours")
     mix = 0.10 * p["screen_on"] + 0.15 * p["screen_dim"] + 0.75 * p["screen_off"]
     R.note(sec2, f"typical day (screen on 10%, dim 15%, off 75%): {runtime_hours(d, mix, stop_pct):.0f} hours per charge "
-                 f"with {parts['BAT']['cells']} x {parts['BAT']['cell_mah']} mAh cells")
+                 f"with {parts['BAT']['cells']} x {parts['BAT']['cell_mah']} mAh cell(s)")
     return stops
 
 

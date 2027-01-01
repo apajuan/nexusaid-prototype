@@ -92,11 +92,11 @@ def m_sht_power_swapped(d):
 
 def m_ina_reversed(d):
     pin(d, "INA219", "VIN+", "VBAT_SENSED")
-    pin(d, "INA219", "VIN-", "VBAT_FUSED")
+    pin(d, "INA219", "VIN-", "VBAT_PROT")
 
 
 def m_ina_same_side(d):
-    pin(d, "INA219", "VIN-", "VBAT_FUSED")
+    pin(d, "INA219", "VIN-", "VBAT_PROT")
 
 
 def m_no_base_pulldown(d):
@@ -150,7 +150,21 @@ def m_switch_on_ground(d):
 
 
 def m_shunt_bypassed(d):
-    pin(d, "PWR", "BAT+", "VBAT_FUSED")
+    pin(d, "PWR", "BAT+", "VBAT_PROT")
+
+
+def m_cell_minus_on_gnd(d):
+    pin(d, "BAT", "-", "GND")
+
+
+def m_cell_minus_and_gnd_joined(d):
+    for p in ("BAT", "PROT"):
+        pin(d, p, "-" if p == "BAT" else "B-", "GND")
+
+
+def m_blue_board_swapped(d):
+    p = d["parts"]["PROT"]["pins"]
+    p["B-"]["net"], p["OUT-"]["net"] = p["OUT-"]["net"], p["B-"]["net"]
 
 
 def m_usb_lead_missing(d):
@@ -182,6 +196,9 @@ MUTATIONS = [
     ("Buzzer wire on a TF slot pin (GPIO12)", m_wired_to_tf_pin),
     ("Rocker switch wired from 5 V to ground", m_switch_on_ground),
     ("IP5306 BAT+ wired before the shunt (INA219 bypassed)", m_shunt_bypassed),
+    ("Cell minus wired to GND instead of B- on the blue board", m_cell_minus_on_gnd),
+    ("Cell minus, B- and GND all joined (protection bypassed)", m_cell_minus_and_gnd_joined),
+    ("B- and OUT- swapped on the blue board", m_blue_board_swapped),
     ("USB-C power lead to the hub missing", m_usb_lead_missing),
     ("Extra 1k pull-ups added on SDA and SCL", m_strong_pullups),
 ]

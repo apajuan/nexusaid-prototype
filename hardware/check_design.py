@@ -118,6 +118,9 @@ def net_voltages(d, nets):
             if s in d["parts"]:
                 p = d["parts"][s]["pins"]
                 links.append((p["1"]["net"], p["2"]["net"]))
+        if "PROT" in d["parts"]:  # B+ and OUT+ are one track on the blue board
+            p = d["parts"]["PROT"]["pins"]
+            links.append((p["B+"]["net"], p["OUT+"]["net"]))
         for c in d.get("cables", {}).values():
             for w in c["wires"]:
                 if w["a"] != "NC":
@@ -332,12 +335,30 @@ def run_checks(d, fw=None):
 
     # 8. Power path order.
     r.check("power", nets.net_of("F1", "1") == nets.net_of("BAT", "+"), "fuse is the first part after the battery")
-    r.check("power", nets.net_of("SHUNT", "1") == nets.net_of("F1", "2"), "INA219 shunt comes after the fuse")
+    bat, prot = parts["BAT"], parts["PROT"]
+    r.check("power", nets.net_of("PROT", "B+") == nets.net_of("F1", "2"), "the fuse feeds B+ on the blue protection board")
+    r.check("power", {(p, q) for p, q, _ in nets.pins[nets.net_of("BAT", "-")]} == {("BAT", "-"), ("PROT", "B-")},
+            "cell minus goes only to B- on the blue board, never to GND (that would bypass the protection)")
+    r.check("power", nets.net_of("PROT", "OUT-") == "GND", "the kit's ground is OUT- on the blue board")
+    r.check("power", nets.net_of("SHUNT", "1") == nets.net_of("PROT", "OUT+"), "INA219 shunt comes after the blue board")
+    r.check("power", bat["cells"] == 1, "one cell, nothing in parallel or series")
+    half_c = bat["cells"] * bat["cell_mah"] / 2000
+    r.check("power", prot["charge_a"] <= half_c, f"the blue board charges at {prot['charge_a']:.1f} A, within half the cell's capacity ({half_c:.2f} A)")
+    r.check("power", parts["PWR"].get("usb_covered", False), "the black board's USB-C port is covered, so the cell has one charger only")
+    # Highest battery current: biggest 5 V load, black board about to stop at its lowest input voltage.
+    pwr, sw = parts["PWR"], parts["SW1"]
+    i5 = (hub["current_5v_ma"]["screen_on"] + 130) / 1000   # [est] plus SD write and buzzer
+    i_bat = pwr["pins"]["VOUT"]["v"] * i5 / pwr["boost_eff"] / pwr["uvlo_v"]
+    trip = prot["trip_v"] / prot["fet_ohm"]
+    r.check("power", trip >= 2 * i_bat, f"the protection trips at about {trip:.1f} A, at least twice the {i_bat:.2f} A peak (estimates)")
+    r.check("power", i_bat <= 0.75 * parts["F1"]["rating_a"], f"peak {i_bat:.2f} A is under 75% of the {parts['F1']['rating_a']} A fuse")
+    r.check("power", 2 <= parts["F1"]["rating_a"] <= 4, "fuse is 2 A to 4 A")
+    r.check("power", i5 <= sw["rating_a"] / 2, f"the switch carries {i5:.2f} A, under half its {sw['rating_a']} A rating")
     r.check("power", nets.net_of("SHUNT", "2") == nets.net_of("PWR", "BAT+"), "shunt feeds the IP5306 battery input")
     r.check("power", nets.net_of("INA219", "VIN+") == nets.net_of("SHUNT", "1"),
             "INA219 VIN+ on the battery side, so discharge reads positive (as the firmware expects)")
     r.check("power", nets.net_of("SW1", "1") == nets.net_of("PWR", "VOUT"),
-            "switch on the 5 V side, so the pack charges while the kit is off")
+            "switch on the 5 V side, so the cell charges while the kit is off")
     r.check("power", "+5V_HUB" in nets.group(nets.net_of("SW1", "2")), "hub 5 V comes only through the switch and USB-C lead")
 
     # 9. Hinge cable.
@@ -353,7 +374,7 @@ def run_checks(d, fw=None):
         r.check("hinge", not any(n.startswith("+5V") for n in nets.group(w["a"])), f"hinge pin {w['pin']} has no 5 V on it")
     # Every lid-to-base connection goes through a cable.
     side = {p: ("lid" if part.get("where", "lid").startswith("lid") else "base") for p, part in parts.items()}
-    for p in ("BAT", "F1", "SHUNT", "PWR", "SW1", "INA219", "SHT4X"):
+    for p in ("BAT", "F1", "PROT", "SHUNT", "PWR", "SW1", "INA219", "SHT4X"):
         side[p] = "base"
     for net, plist in nets.pins.items():
         if net in ("NC", "GND"):
@@ -445,10 +466,13 @@ def write_docs(d, fw, out_dir):
           "(see hardware/spice/RESULTS.md), but removing that resistor is still the safe choice with a non-rechargeable CR2032.",
           "- microSD: use the board's own TF slot. No SD breakout.",
           "- The I2C plug's VCC is chosen by the \"I2C 3V3 5V\" pads on the board. It must be on 3V3.",
-          "- Join the 3 cells in parallel only when they read within 0.05 V of each other.",
+          "- One cell only. Its minus tab goes only to B- on the blue board. The kit's ground starts at OUT-. Joining the two bypasses the protection.",
+          "- Charge only through the Micro-USB port of the blue board, with the switch off. With the hub on, the cell barely charges and the charger never finishes.",
+          "- The black board's USB-C port stays covered. It would charge at up to 2.1 A.",
+          "- The steps for the technician are in docs/BATTERY_CHECKLIST.md.",
           "- USB-C lead: the lid end plugs into the port marked USB. The base end is cut, and only its 5 V and GND wires are used. "
-          "It never goes into the IP5306 board's own USB-C port, which is only for the charger.",
-          "- The switch is on the 5 V side: the battery keeps charging while the kit is switched off.", ""]
+          "It never goes into the black board's own USB-C port.",
+          "- The switch is on the 5 V side, so the cell can charge while the kit is off.", ""]
     with open(os.path.join(out_dir, "WIRING.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(w))
 

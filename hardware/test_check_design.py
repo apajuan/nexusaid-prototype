@@ -121,7 +121,7 @@ class PlantedMistakes(unittest.TestCase):
     def test_ina219_wired_backwards(self):
         d = mutate()
         p = d["parts"]["INA219"]["pins"]
-        p["VIN+"]["net"], p["VIN-"]["net"] = "VBAT_SENSED", "VBAT_FUSED"
+        p["VIN+"]["net"], p["VIN-"]["net"] = "VBAT_SENSED", "VBAT_PROT"
         self.assertCaught(failures(d), "VIN+ on the battery side")
 
     def test_pullups_too_strong(self):
@@ -152,6 +152,31 @@ class PlantedMistakes(unittest.TestCase):
         d = mutate()
         d["parts"]["SW1"]["pins"]["1"]["net"] = "VBAT_SENSED"
         self.assertCaught(failures(d), "switch on the 5 V side")
+
+    def test_cell_minus_on_ground(self):
+        d = mutate()
+        d["parts"]["BAT"]["pins"]["-"]["net"] = "GND"
+        self.assertCaught(failures(d), "cell minus goes only to B-")
+
+    def test_three_cells_again(self):
+        d = mutate()
+        d["parts"]["BAT"]["cells"] = 3
+        self.assertCaught(failures(d), "one cell")
+
+    def test_cell_too_small_for_the_charger(self):
+        d = mutate()
+        d["parts"]["BAT"]["cell_mah"] = 1200
+        self.assertCaught(failures(d), "within half the cell's capacity")
+
+    def test_fuse_too_small(self):
+        d = mutate()
+        d["parts"]["F1"]["rating_a"] = 1
+        self.assertCaught(failures(d), "under 75%")
+
+    def test_black_board_port_open(self):
+        d = mutate()
+        d["parts"]["PWR"]["usb_covered"] = False
+        self.assertCaught(failures(d), "USB-C port is covered")
 
     def test_buzzer_without_resistor(self):
         d = mutate()
