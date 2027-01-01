@@ -1,0 +1,13 @@
+* Power path, charge
+Vb cell 0 3.7
+Rint cell p1 0.023333333333333334
+Rw p1 p2 0.02
+Rf p2 fused 0.025
+Rsh fused sensed 0.1
+Ich 0 sensed 2.1
+.op
+.control
+op
+print v(fused)-v(sensed) v(sensed) v(cell)
+.endc
+.end
