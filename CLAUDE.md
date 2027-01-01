@@ -105,8 +105,8 @@ python3 hardware/bench/run_bench.py             # real drivers on the virtual wi
   names the version too.
 - `scripts/build_hub_cmake.sh` was made for a cloud machine that could not
   download the libraries. `pio run -e hub` is the normal way.
-  The files in `release/` came from the script. A `pio` build was checked on
-  27 Dec 2026 (it builds), but has not been run on the board.
+  The release files up to v0.2.10 came from the script. v0.2.11 is a `pio`
+  build.
 
 ## How the code fits together
 
