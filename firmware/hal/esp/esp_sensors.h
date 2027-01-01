@@ -1,17 +1,28 @@
-// SHT31 (temperature), DS3231 (clock) and INA219 (battery) on the sensor bus.
+// SHT4x or SHT31 (temperature), DS3231 (clock) and INA219 (battery) on the sensor bus.
 #pragma once
+#include <string>
+
 #include "esp_i2c.h"
 #include "hal.h"
 
-class Sht31 : public hal::TempSensor {
+// Works with an SHT4x (SHT40, 41, 43, 45) or an SHT31, at any of their
+// addresses. It finds out by itself which one is fitted.
+class ShtSensor : public hal::TempSensor {
  public:
-  void attach(I2cBus& bus, uint8_t addr) { bus_ = &bus; addr_ = addr; }
+  static constexpr int kAddrs = 3;
+  void attach(I2cBus& bus, const uint8_t (&addrs)[kAddrs]) { bus_ = &bus; addrs_ = addrs; }
   bool read(float& c, float& rh) override;
+  std::string chip() const override;
 
  private:
+  enum class Kind : uint8_t { None, Sht4x, Sht31 };
+  bool identify();
+  bool measure(float& c, float& rh);
   I2cBus* bus_ = nullptr;
-  uint8_t addr_ = 0x44;
-  I2cDev dev_;
+  const uint8_t* addrs_ = nullptr;
+  I2cDev devs_[kAddrs];
+  I2cDev* dev_ = nullptr;
+  Kind kind_ = Kind::None;
 };
 
 class Ds3231 : public hal::Rtc {

@@ -10,7 +10,7 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 
 - PASS: switch on: the hub gets 5 V through the USB-C lead and starts
 - PASS: RTC has power and ground in the lid
-- PASS: SHT31 has power and ground through the hinge cable
+- PASS: SHT4X has power and ground through the hinge cable
 - PASS: INA219 has power and ground through the hinge cable
 - PASS: switch off: the hub goes dark
 
@@ -36,13 +36,19 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 - PASS: 61 s later it reads 21:31:01 and the lost-power flag is clear
 - PASS: after an hour unplugged (coin cell) it reads 22:31
 
-## SHT31 temperature through the hinge cable (driver: Sht31)
+## Temperature sensor through the hinge cable (driver: ShtSensor)
 
 - PASS: pen holder at 5.0 C: firmware reads 5.00 C
+- PASS: humidity 50 %: firmware reads 50.0 %
 - PASS: pen holder at 2.0 C: firmware reads 2.00 C
+- PASS: humidity 50 %: firmware reads 50.0 %
 - PASS: pen holder at 8.0 C: firmware reads 8.00 C
+- PASS: humidity 50 %: firmware reads 50.0 %
 - PASS: pen holder at 30.0 C: firmware reads 30.00 C
+- PASS: humidity 50 %: firmware reads 50.0 %
 - PASS: pen holder at -2.0 C: firmware reads -2.00 C
+- PASS: humidity 50 %: firmware reads 50.0 %
+- PASS: the firmware found out by itself: SHT4x at 0x44
 
 ## INA219 battery current and voltage (driver: Ina219)
 
@@ -57,7 +63,7 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 
 ## Hinge cable unplugged and plugged back
 
-- PASS: with the 6-pin cable out, SHT31 and INA219 reads fail (no crash, no stale value)
+- PASS: with the 6-pin cable out, temperature and INA219 reads fail (no crash, no stale value)
 - PASS: the clock in the lid still answers
 - PASS: plugged back: reads resume (4.00 C, 814 mA)
 
@@ -79,7 +85,17 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 - PASS: every pin the firmware drives (other than the TF slot) is wired
 - PASS: every wired pin is used by the firmware
 
-43 of 43 bench checks pass
+49 of 49 bench checks pass
+
+## Other sensors that also work
+
+The same firmware, with another sensor in the same place. Each one goes through every check above.
+
+| Sensor | Bench |
+| --- | --- |
+| SHT4x with address 0x45 | all checks pass |
+| SHT4x with address 0x46 | all checks pass |
+| SHT31 instead of the SHT4x | all checks pass |
 
 ## Planted wiring mistakes
 
@@ -87,12 +103,12 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 
 | Mistake | Bench | First thing the bench reports | Rule check |
 | --- | --- | --- | --- |
-| SDA and SCL swapped in the 6-pin hinge plug | caught | SHT31: SDA and SCL are crossed | caught |
-| 3V3 wire left out of the hinge cable | caught | failed: SHT31 has power and ground through the hinge cable | caught |
-| SHT31 GND not connected | caught | failed: SHT31 has power and ground through the hinge cable | caught |
-| SHT31 and INA219 fed from 5 V instead of 3V3 | caught | GPIO8 is pulled up to 5.1 V by SHT31's own pull-up (ESP32-S3 limit 3.6 V) | caught |
+| SDA and SCL swapped in the 6-pin hinge plug | caught | SHT4X: SDA and SCL are crossed | caught |
+| 3V3 wire left out of the hinge cable | caught | failed: SHT4X has power and ground through the hinge cable | caught |
+| SHT4x GND not connected | caught | failed: SHT4X has power and ground through the hinge cable | caught |
+| SHT4x and INA219 fed from 5 V instead of 3V3 | caught | failed: SHT4X has power and ground through the hinge cable | caught |
 | DS3231 fed from the hub's 5 V | caught | GPIO8 is pulled up to 5.1 V by RTC's own pull-up (ESP32-S3 limit 3.6 V) | caught |
-| SHT31 ADR tied to 3V3 instead of GND (address 0x45) | caught | failed: I2C scan finds 0x23 0x24 0x26 0x38 0x40 0x45 0x57 0x5D 0x68 (expected 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68) | missed |
+| SHT4x VCC and GND swapped | caught | failed: SHT4X has power and ground through the hinge cable | caught |
 | INA219 VIN+ and VIN- swapped | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads -814 mA (+ means discharging) | caught |
 | INA219 VIN- on the same side of the shunt as VIN+ | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 0 mA (+ means discharging) | missed |
 | Buzzer transistor base pull-down left out | caught | Buzzer sounds at power-up: base sits at 3.30 V while GPIO6 is not driven (needs a stronger pull-down) | caught |

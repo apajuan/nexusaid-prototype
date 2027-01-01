@@ -37,7 +37,7 @@ MODELS = """
 # inside a module, not to the wiring.
 EST = {
     "esp_ron": 30.0,        # [est] ESP32-S3 output low, drive strength 2 (about 20 mA at 0.6 V)
-    "slave_ron": 60.0,      # [est] SHT31/INA219 SDA low driver (spec: 3 mA at 0.4 V max = 133 ohm)
+    "slave_ron": 60.0,      # [est] SHT4x/INA219 SDA low driver (spec: 3 mA at 0.4 V max = 133 ohm)
     "esp_wpu": 45e3,        # [ds] ESP32-S3 internal weak pull-up, typical
     "cable_cc_pf_m": 20.0,  # [est] SDA to SCL coupling per metre in a 6-core cable
     "rail_ohm": 0.10,       # [est] hub 3V3 rail: regulator output plus header and wire
@@ -121,11 +121,11 @@ def i2c_deck(d, case, cable_m, pin_pf, pf_per_m, scale=1):
     r_seg = d["cables"]["HINGE"]["ohm_per_m_each"] * cable_m / seg
     c_seg = pf_per_m * cable_m / seg
     c_lid = hub_pf(d, scale) + pin_pf   # hub board (touch, expander, traces) + DS3231
-    c_base = pin_pf * 2     # SHT31 + INA219
+    c_base = pin_pf * 2     # SHT4x + INA219
     lines = [f"* I2C sensor bus, {case}", MODELS,
              "V3 vdd 0 3.3",
              f"Rrtc vdd hub {parts['RTC']['pullup_ohm']}",
-             f"Rsht vdd b {parts['SHT31']['pullup_ohm']}",
+             f"Rsht vdd b {parts['SHT4X']['pullup_ohm']}",
              f"Rina vdd b {parts['INA219']['pullup_ohm']}",
              f"Chub hub 0 {c_lid}p"]
     if board_pullup(d):
@@ -161,7 +161,7 @@ def i2c_xtalk_deck(d, cable_m, pin_pf, pf_per_m, cc_pf_m):
     r_seg = d["cables"]["HINGE"]["ohm_per_m_each"] * cable_m / seg
     c_seg = pf_per_m * cable_m / seg
     cc_seg = cc_pf_m * cable_m / seg
-    g = 1 / parts["RTC"]["pullup_ohm"] + 1 / parts["SHT31"]["pullup_ohm"] + 1 / parts["INA219"]["pullup_ohm"]
+    g = 1 / parts["RTC"]["pullup_ohm"] + 1 / parts["SHT4X"]["pullup_ohm"] + 1 / parts["INA219"]["pullup_ohm"]
     if board_pullup(d):
         g += 1 / board_pullup(d)
     rp = 1 / g
@@ -402,7 +402,7 @@ def sim_power(d, R):
     R.note(sec, f"Resistance from the cells to the INA219 bus pin is {rpath:.3f} ohm in this model; the firmware uses "
                 "kPackPathOhms = 0.18 to undo the drop. Close enough; bench day can refine it.")
     # 3V3 over the hinge
-    i_base_ma = parts["SHT31"]["current_ma"] + parts["INA219"]["current_ma"]
+    i_base_ma = parts["SHT4X"]["current_ma"] + parts["INA219"]["current_ma"]
     drop_mv = i_base_ma * 2 * d["cables"]["HINGE"]["ohm_per_m_each"] * d["cables"]["HINGE"]["length_m"]
     R.check(sec, drop_mv < 50, f"3V3 to the base over the hinge: {i_base_ma:.1f} mA loses {drop_mv:.2f} mV")
     # hold-up

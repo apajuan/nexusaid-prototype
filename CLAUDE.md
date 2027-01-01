@@ -13,7 +13,7 @@ decision and why). `docs/HISTORY.md` has what was tried on the real board.
 
 ## Current state (1 Jan 2027)
 
-- Version 0.2.11. Screen, touch and menus work on the real board. The flicker
+- Version 0.2.12. Screen, touch and menus work on the real board. The flicker
   while scrolling is fixed (seen on the board). Scrolling is steady but slow,
   7 to 10 pictures per second.
 - The TF card is found at start-up and `status` says ok. Reading a log back
@@ -44,6 +44,9 @@ Open items, in order:
 - The buzzer is an active one: it makes its own tone and can only be switched
   on and off. The alarm levels differ by rhythm (`app/sound_patterns.h`), and
   a timer does the beeps, not the main loop. Old notes say passive piezo.
+- The temperature sensor is an SHT4x (0x44, 0x45 or 0x46), not the SHT31 in old
+  notes. Never send it SHT31 commands: 0x24 turns its heater on. `ShtSensor`
+  in `hal/esp/esp_sensors.cpp` checks which chip is there first. 3V3 only.
 - The backlight is on or off only. It cannot dim.
 - `kLcdVsyncFront` is 28 on purpose, not Waveshare's 4. A shorter pause brings
   the flicker back. More drawing load may too (`docs/HISTORY.md`).
@@ -105,8 +108,8 @@ python3 hardware/bench/run_bench.py             # real drivers on the virtual wi
   names the version too.
 - `scripts/build_hub_cmake.sh` was made for a cloud machine that could not
   download the libraries. `pio run -e hub` is the normal way.
-  The release files up to v0.2.10 came from the script. v0.2.11 is a `pio`
-  build.
+  The release files up to v0.2.10 came from the script. v0.2.11 and later
+  are `pio` builds.
 
 ## How the code fits together
 

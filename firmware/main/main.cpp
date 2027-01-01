@@ -34,7 +34,7 @@ namespace {
 const char* TAG = "main";
 
 I2cBus g_touch_bus, g_sensor_bus_own;
-Sht31 g_sht;
+ShtSensor g_sht;
 Ds3231 g_rtc;
 Ina219 g_ina;
 BuzzerSound g_buzzer;
@@ -127,7 +127,7 @@ void main_task(void*) {
     g_sensor_bus_own.begin(board::kSensorI2cPort, board::kSensorSda, board::kSensorScl, board::kSensorI2cHz, false);
     sensors = &g_sensor_bus_own;
   }
-  g_sht.attach(*sensors, board::kSht31Addr);
+  g_sht.attach(*sensors, board::kTempSensorAddrs);
   g_rtc.attach(*sensors, board::kDs3231Addr);
   g_ina.attach(*sensors, board::kIna219Addr, board::kIna219ShuntOhm);
   g_board.touch_bus = &g_touch_bus;

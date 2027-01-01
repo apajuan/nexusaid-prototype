@@ -55,7 +55,7 @@ TITLES = {
     "HUB": ("HUB", "Waveshare ESP32-S3-Touch-LCD-7"),
     "RTC": ("RTC", "DS3231 module (ZS-042)"),
     "SD": ("SD", "microSD breakout"),
-    "SHT31": ("SHT31", "GY-SHT31-D module"),
+    "SHT4X": ("SHT4X", "SHT4x module"),
     "INA219": ("INA219", "GY-INA219 module"),
     "Q1": ("Q1", "2N5551 NPN"),
     "BZ1": ("BZ1", "active buzzer, screw ears"),
@@ -68,7 +68,7 @@ PIN_ORDER = {
     "HUB": ["VBUS", "I2C_VCC", "I2C_GND", "GPIO8", "GPIO9", "AD_3V3", "AD_GND", "GPIO6"],
     "RTC": ["32K", "SQW", "SCL", "SDA", "VCC", "GND"],
     "SD": ["VCC", "GND", "CLK", "CMD", "D0", "D1", "D2", "D3"],
-    "SHT31": ["VIN", "GND", "SCL", "SDA", "ADR", "ALR"],
+    "SHT4X": ["VCC", "GND", "SCL", "SDA"],
     "INA219": ["VCC", "GND", "SCL", "SDA", "VIN-", "VIN+"],
     "Q1": ["E", "B", "C"],
     "PWR": ["BAT+", "BAT-", "VOUT", "GND"],
@@ -94,7 +94,7 @@ INTERNAL = {"SHUNT"}  # on the INA219 module itself; nothing to wire
 LID_LEFT = ["HUB", "RTC", "C_BZ1", "C_BZ2"]
 LID_RIGHT = ["@HINGE", "@USBC_LEAD", "R_BASE", "R_BPD", "Q1", "BZ1", "R_BZ"]
 BASE_LEFT = ["@HINGE", "@USBC_LEAD"]
-BASE_RIGHT = ["SHT31", "INA219", "BAT", "F1", "PWR", "SW1"]
+BASE_RIGHT = ["SHT4X", "INA219", "BAT", "F1", "PWR", "SW1"]
 
 # ---------------------------------------------------------------- geometry
 # Box heights and gaps are whole multiples of PIN_H, and the two columns of a
@@ -178,8 +178,8 @@ class Drawing:
             sub = "red wire to 3V3, black to Q1 collector"
         elif key == "RTC":
             sub = "remove the 200 ohm charge resistor first"
-        elif key == "SHT31":
-            sub = "ADR to GND gives address 0x44"
+        elif key == "SHT4X":
+            sub = "3V3 only, never 5 V. VCC may be marked VIN"
         elif key == "BAT":
             sub = "all 3 cells at the same voltage before joining"
         elif key == "PWR":
@@ -473,7 +473,7 @@ def checklist(d):
         "USB-C lead, base end: cut it and use only the 5 V and GND wires (check with a meter, colours differ). Tape off the data and CC wires.",
         "The hub lead never goes into the IP5306 board's own USB-C port. That port is only for the charger.",
         "Before plugging anything into the I2C plug, check the \"I2C 3V3 5V\" pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).",
-        "First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board's own 0x23, 0x24, 0x26, 0x38 and 0x5D).",
+        "First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44 (0x45 or 0x46 is also fine), 0x57 and 0x68 (plus the board's own 0x23, 0x24, 0x26, 0x38 and 0x5D).",
         "The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.",
     ]
     height = y + 20 + 20 * len(tips) + 20

@@ -66,12 +66,12 @@ Turn off before each change. After each one, run `i2cscan`.
 | Add | Expect on the sensor bus | Seen |
 | --- | --- | --- |
 | DS3231 module (lid) | 0x68 and 0x57 | ______ |
-| Hinge cable, then SHT31 (base) | 0x44 | ______ |
+| Hinge cable, then SHT4x (base) | 0x44 (0x45 or 0x46 is also fine) | ______ |
 | INA219 (base) | 0x40 | ______ |
 
 - Set the clock: `time set YYYY-MM-DD HH:MM:SS`. Turn off for a minute, turn
   on: time kept? ______
-- Self-test SHT31 reading close to a room thermometer? ______
+- Self-test temperature reading close to a room thermometer? ______
 - Self-test INA219 voltage close to the multimeter on the pack? ______
 
 ## 3. Current from the battery

@@ -25,6 +25,8 @@ def model_of(name, p):
         return "esp32s3_board"
     if "DS3231" in what:
         return "ds3231_module"
+    if "SHT4x" in what:
+        return "sht4x_module"
     if "SHT31" in what:
         return "sht31_module"
     if "INA219" in what and "i2c" in p:

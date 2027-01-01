@@ -15,7 +15,7 @@ const char* temp_label_text(TempLabel l);
 
 class TempMonitor {
  public:
-  // Call every 10 s with the sensor result. ok=false means the SHT31 did not answer.
+  // Call every 10 s with the sensor result. ok=false means the sensor did not answer.
   void sample(bool ok, float celsius, WallTime now_wall, bool wall_valid);
 
   bool has_value() const { return has_value_; }

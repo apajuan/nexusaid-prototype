@@ -44,14 +44,14 @@ class PlantedMistakes(unittest.TestCase):
         w = d["cables"]["HINGE"]["wires"]
         w[2]["b"], w[4]["b"] = "SCL_B", "SDA_B"
         f = failures(d)
-        self.assertCaught(f, "SHT31 SDA is on the sensor bus SDA")
+        self.assertCaught(f, "SHT4X SDA is on the sensor bus SDA")
         self.assertCaught(f, "INA219 SCL is on the sensor bus SCL")
 
-    def test_sht31_on_5v(self):
+    def test_sht4x_on_5v(self):
         d = mutate()
-        d["parts"]["SHT31"]["pins"]["VIN"]["net"] = "+5V_BASE"
+        d["parts"]["SHT4X"]["pins"]["VCC"]["net"] = "+5V_BASE"
         f = failures(d)
-        self.assertCaught(f, "SHT31 runs from 5.1 V")
+        self.assertCaught(f, "SHT4X runs from 5.1 V")
 
     def test_no_base_resistor(self):
         d = mutate()
@@ -115,7 +115,7 @@ class PlantedMistakes(unittest.TestCase):
 
     def test_two_parts_same_address(self):
         d = mutate()
-        d["parts"]["SHT31"]["i2c"] = [0x40]
+        d["parts"]["SHT4X"]["i2c"] = [0x40]
         self.assertCaught(failures(d), "address 0x40 used once")
 
     def test_ina219_wired_backwards(self):
@@ -165,7 +165,7 @@ class PlantedMistakes(unittest.TestCase):
 
     def test_sensor_wire_skips_the_cable(self):
         d = mutate()
-        d["parts"]["SHT31"]["pins"]["SDA"]["net"] = "SDA_S"
+        d["parts"]["SHT4X"]["pins"]["SDA"]["net"] = "SDA_S"
         self.assertCaught(failures(d), "net SDA_S stays on one side")
 
     def test_dangling_net(self):

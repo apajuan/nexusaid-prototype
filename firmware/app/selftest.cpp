@@ -11,8 +11,9 @@ const I2cName kNames[] = {
     {0x24, "CH422G expander (mode)"},
     {0x26, "CH422G expander (inputs)"},
     {0x38, "CH422G expander (outputs)"},
-    {0x44, "SHT31 temperature"},
-    {0x45, "SHT31 temperature (ADDR high)"},
+    {0x44, "temperature sensor"},
+    {0x45, "temperature sensor"},
+    {0x46, "temperature sensor"},
     {0x68, "DS3231 clock"},
     {0x57, "AT24C32 EEPROM on the DS3231 board"},
     {0x40, "INA219 battery monitor"},
@@ -46,7 +47,7 @@ SelfTest::SelfTest() { reset(); }
 void SelfTest::reset() {
   steps_ = {
       {"i2c", "1. I2C scan", false},
-      {"sht31", "2. SHT31 temperature", false},
+      {"temp", "2. Temperature sensor", false},
       {"rtc", "3. DS3231 clock", false},
       {"ina219", "4. INA219 battery", false},
       {"sd", "5. SD card", false},
@@ -83,7 +84,7 @@ void SelfTest::run_auto(int i, SelfTestHw& hw) {
         return std::find(s.begin(), s.end(), a) != s.end() || std::find(t.begin(), t.end(), a) != t.end();
       };
       std::string missing;
-      if (!has(0x44) && !has(0x45)) missing += " SHT31";
+      if (!has(0x44) && !has(0x45) && !has(0x46)) missing += " temperature sensor";
       if (!has(0x68)) missing += " DS3231";
       if (!has(0x40)) missing += " INA219";
       if (!has(0x5D) && !has(0x14)) missing += " GT911";
@@ -95,15 +96,15 @@ void SelfTest::run_auto(int i, SelfTestHw& hw) {
       set(i, missing.empty() ? StepResult::Pass : StepResult::Fail, d);
       break;
     }
-    case SHT31: {
+    case TEMP: {
       float c, rh;
-      if (!hw.read_sht31(c, rh)) {
-        set(i, StepResult::Fail, "No answer from the SHT31 (0x44). Check 3V3, GND, SDA, SCL.");
+      if (!hw.read_temp(c, rh)) {
+        set(i, StepResult::Fail, "No answer from the SHT4x (0x44 to 0x46). Check 3V3, GND, SDA, SCL.");
       } else {
         char b[96];
         snprintf(b, sizeof b, "%.2f C, %.1f %%RH", c, rh);
         bool sane = c > -20 && c < 60 && rh >= 0 && rh <= 100;
-        set(i, sane ? StepResult::Pass : StepResult::Fail, std::string(b) + (sane ? "" : " (out of range)"));
+        set(i, sane ? StepResult::Pass : StepResult::Fail, std::string(b) + (sane ? "" : " (out of range)") + (hw.temp_chip().empty() ? "" : ", " + hw.temp_chip()));
       }
       break;
     }

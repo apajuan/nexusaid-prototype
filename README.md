@@ -6,7 +6,7 @@ collects glucose readings from an Accu-Chek Instant over Bluetooth, keeps the
 insulin dose schedule, watches the insulin pocket temperature and sounds
 alarms.
 
-Version 0.2.11. The screen, touch and menus run on the real board (v0.2.x).
+Version 0.2.12. The screen, touch and menus run on the real board (v0.2.x).
 Sensors, buzzer, battery parts and the meter have not been tried on it yet;
 `docs/BENCH_DAY.md` lists what to check. `docs/RECHECK_v0.2.8.md` lists the
 problems found in the full recheck of 24 Dec 2026.
@@ -89,7 +89,7 @@ The same firmware also builds with plain ESP-IDF 6.1.1:
 cd firmware && idf.py set-target esp32s3 && idf.py build
 ```
 
-## Test results (0.2.11, 1 Jan 2027)
+## Test results (0.2.12, 1 Jan 2027)
 
 | Check | Result |
 | --- | --- |
@@ -97,8 +97,8 @@ cd firmware && idf.py set-target esp32s3 && idf.py build
 | Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck, every view, the last time) | 402 checks, all pass |
 | Hub firmware | builds, 1.69 MB, 60% of the app partition free |
 | Log tool | 8 tests pass |
-| Wiring checks | 146 pass |
-| Virtual bench (real drivers on the wiring) | 43 pass; 22 of 22 planted wiring mistakes are caught |
+| Wiring checks | 145 pass |
+| Virtual bench (real drivers on the wiring) | 49 pass; 22 of 22 planted wiring mistakes are caught. Also passes with the SHT4x at 0x45 and 0x46, and with an SHT31 |
 | Circuit simulations | 32 pass; see `hardware/spice/RESULTS.md` |
 
 ## Documents

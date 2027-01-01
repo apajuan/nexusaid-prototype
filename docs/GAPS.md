@@ -158,6 +158,12 @@ These were not asked for. Each one closes a hole found while writing tests.
    minutes and shows it on the Set time page after a power cut. The clock stays
    "not set", with no dose reminders, until someone presses Set clock.
 
+10. **The temperature sensor is an SHT4x** (1 Jan 2027), because the group has
+   one. The plan had an SHT31. Same four wires, same alarm limits. The hub asks
+   the chip what it is before it measures: the SHT31's measure command turns on
+   the SHT4x's heater, so v0.2.11 and older must not be used with it. The
+   bought DS18B20 probe is not used.
+
 ## Screen design (27 Dec 2026)
 
 Apa picked the "tonal tiles" design out of several mockups and approved all

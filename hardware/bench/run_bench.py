@@ -73,11 +73,11 @@ def m_hinge_no_3v3(d):
 
 
 def m_sht_no_gnd(d):
-    pin(d, "SHT31", "GND", "NC")
+    pin(d, "SHT4X", "GND", "NC")
 
 
 def m_base_on_5v(d):
-    pin(d, "SHT31", "VIN", "+5V_BASE")
+    pin(d, "SHT4X", "VCC", "+5V_BASE")
     pin(d, "INA219", "VCC", "+5V_BASE")
 
 
@@ -85,8 +85,9 @@ def m_rtc_on_5v(d):
     pin(d, "RTC", "VCC", "+5V_HUB")
 
 
-def m_sht_adr_high(d):
-    pin(d, "SHT31", "ADR", "+3V3_BASE")
+def m_sht_power_swapped(d):
+    pin(d, "SHT4X", "VCC", "GND")
+    pin(d, "SHT4X", "GND", "+3V3_BASE")
 
 
 def m_ina_reversed(d):
@@ -163,10 +164,10 @@ def m_strong_pullups(d):
 MUTATIONS = [
     ("SDA and SCL swapped in the 6-pin hinge plug", m_swap_sda_scl_hinge),
     ("3V3 wire left out of the hinge cable", m_hinge_no_3v3),
-    ("SHT31 GND not connected", m_sht_no_gnd),
-    ("SHT31 and INA219 fed from 5 V instead of 3V3", m_base_on_5v),
+    ("SHT4x GND not connected", m_sht_no_gnd),
+    ("SHT4x and INA219 fed from 5 V instead of 3V3", m_base_on_5v),
     ("DS3231 fed from the hub's 5 V", m_rtc_on_5v),
-    ("SHT31 ADR tied to 3V3 instead of GND (address 0x45)", m_sht_adr_high),
+    ("SHT4x VCC and GND swapped", m_sht_power_swapped),
     ("INA219 VIN+ and VIN- swapped", m_ina_reversed),
     ("INA219 VIN- on the same side of the shunt as VIN+", m_ina_same_side),
     ("Buzzer transistor base pull-down left out", m_no_base_pulldown),
@@ -183,6 +184,25 @@ MUTATIONS = [
     ("IP5306 BAT+ wired before the shunt (INA219 bypassed)", m_shunt_bypassed),
     ("USB-C power lead to the hub missing", m_usb_lead_missing),
     ("Extra 1k pull-ups added on SDA and SCL", m_strong_pullups),
+]
+
+
+# Other sensors that can be fitted without changing the firmware. Each must
+# pass every check, like the real design.
+def v_addr(addr):
+    def f(d):
+        d["parts"]["SHT4X"]["i2c"] = [addr]
+    return f
+
+
+def v_sht31(d):
+    d["parts"]["SHT4X"].update(what="SHT31-D module", vrange=[2.4, 5.5])
+
+
+VARIANTS = [
+    ("SHT4x with address 0x45", v_addr(0x45)),
+    ("SHT4x with address 0x46", v_addr(0x46)),
+    ("SHT31 instead of the SHT4x", v_sht31),
 ]
 
 
@@ -221,6 +241,12 @@ def main():
         code, out = run(binary, design, tmp)
         print(out)
         rows = []
+        variants = []
+        for name, fn in VARIANTS:
+            d = copy.deepcopy(design)
+            fn(d)
+            c, o = run(binary, d, tmp)
+            variants.append((name, c == 0, first_fail(o)))
         if not quick:
             for name, fn in MUTATIONS:
                 d = copy.deepcopy(design)
@@ -234,6 +260,10 @@ def main():
              "`esp_storage.cpp`) run against a model of every part, wired exactly as `hardware/design.toml` says. "
              "See `hardware/bench/README.md` for what is modelled and what is not.", "",
              "## The real wiring", "", out.strip(), ""]
+    lines += ["## Other sensors that also work", "",
+              "The same firmware, with another sensor in the same place. Each one goes through every check above.", "",
+              "| Sensor | Bench |", "| --- | --- |",
+              *(f"| {n} | {'all checks pass' if ok else 'FAILED: ' + why} |" for n, ok, why in variants), ""]
     if rows:
         lines += ["## Planted wiring mistakes", "",
                   f"**{caught} of {len(rows)} caught.** Each row is the real design with one mistake put in on purpose. "
@@ -249,7 +279,11 @@ def main():
         print(f"{caught} of {len(rows)} planted wiring mistakes caught")
         for name, ok, why, _ in rows:
             print(("  caught  " if ok else "  MISSED  ") + name + (f"  -> {why}" if ok else ""))
-    return 0 if code == 0 and caught == len(rows) else 1
+    for n, ok, why in variants:
+        print(f"  variant {'ok' if ok else 'FAILED'}  {n}" + ("" if ok else f"  -> {why}"))
+    good = code == 0 and caught == len(rows) and all(v[1] for v in variants)
+    print("virtual bench: " + ("all good" if good else "FAILED"))
+    return 0 if good else 1
 
 
 if __name__ == "__main__":

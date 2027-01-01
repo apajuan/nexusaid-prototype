@@ -35,7 +35,7 @@ def read_firmware_pins(path=BOARD_H):
     with open(path, encoding="utf-8") as f:
         text = f.read()
     for m in re.finditer(r"constexpr\s+[\w:]+\s+(k\w+)\[\d*\]\s*=\s*\{([^}]*)\};", text):
-        vals[m.group(1)] = [int(x) for x in re.findall(r"-?\d+", m.group(2))]
+        vals[m.group(1)] = [int(x, 0) for x in re.findall(r"0x[0-9A-Fa-f]+|-?\d+", m.group(2))]
     for m in re.finditer(r"constexpr\s+[\w:]+\s+(k\w+)\s*=\s*([^;]+);", text):
         name, raw = m.group(1), m.group(2).strip()
         raw = raw.split("//")[0].strip()
@@ -296,8 +296,10 @@ def run_checks(d, fw=None):
     if on_shared:
         r.check("firmware", fw.get("kTouchI2cHz") <= bus["hz"], f"shared bus runs at {fw.get('kTouchI2cHz')} Hz, no faster than the cable allows")
     r.check("firmware", fw.get("kSensorI2cHz") == bus["hz"], f"firmware bus speed {fw.get('kSensorI2cHz')} Hz = design {bus['hz']} Hz")
-    for p, key in (("SHT31", "kSht31Addr"), ("RTC", "kDs3231Addr"), ("INA219", "kIna219Addr")):
+    for p, key in (("RTC", "kDs3231Addr"), ("INA219", "kIna219Addr")):
         r.check("firmware", fw.get(key) == parts[p]["i2c"][0], f"firmware {key} = 0x{fw.get(key, 0):02X}")
+    r.check("firmware", parts["SHT4X"]["i2c"][0] in fw.get("kTempSensorAddrs", []),
+            f"firmware looks for the temperature sensor at 0x{parts['SHT4X']['i2c'][0]:02X}")
     r.check("firmware", abs(fw.get("kIna219ShuntOhm", 0) - parts["INA219"]["shunt_ohm"]) < 1e-6,
             f"firmware shunt {fw.get('kIna219ShuntOhm')} ohm = module shunt")
     # 6. SD card: the board's own TF slot, so nothing to wire.
@@ -351,7 +353,7 @@ def run_checks(d, fw=None):
         r.check("hinge", not any(n.startswith("+5V") for n in nets.group(w["a"])), f"hinge pin {w['pin']} has no 5 V on it")
     # Every lid-to-base connection goes through a cable.
     side = {p: ("lid" if part.get("where", "lid").startswith("lid") else "base") for p, part in parts.items()}
-    for p in ("BAT", "F1", "SHUNT", "PWR", "SW1", "INA219", "SHT31"):
+    for p in ("BAT", "F1", "SHUNT", "PWR", "SW1", "INA219", "SHT4X"):
         side[p] = "base"
     for net, plist in nets.pins.items():
         if net in ("NC", "GND"):
@@ -360,7 +362,7 @@ def run_checks(d, fw=None):
         r.check("hinge", len(sides) == 1, f"net {net} stays on one side ({', '.join(sorted(sides))}); crossings use a cable")
 
     # 10. 3.3 V budget and the coin cell.
-    load_ma = sum(parts[p].get("current_ma", 0) for p in ("RTC", "SHT31", "INA219", "SD") if p in parts)
+    load_ma = sum(parts[p].get("current_ma", 0) for p in ("RTC", "SHT4X", "INA219", "SD") if p in parts)
     if "R_BZ" in parts:
         load_ma += 3.3 / parts["R_BZ"]["value_ohm"] * 1000  # buzzer on
     load_ma += parts["BZ1"].get("on_ma", 0)
@@ -390,7 +392,7 @@ def write_docs(d, fw, out_dir):
              "The board has no bare GPIO header. Everything we add goes through its plugs.", "",
              "## Pins we wire", "", "| GPIO | Plug | Goes to | Firmware name | Source |", "| --- | --- | --- | --- | --- |"]
     roles = {"BUZ_DRV": ("Sensor AD plug, AD pin", "1k resistor to 2N5551 base (active buzzer)", "kBuzzerGpio"),
-             "SDA_S": ("I2C plug, SDA", "SDA: DS3231, and through the hinge SHT31 + INA219 (shared with touch)", "kSensorSda"),
+             "SDA_S": ("I2C plug, SDA", "SDA: DS3231, and through the hinge SHT4x + INA219 (shared with touch)", "kSensorSda"),
              "SCL_S": ("I2C plug, SCL", "SCL (shared with touch)", "kSensorScl")}
     used = []
     for pin, a in sorted(hub["pins"].items(), key=lambda x: (x[1]["kind"] != "gpio", x[0])):

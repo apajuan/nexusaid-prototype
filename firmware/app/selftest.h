@@ -20,7 +20,8 @@ class SelfTestHw {
   virtual std::vector<uint8_t> scan_sensor_bus() = 0;
   virtual std::vector<uint8_t> scan_touch_bus() = 0;
   virtual bool shared_bus() = 0;
-  virtual bool read_sht31(float& c, float& rh) = 0;
+  virtual bool read_temp(float& c, float& rh) = 0;
+  virtual std::string temp_chip() { return ""; }  // which sensor answered, e.g. "SHT4x at 0x44"
   virtual bool read_rtc(Civil& c, bool& lost_power) = 0;
   virtual bool read_ina219(float& v, float& ma) = 0;
   virtual bool sd_test(std::string& detail) = 0;
@@ -50,7 +51,7 @@ class SelfTest {
   std::string report(const std::string& header) const;
   int count(StepResult r) const;
 
-  enum Index { I2C = 0, SHT31, RTC, INA219, SD, TOUCH, DISPLAY, ALARM, BLUETOOTH, BACKLIGHT, kCount };
+  enum Index { I2C = 0, TEMP, RTC, INA219, SD, TOUCH, DISPLAY, ALARM, BLUETOOTH, BACKLIGHT, kCount };
 
  private:
   std::vector<SelfTestStep> steps_;
