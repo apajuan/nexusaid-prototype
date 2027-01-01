@@ -58,6 +58,8 @@ uint8_t crc8(const uint8_t* d, int n) {  // Sensirion, written out again on purp
 }
 }  // namespace
 
+static bool is_sht(const Part& p) { return p.model == "sht4x_module" || p.model == "sht31_module"; }
+
 Board& board() {
   static Board b;
   return b;
@@ -334,7 +336,7 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
     const char* name = line ? "SCL" : "SDA";
     std::string net = hub_net(g);
     std::string n = net.empty() ? "" : node(net);
-    double G = 0, I = 0, C = bus_pf_.count("HUB") ? bus_pf_["HUB"] : 10;
+    double G = 0, Gfar = 0, I = 0, C = bus_pf_.count("HUB") ? bus_pf_["HUB"] : 10;
     if (internal_pu && hub_on_) {
       G += 1 / kWeakPullupOhm;
       I += 3.3 / kWeakPullupOhm;
@@ -366,6 +368,7 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
               if (std::isnan(v) && !gnd) continue;  // module fully cut off: its pull-up floats
               if (std::isnan(v)) v = 0;             // unpowered module: its pull-up drags the line down
               G += 1 / p.p("pullup_ohm");
+              if (v > 0 && p.p("pullup_chip_ohm") > 0) Gfar += 1 / p.p("pullup_chip_ohm");  // behind its level shifter
               I += v / p.p("pullup_ohm");
             }
         }
@@ -395,7 +398,8 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
     h.cap_pf = std::max(h.cap_pf, C);
     h.rise_ns = std::max(h.rise_ns, rise);
     h.high_v = line == 0 ? V : std::min(h.high_v, V);
-    h.sink_ma = std::max(h.sink_ma, V / R * 1000);
+    const double sink = (V - 0.4) * (G + Gfar) * 1000;  // at the 0.4 V the I2C spec allows for a low
+    h.sink_ma = std::max(h.sink_ma, sink);
     if (V < 0.75 * 3.3) {
       h.ok = false;
       h.why = std::string(name) + " only rises to " + fmt("%.2f V", V) +
@@ -407,24 +411,16 @@ I2cHealth Board::i2c_health(int sda, int scl, uint32_t hz, bool internal_pu) {
       h.why = std::string(name) + " rise time " + fmt("%.0f ns", rise) + " is over the " + fmt("%.0f ns", rise_limit) + " limit";
       return h;
     }
-    if (V / R * 1000 > kI2cSinkMaxMa) {
+    if (sink > kI2cSinkMaxMa) {
       h.ok = false;
-      h.why = std::string(name) + " pull-ups too strong: " + fmt("%.1f mA", V / R * 1000) + " to pull low (I2C limit 3 mA)";
+      h.why = std::string(name) + " pull-ups too strong: " + fmt("%.1f mA", sink) + " to pull low (I2C limit 3 mA)";
       return h;
     }
   }
   return h;
 }
 
-int Board::sht_addr(const Part& p, std::string* why) {
-  if (!p.has("ADR")) return 0x44;  // module pulls ADR low
-  const std::string& n = p.net.at("ADR");
-  if (grounded(n)) return 0x44;
-  double v = volts(n);
-  if (!std::isnan(v) && v > 2.0) return 0x45;
-  if (why) *why = "SHT31 ADR is floating";
-  return 0x44;
-}
+int Board::sht_addr(const Part& p) { return static_cast<int>(p.p("i2c.0", 0x44)); }
 
 std::vector<uint8_t> Board::i2c_responders(int sda, int scl) {
   std::vector<uint8_t> v;
@@ -440,7 +436,7 @@ std::vector<uint8_t> Board::i2c_responders(int sda, int scl) {
     return v;
   }
   for (auto& p : parts_) {
-    bool i2c = p.model == "ds3231_module" || p.model == "sht31_module" || p.model == "ina219_module";
+    bool i2c = p.model == "ds3231_module" || is_sht(p) || p.model == "ina219_module";
     if (!i2c) continue;
     std::string ms, mc;
     for (auto& [pin, kind] : p.kind) {
@@ -460,10 +456,8 @@ std::vector<uint8_t> Board::i2c_responders(int sda, int scl) {
     if (p.model == "ds3231_module") {
       v.push_back(static_cast<uint8_t>(p.p("i2c.0", 0x68)));
       v.push_back(static_cast<uint8_t>(p.p("i2c.1", 0x57)));
-    } else if (p.model == "sht31_module") {
-      std::string why;
-      v.push_back(static_cast<uint8_t>(sht_addr(p, &why)));
-      if (!why.empty()) fault(why);
+    } else if (is_sht(p)) {
+      v.push_back(static_cast<uint8_t>(sht_addr(p)));
     } else {
       v.push_back(static_cast<uint8_t>(p.p("i2c.0", 0x40)));
     }
@@ -603,7 +597,7 @@ int Board::i2c_xfer(int sda, int scl, bool internal_pu, uint32_t hz, uint8_t add
   const Part* dev = nullptr;
   for (auto& p : parts_) {
     if (p.model == "ds3231_module" && (addr == p.p("i2c.0", 0x68) || addr == p.p("i2c.1", 0x57))) dev = &p;
-    if (p.model == "sht31_module" && addr == sht_addr(p, nullptr)) dev = &p;
+    if (is_sht(p) && addr == sht_addr(p)) dev = &p;
     if (p.model == "ina219_module" && addr == p.p("i2c.0", 0x40)) dev = &p;
   }
   if (!dev) return ESP_ERR_NOT_FOUND;
@@ -632,7 +626,36 @@ int Board::i2c_xfer(int sda, int scl, bool internal_pu, uint32_t hz, uint8_t add
     return ESP_OK;
   }
 
+  if (dev->model == "sht4x_module") {  // one-byte commands; a second byte is not taken
+    if (wn > 0) {
+      sht.cmd = w[0];
+      sht.started_us = now_us;
+      for (uint8_t heat : {0x39, 0x32, 0x2F, 0x24, 0x1E, 0x15})
+        if (w[0] == heat) fault("SHT4x: the firmware turned the sensor's heater on, so it reads too warm");
+    }
+    if (rn > 0) {
+      const int64_t need = sht.cmd == 0xFD ? 8300 : sht.cmd == 0x89 ? 1000 : -1;  // longest time in the data sheet
+      if (need < 0 || sht.started_us < 0 || now_us - sht.started_us < need) return ESP_ERR_NOT_FOUND;  // NACK
+      double st = (temp_c + 45.0) / 175.0 * 65535.0, srh = (rh + 6.0) / 125.0 * 65535.0;
+      uint16_t t = static_cast<uint16_t>(std::lround(std::clamp(st, 0.0, 65535.0)));
+      uint16_t h2 = static_cast<uint16_t>(std::lround(std::clamp(srh, 0.0, 65535.0)));
+      if (sht.cmd == 0x89) t = 0x1234, h2 = 0x5678;  // serial number
+      uint8_t d[6] = {static_cast<uint8_t>(t >> 8), static_cast<uint8_t>(t), 0, static_cast<uint8_t>(h2 >> 8),
+                      static_cast<uint8_t>(h2), 0};
+      d[2] = crc8(d, 2);
+      d[5] = crc8(d + 3, 2);
+      for (size_t i = 0; i < rn; ++i) r[i] = i < 6 ? d[i] : 0xFF;
+      sht.started_us = -1;
+    }
+    return ESP_OK;
+  }
+
   if (dev->model == "sht31_module") {
+    if (wn == 2 && w[0] == 0xF3 && w[1] == 0x2D && rn == 3) {  // status register
+      r[0] = 0x80, r[1] = 0x10;
+      r[2] = crc8(r, 2);
+      return ESP_OK;
+    }
     if (wn == 2 && w[0] == 0x24 && w[1] == 0x00) {
       sht.started_us = now_us;
       if (rn == 0) return ESP_OK;

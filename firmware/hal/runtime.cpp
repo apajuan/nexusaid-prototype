@@ -223,7 +223,8 @@ void Runtime::simulate_power_cut() { reboot_ = true; }
 std::vector<uint8_t> Runtime::scan_sensor_bus() { return p_.board ? p_.board->i2c_scan_sensors() : std::vector<uint8_t>{}; }
 std::vector<uint8_t> Runtime::scan_touch_bus() { return p_.board ? p_.board->i2c_scan_touch() : std::vector<uint8_t>{}; }
 bool Runtime::shared_bus() { return p_.board && p_.board->sensors_share_touch_bus(); }
-bool Runtime::read_sht31(float& c, float& rh) { return p_.temp && p_.temp->read(c, rh); }
+bool Runtime::read_temp(float& c, float& rh) { return p_.temp && p_.temp->read(c, rh); }
+std::string Runtime::temp_chip() { return p_.temp ? p_.temp->chip() : ""; }
 bool Runtime::read_rtc(Civil& c, bool& lost) { return p_.rtc && p_.rtc->read(c, lost); }
 bool Runtime::read_ina219(float& v, float& ma) { return p_.battery && p_.battery->read(v, ma); }
 bool Runtime::sd_test(std::string& d) {

@@ -125,6 +125,7 @@ class Board {
   } rtc;
   struct Sht31State {
     int64_t started_us = -1;
+    uint8_t cmd = 0;
   } sht;
   struct Ina219State {
     uint16_t reg[6] = {0x399F, 0, 0, 0, 0, 0};
@@ -136,7 +137,7 @@ class Board {
   void join(std::map<std::string, std::string>& uf, const std::string& a, const std::string& b);
   std::string node(const std::string& net);   // nets joined by plugged cables
   std::string pnode(const std::string& net);  // also through fuse, shunt, closed switch
-  int sht_addr(const Part& p, std::string* why);
+  int sht_addr(const Part& p);
   void rtc_tick();
   void rtc_load_regs();
   void rtc_store_time();

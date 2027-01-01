@@ -603,7 +603,7 @@ const char* kHelp =
     "  1..6      meter test: 55, 110, 200, 300, 15 (LO), 650 (HI) mg/dL; with Shift = control solution\n"
     "  M         meter Bluetooth off/on (take tests while off for the gap test)\n"
     "  [ ]       pocket temperature -1 / +1 C (Shift: -5 / +5)\n"
-    "  E         unplug / plug the SHT31\n"
+    "  E         unplug / plug the temperature sensor\n"
     "  B N       battery -10 / +10 %     C  charger on/off\n"
     "  S         remove / insert the SD card\n"
     "  P         power cut and back on (keeps stored data)\n"
@@ -639,7 +639,7 @@ void key(SDL_Keycode k, bool shift) {
     case SDLK_m: w.meter_on = !w.meter_on; printf("[meter] Bluetooth %s\n", w.meter_on ? "on" : "off"); break;
     case SDLK_LEFTBRACKET: w.env_c -= shift ? 5 : 1; printf("[world] pocket %.1f C\n", w.env_c); break;
     case SDLK_RIGHTBRACKET: w.env_c += shift ? 5 : 1; printf("[world] pocket %.1f C\n", w.env_c); break;
-    case SDLK_e: w.sht_present = !w.sht_present; printf("[world] SHT31 %s\n", w.sht_present ? "plugged" : "unplugged"); break;
+    case SDLK_e: w.sht_present = !w.sht_present; printf("[world] temperature sensor %s\n", w.sht_present ? "plugged" : "unplugged"); break;
     case SDLK_b: w.battery_pct = std::max(0.0f, w.battery_pct - 10); printf("[world] battery %.0f%%\n", w.battery_pct); break;
     case SDLK_n: w.battery_pct = std::min(100.0f, w.battery_pct + 10); printf("[world] battery %.0f%%\n", w.battery_pct); break;
     case SDLK_c: w.charger = !w.charger; printf("[world] charger %s\n", w.charger ? "on" : "off"); break;

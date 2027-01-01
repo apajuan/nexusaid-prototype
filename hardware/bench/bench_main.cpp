@@ -69,7 +69,11 @@ int main(int argc, char** argv) {
     const vb::Part* p = B.part(mod);
     if (p) check(B.powered(*p), std::string(mod) + " has power and ground in the lid");
   }
-  for (auto* p : B.parts_of("sht31_module")) check(B.powered(*p), p->name + " has power and ground through the hinge cable");
+  const vb::Part* sensor = nullptr;
+  for (const char* m : {"sht4x_module", "sht31_module"})
+    for (auto* p : B.parts_of(m)) sensor = p;
+  if (!sensor) return 2;
+  if (auto* p = sensor) check(B.powered(*p), p->name + " has power and ground through the hinge cable");
   for (auto* p : B.parts_of("ina219_module")) check(B.powered(*p), p->name + " has power and ground through the hinge cable");
   (void)v33;
   B.switch_on = false;
@@ -101,17 +105,17 @@ int main(int argc, char** argv) {
     check(h.sink_ma <= 3, f("the ESP32 sinks %.2f mA to pull a line low (I2C limit 3 mA)", h.sink_ma));
   }
   std::vector<uint8_t> found = sensor_bus.scan();
-  std::vector<uint8_t> want = {board::kIna219Addr, board::kSht31Addr, board::kAt24c32Addr, board::kDs3231Addr};
+  std::vector<uint8_t> want = {board::kIna219Addr, static_cast<uint8_t>(sensor->p("i2c.0")), board::kAt24c32Addr, board::kDs3231Addr};
   if (board::kSensorsOnTouchBus)  // the touch chip and the expander share the bus
     for (uint8_t a : {board::kGt911Addr, board::kCh422gOcAddr, board::kCh422gModeAddr, board::kCh422gInAddr,
                       board::kCh422gOutAddr})
       want.push_back(a);
   std::sort(want.begin(), want.end());
   check(found == want, "I2C scan finds " + hexlist(found) + " (expected " + hexlist(want) + ")");
-  Sht31 sht;
+  ShtSensor sht;
   Ds3231 rtc;
   Ina219 ina;
-  sht.attach(sensor_bus, board::kSht31Addr);
+  sht.attach(sensor_bus, board::kTempSensorAddrs);
   rtc.attach(sensor_bus, board::kDs3231Addr);
   ina.attach(sensor_bus, board::kIna219Addr, board::kIna219ShuntOhm);
   BuzzerSound buzzer;
@@ -145,14 +149,16 @@ int main(int argc, char** argv) {
   }
   faults_so_far();
 
-  // ---------------------------------------------------------------- SHT31
-  section("SHT31 temperature through the hinge cable (driver: Sht31)");
+  // ---------------------------------------------------------------- temperature sensor
+  section("Temperature sensor through the hinge cable (driver: ShtSensor)");
   for (double t : {5.0, 2.0, 8.0, 30.0, -2.0}) {
     B.temp_c = t;
     float c = 0, rh = 0;
     bool ok = sht.read(c, rh);
     check(ok && std::fabs(c - t) < 0.05, f("pen holder at %.1f C: firmware reads %.2f C", t, c));
+    check(ok && std::fabs(rh - B.rh) < 0.1, f("humidity %.0f %%: firmware reads %.1f %%", B.rh, rh));
   }
+  check(sht.chip().rfind(sensor->model == "sht4x_module" ? "SHT4x" : "SHT31", 0) == 0, "the firmware found out by itself: " + sht.chip());
   faults_so_far();
 
   // ---------------------------------------------------------------- INA219
@@ -190,7 +196,7 @@ int main(int argc, char** argv) {
     float c, rh, v, ma;
     Civil t;
     bool lost;
-    check(!sht.read(c, rh) && !ina.read(v, ma), "with the 6-pin cable out, SHT31 and INA219 reads fail (no crash, no stale value)");
+    check(!sht.read(c, rh) && !ina.read(v, ma), "with the 6-pin cable out, temperature and INA219 reads fail (no crash, no stale value)");
     check(rtc.read(t, lost), "the clock in the lid still answers");
     B.unplugged.erase("HINGE");
     B.evaluate();

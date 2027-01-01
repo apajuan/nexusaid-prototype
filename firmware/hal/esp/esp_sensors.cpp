@@ -1,5 +1,7 @@
 #include "esp_sensors.h"
 
+#include <cstdio>
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -12,23 +14,70 @@ uint8_t sht_crc8(const uint8_t* d, int n) {
   return crc;
 }
 
-// ---------------------------------------------------------------- SHT31
-// Single shot, high repeatability, no clock stretching (0x2400), 15 ms max.
-// A missing sensor is retried every read, so it can be plugged in later.
-bool Sht31::read(float& c, float& rh) {
-  if (!bus_) return false;
-  if (!dev_.attached() && !dev_.attach(*bus_, addr_)) return false;
-  const uint8_t cmd[2] = {0x24, 0x00};
-  if (!dev_.write(cmd, 2)) return false;
-  vTaskDelay(pdMS_TO_TICKS(20));  // a delay can end up to one tick early
+// ---------------------------------------------------------------- SHT4x or SHT31
+// The two families share addresses but not commands. The SHT31's "measure"
+// (0x24 0x00) is "heater on, 110 mW" to an SHT4x, which would warm the sensor
+// and give a wrong temperature. So first ask what the chip is, with commands
+// that are harmless to both, and only then measure.
+// Commands: Sensirion's arduino-i2c-sht4x driver, and the Linux sht4x driver.
+bool ShtSensor::identify() {
+  kind_ = Kind::None;
+  for (int i = 0; i < kAddrs; ++i) {
+    if (!bus_->probe(addrs_[i])) continue;
+    I2cDev& d = devs_[i];
+    if (!d.attached() && !d.attach(*bus_, addrs_[i])) continue;
+    dev_ = &d;
+    uint8_t r[6];
+    const uint8_t serial = 0x89;  // SHT4x serial number. Half a command to an SHT31: ignored
+    if (d.write(&serial, 1)) {
+      vTaskDelay(pdMS_TO_TICKS(3));
+      if (d.read(r, 6) && sht_crc8(r, 2) == r[2] && sht_crc8(r + 3, 2) == r[5]) {
+        kind_ = Kind::Sht4x;
+        return true;
+      }
+    }
+    // SHT31 status register. Not a command the SHT4x knows.
+    if (d.reg16_read(0xF32D, r, 3) && sht_crc8(r, 2) == r[2]) {
+      kind_ = Kind::Sht31;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ShtSensor::measure(float& c, float& rh) {
+  const bool sht4x = kind_ == Kind::Sht4x;
+  // Both: one measurement, high precision. SHT4x 8.3 ms max, SHT31 15 ms max.
+  // A delay can end up to one tick early, so wait a little longer.
+  const uint8_t cmd4x = 0xFD, cmd31[2] = {0x24, 0x00};
+  if (!(sht4x ? dev_->write(&cmd4x, 1) : dev_->write(cmd31, 2))) return false;
+  vTaskDelay(pdMS_TO_TICKS(sht4x ? 12 : 20));
   uint8_t d[6];
-  if (!dev_.read(d, 6)) return false;
+  if (!dev_->read(d, 6)) return false;
   if (sht_crc8(d, 2) != d[2] || sht_crc8(d + 3, 2) != d[5]) return false;  // corrupted on the cable
-  uint16_t st = static_cast<uint16_t>(d[0] << 8 | d[1]);
-  uint16_t srh = static_cast<uint16_t>(d[3] << 8 | d[4]);
-  c = -45.0f + 175.0f * static_cast<float>(st) / 65535.0f;
-  rh = 100.0f * static_cast<float>(srh) / 65535.0f;
+  const float st = static_cast<float>(d[0] << 8 | d[1]), srh = static_cast<float>(d[3] << 8 | d[4]);
+  c = -45.0f + 175.0f * st / 65535.0f;
+  rh = sht4x ? -6.0f + 125.0f * srh / 65535.0f : 100.0f * srh / 65535.0f;
+  if (rh < 0) rh = 0;  // the SHT4x formula can go slightly past both ends
+  if (rh > 100) rh = 100;
   return true;
+}
+
+// A missing sensor is looked for again on every read, so it can be plugged in
+// later. After a failed read the chip is asked again what it is, in case
+// another one was plugged in.
+bool ShtSensor::read(float& c, float& rh) {
+  if (!bus_ || (kind_ == Kind::None && !identify())) return false;
+  if (measure(c, rh)) return true;
+  kind_ = Kind::None;
+  return false;
+}
+
+std::string ShtSensor::chip() const {
+  if (kind_ == Kind::None) return "";
+  char b[24];
+  snprintf(b, sizeof b, "%s at 0x%02X", kind_ == Kind::Sht4x ? "SHT4x" : "SHT31", dev_->addr());
+  return b;
 }
 
 // ---------------------------------------------------------------- DS3231

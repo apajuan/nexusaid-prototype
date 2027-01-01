@@ -97,14 +97,17 @@ constexpr uint32_t kBacklightPwmHz = 0;
 constexpr bool kBacklightActiveHigh = true;
 
 // ---------------------------------------------------------------- sensor bus
-// The board has one I2C bus, so the sensors (SHT31, DS3231, INA219) share it
+// The board has one I2C bus, so the sensors (SHT4x, DS3231, INA219) share it
 // with touch, through the "I2C" plug and the hinge cable. [ours, 21 Dec 2026]
 constexpr bool kSensorsOnTouchBus = true;  // [ours]
 constexpr int kSensorI2cPort = kTouchI2cPort;
 constexpr int kSensorSda = kTouchSda;
 constexpr int kSensorScl = kTouchScl;
 constexpr uint32_t kSensorI2cHz = kTouchI2cHz;
-constexpr uint8_t kSht31Addr = 0x44;
+// SHT4x: 0x44, 0x45 or 0x46, fixed by the letter in the part number (AD1B,
+// BD1B, CD1B). Most boards have 0x44. An SHT31 uses 0x44 or 0x45. The hub
+// looks at all three; nothing else on the bus uses them.
+constexpr uint8_t kTempSensorAddrs[3] = {0x44, 0x45, 0x46};
 constexpr uint8_t kDs3231Addr = 0x68;
 constexpr uint8_t kAt24c32Addr = 0x57;  // EEPROM on most DS3231 modules (unused)
 constexpr uint8_t kIna219Addr = 0x40;

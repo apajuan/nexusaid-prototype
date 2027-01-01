@@ -55,7 +55,8 @@ class Runtime : public SelfTestHw {
   std::vector<uint8_t> scan_sensor_bus() override;
   std::vector<uint8_t> scan_touch_bus() override;
   bool shared_bus() override;
-  bool read_sht31(float& c, float& rh) override;
+  bool read_temp(float& c, float& rh) override;
+  std::string temp_chip() override;
   bool read_rtc(Civil& c, bool& lost) override;
   bool read_ina219(float& v, float& ma) override;
   bool sd_test(std::string& detail) override;

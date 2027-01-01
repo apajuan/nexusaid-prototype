@@ -13,7 +13,7 @@ The board has no bare GPIO header. Everything we add goes through its plugs.
 | GPIO | Plug | Goes to | Firmware name | Source |
 | --- | --- | --- | --- | --- |
 | 6 | Sensor AD plug, AD pin | 1k resistor to 2N5551 base (active buzzer) | `kBuzzerGpio` | ws + ours |
-| 8 | I2C plug, SDA | SDA: DS3231, and through the hinge SHT31 + INA219 (shared with touch) | `kSensorSda` | ws + ours |
+| 8 | I2C plug, SDA | SDA: DS3231, and through the hinge SHT4x + INA219 (shared with touch) | `kSensorSda` | ws + ours |
 | 9 | I2C plug, SCL | SCL (shared with touch) | `kSensorScl` | ws + ours |
 
 ## Pins the board uses itself
@@ -46,7 +46,7 @@ GPIO43, GPIO44 (GPIO43/44 only with the UART switch on UART2.)
 | --- | --- |
 | 0x68 | DS3231 clock module (ZS-042) with AT24C32 EEPROM and CR2032 holder |
 | 0x57 | DS3231 clock module (ZS-042) with AT24C32 EEPROM and CR2032 holder |
-| 0x44 | SHT31-D temperature and humidity module (GY-SHT31-D) |
+| 0x44 | SHT4x temperature and humidity board, purple, pins VIN 3Vo GND SCL SDA (the bought one) |
 | 0x40 | INA219 current and voltage module (GY-INA219), 0.1 ohm shunt |
 | 0x5D (or 0x14) | GT911 touch, on the board |
 | 0x23, 0x24, 0x26, 0x38 | CH422G expander, on the board (one address per command) |

@@ -19,7 +19,7 @@ struct World {
   bool rtc_present = true;
   bool rtc_lost_power = false;
   float env_c = 6.0f;            // what the pocket would read with no lag
-  float sensor_c = 6.0f;         // the SHT31 (follows env_c with a 2 min lag)
+  float sensor_c = 6.0f;         // the sensor (follows env_c with a 2 min lag)
   bool sht_present = true;
   float battery_pct = 80.0f;
   bool charger = false;

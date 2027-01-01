@@ -13,7 +13,7 @@
 
 [meta]
 title = "NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7)"
-revision = "C3 (1 Jan 2027, Waveshare board, active buzzer)"
+revision = "C5 (1 Jan 2027, active buzzer, SHT4x board from photo)"
 
 # ------------------------------------------------------------------ boards
 
@@ -58,20 +58,23 @@ SCL = { net = "SCL_S", kind = "i2c_scl" }
 SQW = { net = "NC", kind = "nc" }
 "32K" = { net = "NC", kind = "nc" }
 
-[parts.SHT31]
-what = "SHT31-D temperature and humidity module (GY-SHT31-D)"
+[parts.SHT4X]
+what = "SHT4x temperature and humidity board, purple, pins VIN 3Vo GND SCL SDA (the bought one)"
 where = "base, on the pen holder"
-vrange = [2.4, 5.5]                # ds
-i2c = [0x44]
-pullup_ohm = 10000                 # ds
-current_ma = 0.8                   # ds, while measuring
-[parts.SHT31.pins]
-VIN = { net = "+3V3_BASE", kind = "power_in", vmax = 6.0 }
+# The board in the photos (1 Jan 2027) has the same layout as Adafruit's SHT40
+# breakout, whose files are public (github.com/adafruit/Adafruit-SHT40-PCB):
+# VIN -> 3.3 V regulator -> chip, and a level shifter on SDA and SCL.
+vrange = [3.0, 5.5]                # printed on the board: 3-5VDC. We use 3V3, because the pull-ups go to VIN
+i2c = [0x44]                       # printed on the board. The firmware also looks at 0x45 and 0x46
+pullup_ohm = 10000                 # "103" resistor pack in the photo, SDA and SCL to VIN
+pullup_chip_ohm = 10000            # the same pack, on the chip's side of the level shifter: adds to the pull-low current only
+current_ma = 0.5                   # est, while measuring (the hub never turns the chip's heater on)
+[parts.SHT4X.pins]
+VIN = { net = "+3V3_BASE", kind = "power_in", vmax = 5.5 }
+"3Vo" = { net = "NC", kind = "nc" }       # the regulator's output: leave it free
 GND = { net = "GND", kind = "ground" }
 SDA = { net = "SDA_B", kind = "i2c_sda" }
 SCL = { net = "SCL_B", kind = "i2c_scl" }
-ADR = { net = "GND", kind = "strap" }      # address 0x44
-ALR = { net = "NC", kind = "nc" }
 
 [parts.INA219]
 what = "INA219 current and voltage module (GY-INA219), 0.1 ohm shunt"
@@ -233,4 +236,4 @@ wires = [
 sda = ["SDA_S", "SDA_B"]
 scl = ["SCL_S", "SCL_B"]
 hz = 100000                        # ours, matches kSensorI2cHz
-pin_pf = { HUB = 40, RTC = 10, SHT31 = 10, INA219 = 10 }   # ds, input capacitance incl. module traces (est)
+pin_pf = { HUB = 40, RTC = 10, SHT4X = 10, INA219 = 10 }   # ds, input capacitance incl. module traces (est)

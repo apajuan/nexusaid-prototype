@@ -55,7 +55,7 @@ TITLES = {
     "HUB": ("HUB", "Waveshare ESP32-S3-Touch-LCD-7"),
     "RTC": ("RTC", "DS3231 module (ZS-042)"),
     "SD": ("SD", "microSD breakout"),
-    "SHT31": ("SHT31", "GY-SHT31-D module"),
+    "SHT4X": ("SHT4X", "SHT4x board (purple)"),
     "INA219": ("INA219", "GY-INA219 module"),
     "Q1": ("Q1", "2N5551 NPN"),
     "BZ1": ("BZ1", "active buzzer, screw ears"),
@@ -68,7 +68,7 @@ PIN_ORDER = {
     "HUB": ["VBUS", "I2C_VCC", "I2C_GND", "GPIO8", "GPIO9", "AD_3V3", "AD_GND", "GPIO6"],
     "RTC": ["32K", "SQW", "SCL", "SDA", "VCC", "GND"],
     "SD": ["VCC", "GND", "CLK", "CMD", "D0", "D1", "D2", "D3"],
-    "SHT31": ["VIN", "GND", "SCL", "SDA", "ADR", "ALR"],
+    "SHT4X": ["VIN", "3Vo", "GND", "SCL", "SDA"],
     "INA219": ["VCC", "GND", "SCL", "SDA", "VIN-", "VIN+"],
     "Q1": ["E", "B", "C"],
     "PWR": ["BAT+", "BAT-", "VOUT", "GND"],
@@ -94,7 +94,7 @@ INTERNAL = {"SHUNT"}  # on the INA219 module itself; nothing to wire
 LID_LEFT = ["HUB", "RTC", "C_BZ1", "C_BZ2"]
 LID_RIGHT = ["@HINGE", "@USBC_LEAD", "R_BASE", "R_BPD", "Q1", "BZ1", "R_BZ"]
 BASE_LEFT = ["@HINGE", "@USBC_LEAD"]
-BASE_RIGHT = ["SHT31", "INA219", "BAT", "F1", "PWR", "SW1"]
+BASE_RIGHT = ["SHT4X", "INA219", "BAT", "F1", "PWR", "SW1"]
 
 # ---------------------------------------------------------------- geometry
 # Box heights and gaps are whole multiples of PIN_H, and the two columns of a
@@ -178,8 +178,8 @@ class Drawing:
             sub = "red wire to 3V3, black to Q1 collector"
         elif key == "RTC":
             sub = "remove the 200 ohm charge resistor first"
-        elif key == "SHT31":
-            sub = "ADR to GND gives address 0x44"
+        elif key == "SHT4X":
+            sub = "3V3 goes to VIN. Leave 3Vo free. Never 5 V"
         elif key == "BAT":
             sub = "all 3 cells at the same voltage before joining"
         elif key == "PWR":

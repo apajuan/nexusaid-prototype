@@ -24,11 +24,12 @@ class Rtc {
   virtual bool write(const Civil& c) = 0;  // also clears the lost-power flag
 };
 
-// SHT31 (R4.5).
+// SHT4x or SHT31 (R4.5).
 class TempSensor {
  public:
   virtual ~TempSensor() = default;
   virtual bool read(float& celsius, float& rh) = 0;
+  virtual std::string chip() const { return ""; }  // which chip answered last, for the self-test
 };
 
 // INA219 (R4.7.4). current_ma > 0 = leaving the pack.

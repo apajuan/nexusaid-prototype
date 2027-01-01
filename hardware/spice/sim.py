@@ -30,6 +30,7 @@ MODELS = """
 .model Q2N5551 NPN(IS=2.511f XTI=3 EG=1.11 VAF=100 BF=242.6 NE=1.249 ISE=2.511f IKF=.3458
 + XTB=1.5 BR=3.197 NC=2 ISC=0 IKR=0 RC=1 CJC=4.883p MJC=.3047 VJC=.75 FC=.5
 + CJE=18.79p MJE=.3416 VJE=.75 TR=1.202n TF=560p ITF=50m VTF=5 XTF=8 RB=10)
+.model BSS138 NMOS(LEVEL=1 VTO=1.2 KP=0.3)
 .model D1N4148 D(IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n BV=100 IBV=100u)
 """
 
@@ -37,7 +38,7 @@ MODELS = """
 # inside a module, not to the wiring.
 EST = {
     "esp_ron": 30.0,        # [est] ESP32-S3 output low, drive strength 2 (about 20 mA at 0.6 V)
-    "slave_ron": 60.0,      # [est] SHT31/INA219 SDA low driver (spec: 3 mA at 0.4 V max = 133 ohm)
+    "slave_ron": 60.0,      # [est] SHT4x/INA219 SDA low driver (spec: 3 mA at 0.4 V max = 133 ohm)
     "esp_wpu": 45e3,        # [ds] ESP32-S3 internal weak pull-up, typical
     "cable_cc_pf_m": 20.0,  # [est] SDA to SCL coupling per metre in a 6-core cable
     "rail_ohm": 0.10,       # [est] hub 3V3 rail: regulator output plus header and wire
@@ -121,11 +122,11 @@ def i2c_deck(d, case, cable_m, pin_pf, pf_per_m, scale=1):
     r_seg = d["cables"]["HINGE"]["ohm_per_m_each"] * cable_m / seg
     c_seg = pf_per_m * cable_m / seg
     c_lid = hub_pf(d, scale) + pin_pf   # hub board (touch, expander, traces) + DS3231
-    c_base = pin_pf * 2     # SHT31 + INA219
+    c_base = pin_pf * 2     # SHT4x + INA219
     lines = [f"* I2C sensor bus, {case}", MODELS,
              "V3 vdd 0 3.3",
              f"Rrtc vdd hub {parts['RTC']['pullup_ohm']}",
-             f"Rsht vdd b {parts['SHT31']['pullup_ohm']}",
+             f"Rsht vdd b {parts['SHT4X']['pullup_ohm']}",
              f"Rina vdd b {parts['INA219']['pullup_ohm']}",
              f"Chub hub 0 {c_lid}p"]
     if board_pullup(d):
@@ -135,6 +136,8 @@ def i2c_deck(d, case, cable_m, pin_pf, pf_per_m, scale=1):
         nxt = "b" if i == seg - 1 else f"n{i}"
         lines += [f"Rc{i} {prev} {nxt} {r_seg}", f"Cc{i} {nxt} 0 {c_seg}p"]
         prev = nxt
+    # SHT4x board: a BSS138 level shifter with its own pull-up on the chip's side
+    lines += [f"Mls b vdd chip chip BSS138", f"Rchip vdd chip {parts['SHT4X']['pullup_chip_ohm']}", f"Cchip chip 0 {pin_pf}p"]
     lines += [f"Cb b 0 {c_base}p",
               ".model SWM SW(Ron=1 Roff=1G Vt=0.5 Vh=0.1)",
               # ESP32 pulls low from 2 to 7 us; a base sensor pulls low from 15 to 20 us
@@ -148,6 +151,8 @@ def i2c_deck(d, case, cable_m, pin_pf, pf_per_m, scale=1):
               f".meas tran tr_far TRIG v(b) VAL={0.3*3.3} RISE=1 TARG v(b) VAL={0.7*3.3} RISE=1",
               ".meas tran vol_hub FIND v(hub) AT=6u",
               ".meas tran vol_far_by_hub FIND v(b) AT=6u",
+              ".meas tran vol_chip FIND v(chip) AT=6u",
+              ".meas tran chip_high FIND v(chip) AT=13u",
               ".meas tran vol_slave FIND v(b) AT=19u",
               ".meas tran vol_slave_at_hub FIND v(hub) AT=19u",
               ".meas tran vhigh FIND v(hub) AT=13u",
@@ -161,7 +166,7 @@ def i2c_xtalk_deck(d, cable_m, pin_pf, pf_per_m, cc_pf_m):
     r_seg = d["cables"]["HINGE"]["ohm_per_m_each"] * cable_m / seg
     c_seg = pf_per_m * cable_m / seg
     cc_seg = cc_pf_m * cable_m / seg
-    g = 1 / parts["RTC"]["pullup_ohm"] + 1 / parts["SHT31"]["pullup_ohm"] + 1 / parts["INA219"]["pullup_ohm"]
+    g = 1 / parts["RTC"]["pullup_ohm"] + 1 / parts["SHT4X"]["pullup_ohm"] + 1 / parts["INA219"]["pullup_ohm"]
     if board_pullup(d):
         g += 1 / board_pullup(d)
     rp = 1 / g
@@ -207,6 +212,8 @@ def sim_i2c(d, R):
         R.check(sec, v["vol_slave_at_hub"] <= LIMITS["esp_vil"],
                 f"{label}: a base sensor pulls low to {v['vol_slave']*1000:.0f} mV, the ESP32 sees "
                 f"{v['vol_slave_at_hub']*1000:.0f} mV (reads low below {LIMITS['esp_vil']:.2f} V)")
+        R.check(sec, v["vol_chip"] <= 0.3 * 3.3 and v["chip_high"] >= 0.7 * 3.3,
+                f"{label}: behind the SHT4x board's level shifter the chip sees {v['vol_chip']*1000:.0f} mV low and {v['chip_high']:.2f} V high")
         R.check(sec, v["vhigh"] >= LIMITS["esp_vih"], f"{label}: idle high level {v['vhigh']:.2f} V")
     v = run("i2c_xtalk", i2c_xtalk_deck(d, cable["length_m"], pin_pf, cable["pf_per_m"], EST["cable_cc_pf_m"]))
     dip = min(v["sda_min_near"], v["sda_min_far"])
@@ -402,7 +409,7 @@ def sim_power(d, R):
     R.note(sec, f"Resistance from the cells to the INA219 bus pin is {rpath:.3f} ohm in this model; the firmware uses "
                 "kPackPathOhms = 0.18 to undo the drop. Close enough; bench day can refine it.")
     # 3V3 over the hinge
-    i_base_ma = parts["SHT31"]["current_ma"] + parts["INA219"]["current_ma"]
+    i_base_ma = parts["SHT4X"]["current_ma"] + parts["INA219"]["current_ma"]
     drop_mv = i_base_ma * 2 * d["cables"]["HINGE"]["ohm_per_m_each"] * d["cables"]["HINGE"]["length_m"]
     R.check(sec, drop_mv < 50, f"3V3 to the base over the hinge: {i_base_ma:.1f} mA loses {drop_mv:.2f} mV")
     # hold-up
