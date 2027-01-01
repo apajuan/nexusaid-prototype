@@ -33,10 +33,10 @@ def model_of(name, p):
         return "microsd_breakout"
     if "vceo" in p:
         return "npn"
+    if p.get("type") == "active":
+        return "active_buzzer"
     if p.get("type") == "piezo":
         return "piezo"
-    if p.get("type") == "magnetic":
-        return "magnetic_buzzer"
     if "value_uf" in p:
         return "capacitor"
     if "cells" in p:

@@ -11,9 +11,9 @@ guides. Apa is the group's consultant and writes the software.
 Start with `README.md` (folders and commands), then `docs/GAPS.md` (every
 decision and why). `docs/HISTORY.md` has what was tried on the real board.
 
-## Current state (27 Dec 2026)
+## Current state (1 Jan 2027)
 
-- Version 0.2.10. Screen, touch and menus work on the real board. The flicker
+- Version 0.2.11. Screen, touch and menus work on the real board. The flicker
   while scrolling is fixed (seen on the board). Scrolling is steady but slow,
   7 to 10 pictures per second.
 - The TF card is found at start-up and `status` says ok. Reading a log back
@@ -41,6 +41,9 @@ Open items, in order:
 - The board has no GPIO header, only plugs. The sensors share the I2C plug
   (GPIO8 and 9, 100 kHz) with the touch chip. The buzzer is on GPIO6 (Sensor
   AD plug). GPIO4 in old notes is out of date.
+- The buzzer is an active one: it makes its own tone and can only be switched
+  on and off. The alarm levels differ by rhythm (`app/sound_patterns.h`), and
+  a timer does the beeps, not the main loop. Old notes say passive piezo.
 - The backlight is on or off only. It cannot dim.
 - `kLcdVsyncFront` is 28 on purpose, not Waveshare's 4. A shorter pause brings
   the flicker back. More drawing load may too (`docs/HISTORY.md`).

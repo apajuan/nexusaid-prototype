@@ -26,7 +26,7 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 - PASS: rise time 103 ns with 105 pF on the line (100 kHz limit 1000 ns)
 - PASS: the ESP32 sinks 2.86 mA to pull a line low (I2C limit 3 mA)
 - PASS: I2C scan finds 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68 (expected 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68)
-- PASS: piezo PWM set up on GPIO6
+- PASS: buzzer output set up on GPIO6
 
 ## DS3231 clock (driver: Ds3231)
 
@@ -61,12 +61,14 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 - PASS: the clock in the lid still answers
 - PASS: plugged back: reads resume (4.00 C, 814 mA)
 
-## Piezo buzzer (driver: PiezoSound, LEDC on the Sensor AD plug)
+## Active buzzer (driver: BuzzerSound on the Sensor AD plug)
 
-- PASS: driver stage complete: the GPIO gives 2.6 mA, base gets 2.5 mA, piezo swings 3.3 V
-- PASS: high alarm: buzzer plays all 9 steps at the right pitch and timing, then stops
-- PASS: medium alarm: buzzer plays all 5 steps at the right pitch and timing, then stops
-- PASS: low alarm: buzzer plays all 3 steps at the right pitch and timing, then stops
+- PASS: driver stage complete: the GPIO gives 2.6 mA, the transistor switches 33 mA [est], the buzzer gets 3.1 V
+- PASS: high alarm: 5 beep(s) with the right timing, then silence
+- PASS: medium alarm: 3 beep(s) with the right timing, then silence
+- PASS: low alarm: 1 beep(s) with the right timing, then silence
+- PASS: a high alarm cuts into a low beep and plays in full
+- PASS: stop ends a beep at once, and it stays off
 
 ## microSD card (driver: SdCard, the board's own TF slot)
 
@@ -77,11 +79,11 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 - PASS: every pin the firmware drives (other than the TF slot) is wired
 - PASS: every wired pin is used by the firmware
 
-41 of 41 bench checks pass
+43 of 43 bench checks pass
 
 ## Planted wiring mistakes
 
-**21 of 21 caught.** Each row is the real design with one mistake put in on purpose. The bench must fail on every one; the last column says whether the older rule check (`check_design.py`) also catches it.
+**22 of 22 caught.** Each row is the real design with one mistake put in on purpose. The bench must fail on every one; the last column says whether the older rule check (`check_design.py`) also catches it.
 
 | Mistake | Bench | First thing the bench reports | Rule check |
 | --- | --- | --- | --- |
@@ -93,11 +95,12 @@ The real hub drivers (`firmware/hal/esp/esp_i2c.cpp`, `esp_sensors.cpp`, `esp_ou
 | SHT31 ADR tied to 3V3 instead of GND (address 0x45) | caught | failed: I2C scan finds 0x23 0x24 0x26 0x38 0x40 0x45 0x57 0x5D 0x68 (expected 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68) | missed |
 | INA219 VIN+ and VIN- swapped | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads -814 mA (+ means discharging) | caught |
 | INA219 VIN- on the same side of the shunt as VIN+ | caught | failed: screen_on, pack at 3.7 V: pack current 814 mA, firmware reads 0 mA (+ means discharging) | missed |
-| Buzzer transistor base pull-down left out | caught | Buzzer clicks at power-up: base sits at 3.30 V while GPIO6 is not driven (needs a stronger pull-down) | caught |
-| Buzzer pull-down 100k instead of 10k | caught | Buzzer clicks at power-up: base sits at 2.26 V while GPIO6 is not driven (needs a stronger pull-down) | missed |
-| 1k across the piezo left out | caught | GPIO6 plays a tone but nothing sounds: BZ1 has no resistor across it: it charges once and then stays silent | caught |
-| 10 uF capacitor at the buzzer left out | caught | GPIO6 plays a tone but nothing sounds: only 0.1 uF from the buzzer supply to ground; the rail dips on every edge (need 10 uF) | caught |
-| 2N5551 put in backwards (collector and emitter swapped) | caught | GPIO6 plays a tone but nothing sounds: Q1 emitter is not on ground | caught |
+| Buzzer transistor base pull-down left out | caught | Buzzer sounds at power-up: base sits at 3.30 V while GPIO6 is not driven (needs a stronger pull-down) | caught |
+| Buzzer pull-down 100k instead of 10k | caught | Buzzer sounds at power-up: base sits at 2.26 V while GPIO6 is not driven (needs a stronger pull-down) | missed |
+| Buzzer red and black wires swapped | caught | GPIO6 is on but nothing sounds: BZ1 is in backwards: its red wire must go to the supply, its black wire to the transistor | caught |
+| A passive piezo fitted instead of the active buzzer | caught | GPIO6 is on but nothing sounds: BZ1 is a passive piezo: it only clicks when switched on and off | caught |
+| 10 uF capacitor at the buzzer left out | caught | GPIO6 is on but nothing sounds: only 0.1 uF from the buzzer supply to ground (the design has 10 uF) | caught |
+| 2N5551 put in backwards (collector and emitter swapped) | caught | GPIO6 is on but nothing sounds: Q1 emitter is not on ground | caught |
 | Buzzer on the UART2 plug (GPIO43) instead of Sensor AD (GPIO6) | caught | failed: GPIO6 reaches a transistor stage | caught |
 | I2C plug VCC pads left on 5V | caught | Short circuit: HUB I2C_VCC pin (5.0 V) meets another supply (3.3 V) | caught |
 | Sensor wires on the UART2 plug instead of the I2C plug | caught | failed: I2C scan finds 0x23 0x24 0x26 0x38 0x5D (expected 0x23 0x24 0x26 0x38 0x40 0x44 0x57 0x5D 0x68) | caught |

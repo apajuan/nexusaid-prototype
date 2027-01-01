@@ -12,7 +12,7 @@ The board has no bare GPIO header. Everything we add goes through its plugs.
 
 | GPIO | Plug | Goes to | Firmware name | Source |
 | --- | --- | --- | --- | --- |
-| 6 | Sensor AD plug, AD pin | 1k resistor to 2N5551 base (piezo buzzer) | `kPiezoGpio` | ws + ours |
+| 6 | Sensor AD plug, AD pin | 1k resistor to 2N5551 base (active buzzer) | `kBuzzerGpio` | ws + ours |
 | 8 | I2C plug, SDA | SDA: DS3231, and through the hinge SHT31 + INA219 (shared with touch) | `kSensorSda` | ws + ours |
 | 9 | I2C plug, SCL | SCL (shared with touch) | `kSensorScl` | ws + ours |
 

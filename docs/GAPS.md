@@ -119,7 +119,7 @@ that one file.
 | 6 | Log names | R5.2 names. The raw glucose number is always logged; LO and HI appear on screen only. |
 | 7 | SMS | None in the firmware. |
 | 8 | 4 C caution | Low level, one beep, below Dose due and above Battery low. On below 4 C, clears above 4.5 C. Can be turned off in Settings. |
-| 9 | Alarm buzzer | Passive piezo on GPIO6 (Sensor AD plug) through a 2N5551, three tones from LEDC (high 3100 Hz, medium 2700 Hz, low 2200 Hz). |
+| 9 | Alarm buzzer | Active buzzer on GPIO6 (Sensor AD plug) through a 2N5551, switched on and off (Apa, 1 Jan 2027: the bought buzzer makes its own tone, so the firmware fits the buzzer). High: 3 + 2 fast beeps. Medium: 3 beeps. Low: 1 long beep. How often each level sounds did not change. Until v0.2.10 it was a passive piezo with three pitches. |
 | 10 | Missed dose sound (gap 1, 20 Dec) | Beep every 10 s for the first 5 min, then a 15 s alarm every 30 min until the next dose window opens. |
 | 11 | Midnight (gap 2, 20 Dec) | Circular windows kept. The last dose's 30 min reminders stop at midnight; banner and missed mark stay. |
 | 12 | Low reading with an old time on it (24 Dec) | If the newest reading is low, it alarms even when the meter dates it more than 2 hours ago, because the meter's clock may be wrong. A high reading with an old time only gives a notice. |
@@ -189,7 +189,7 @@ The wiring checks (`hardware/check_design.py`) and circuit simulations
 | --- | --- | --- |
 | Buzzer base pull-down is 10k, not 100k | If the buzzer GPIO's weak pull-up is on while the ESP32 starts, 100k lets the transistor turn on and the buzzer clicks. 10k keeps it off. | none |
 | Remove the 200 ohm resistor next to the diode on the DS3231 module | That resistor and diode charge the coin cell. At 5 V it pushes 6 mA into the CR2032. Even at 3.3 V it charges a cell that has dropped below 3 V. CR2032 cells must not be charged. | none |
-| Add 10 uF and 100 nF from 3V3 to GND next to the buzzer transistor | Each time the piezo switches, the 3V3 rail would dip to 2.95 V. With the capacitors it stays above 3.29 V. | about P10 |
+| Add 10 uF and 100 nF from 3V3 to GND next to the buzzer transistor | Each time the buzzer starts, the 3V3 rail would dip to 3.08 V. With the capacitors it stays at 3.3 V. | about P10 |
 
 The Waveshare board has its own microSD (TF) slot, so no SD breakout or
 pull-up resistors are needed.

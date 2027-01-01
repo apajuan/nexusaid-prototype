@@ -2,7 +2,7 @@
 
 Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 
-**42 of 42 checks pass.** Values marked [est] are estimates; docs/BENCH_DAY.md lists how to measure them.
+**32 of 32 checks pass.** Values marked [est] are estimates; docs/BENCH_DAY.md lists how to measure them.
 
 ## I2C sensor bus
 
@@ -20,30 +20,17 @@ Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 - Note: At 400 kHz the limit is 300 ns; nominal rise is 103 ns, so fast mode would also work.
 - Note: Keep the GND wire between SDA and SCL in the hinge cable (pins 3, 4, 5). It lowers the coupling below the 20 pF/m used here. A dip while SCL is falling is harmless anyway: SDA is only read while SCL is high.
 
-## Piezo buzzer driver (3.3 V)
+## Buzzer driver (3.3 V)
 
-- PASS: 2700 Hz: GPIO6 gives 2.7 mA to the base (limit 20 mA)
-- PASS: 2700 Hz: collector peak 162 mA while the piezo charges (2N5551 max 600 mA)
-- PASS: 2700 Hz: transistor fully on, Vce 18 mV
-- PASS: 2700 Hz: piezo sees 3.28 V peak to peak each cycle
-- PASS: 2700 Hz: 3V3 rail stays above 3.29 V with the local capacitors
-- PASS: 3100 Hz: GPIO6 gives 2.7 mA to the base (limit 20 mA)
-- PASS: 3100 Hz: collector peak 162 mA while the piezo charges (2N5551 max 600 mA)
-- PASS: 3100 Hz: transistor fully on, Vce 18 mV
-- PASS: 3100 Hz: piezo sees 3.28 V peak to peak each cycle
-- PASS: 3100 Hz: 3V3 rail stays above 3.29 V with the local capacitors
-- PASS: 2200 Hz: GPIO6 gives 2.7 mA to the base (limit 20 mA)
-- PASS: 2200 Hz: collector peak 162 mA while the piezo charges (2N5551 max 600 mA)
-- PASS: 2200 Hz: transistor fully on, Vce 18 mV
-- PASS: 2200 Hz: piezo sees 3.28 V peak to peak each cycle
-- PASS: 2200 Hz: 3V3 rail stays above 3.29 V with the local capacitors
-- PASS: without the 1k across the piezo the swing falls to 0.00 V (confirms the 1k is needed; this case is meant to look bad)
-- PASS: boot, GPIO6 not driven and (worst case) its weak pull-up on, 10k pull-down: base at 0.59 V, collector current 0.019 mA (silent)
-- Note: 2700 Hz: average draw from 3V3 while sounding 1.8 mA
-- Note: 3100 Hz: average draw from 3V3 while sounding 1.8 mA
-- Note: 2200 Hz: average draw from 3V3 while sounding 1.8 mA
-- Note: Without the 10 uF + 100 nF at the driver, the 3V3 rail dips to 2.96 V on each edge. Keep the capacitors.
-- Note: boot, GPIO6 not driven and (worst case) its weak pull-up on, 100k pull-down: base at 0.72 V, collector current 3.197 mA: the transistor turns on and the buzzer clicks at power-up, which is why the design uses 10k
+- PASS: GPIO6 gives 2.7 mA to the base (limit 20 mA)
+- PASS: the transistor switches 32 mA, buzzer at 30 mA [est] plus the 1k (2N5551 max 600 mA)
+- PASS: transistor fully on, Vce 83 mV
+- PASS: the buzzer gets 3.21 V during a beep (it already sounds at 1.5 V)
+- PASS: between beeps the buzzer gets 0.00 V (silent)
+- PASS: 3V3 rail stays above 3.30 V
+- PASS: boot, GPIO6 not driven and (worst case) its weak pull-up on, 10k pull-down: base at 0.59 V, leak 0.019 mA, 0.02 V across the buzzer (silent)
+- Note: Without the 10 uF + 100 nF at the driver, the 3V3 rail dips to 3.08 V when a beep starts.
+- Note: boot, GPIO6 not driven and (worst case) its weak pull-up on, 100k pull-down: base at 0.72 V, leak 3.197 mA, 3.20 V across the buzzer: enough to sound at power-up, which is why the design uses 10k
 
 ## Power path
 

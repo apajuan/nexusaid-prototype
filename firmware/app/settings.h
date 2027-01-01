@@ -10,7 +10,7 @@ struct Settings {
   int glucose_high = 250;
   int screen_timeout_s = 60;  // 0 = never
   bool cold_caution = true;
-  int alarm_volume = 3;       // 1..3, only used by a speaker; a piezo has one loudness
+  int alarm_volume = 3;       // 1..3, only used by a speaker; the buzzer has one loudness
   bool keep_alive = false;    // R4.7.3
   bool allow_sleep = false;   // R4.7.2, must stay off unless bench day says otherwise
 

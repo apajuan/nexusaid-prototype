@@ -37,7 +37,7 @@ I2cBus g_touch_bus, g_sensor_bus_own;
 Sht31 g_sht;
 Ds3231 g_rtc;
 Ina219 g_ina;
-PiezoSound g_piezo;
+BuzzerSound g_buzzer;
 Ch422g g_ex;
 ExpanderBacklight g_bl;
 BleMeter g_meter;
@@ -133,7 +133,7 @@ void main_task(void*) {
   g_board.touch_bus = &g_touch_bus;
   g_board.sensor_bus = sensors;
   g_board.sd = &g_sd;
-  g_piezo.begin(board::kPiezoGpio);
+  if (!g_buzzer.begin(board::kBuzzerGpio)) ESP_LOGE(TAG, "buzzer did not start: alarms are silent");
   // The CH422G holds the resets, backlight and SD chip select: start it
   // before the display and before the first SD mount.
   if (!g_ex.begin(g_touch_bus)) ESP_LOGE(TAG, "CH422G expander not answering");
@@ -152,7 +152,7 @@ void main_task(void*) {
   p.rtc = &g_rtc;
   p.temp = &g_sht;
   p.battery = &g_ina;
-  p.sound = &g_piezo;
+  p.sound = &g_buzzer;
   p.backlight = &g_bl;
   p.meter = &g_meter;
   p.board = &g_board;

@@ -112,14 +112,14 @@
 <text x="670" y="821.0" font-size="11.5" text-anchor="start">C (right leg)</text>
 <circle cx="662" cy="817.0" r="3" fill="#495057"/>
 <rect x="662" y="852.5" width="235" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
-<text x="670" y="867.5" font-size="13" font-weight="bold">BZ1<tspan dx="7" font-weight="normal" font-size="11.5">passive piezo, 12 mm</tspan></text>
-<text x="670" y="880.5" font-size="10" fill="#495057">+ mark (if any) to 3V3</text>
-<text x="670" y="905.0" font-size="11.5" text-anchor="start">+ leg</text>
+<text x="670" y="867.5" font-size="13" font-weight="bold">BZ1<tspan dx="7" font-weight="normal" font-size="11.5">active buzzer, screw ears</tspan></text>
+<text x="670" y="880.5" font-size="10" fill="#495057">red wire to 3V3, black to Q1 collector</text>
+<text x="670" y="905.0" font-size="11.5" text-anchor="start">red wire</text>
 <circle cx="662" cy="901.0" r="3" fill="#495057"/>
-<text x="670" y="926.0" font-size="11.5" text-anchor="start">- leg</text>
+<text x="670" y="926.0" font-size="11.5" text-anchor="start">black wire</text>
 <circle cx="662" cy="922.0" r="3" fill="#495057"/>
 <rect x="662" y="957.5" width="235" height="84" rx="6" fill="#f8f9fa" stroke="#495057" stroke-width="1.4"/>
-<text x="670" y="972.5" font-size="13" font-weight="bold">R_BZ<tspan dx="7" font-weight="normal" font-size="11.5">1k across piezo</tspan></text>
+<text x="670" y="972.5" font-size="13" font-weight="bold">R_BZ<tspan dx="7" font-weight="normal" font-size="11.5">1k across buzzer</tspan></text>
 <text x="670" y="1010.0" font-size="11.5" text-anchor="start">lead 1</text>
 <circle cx="662" cy="1006.0" r="3" fill="#495057"/>
 <text x="670" y="1031.0" font-size="11.5" text-anchor="start">lead 2</text>
@@ -368,7 +368,7 @@
 <text transform="translate(1555.0,630.5) rotate(-60)" font-size="10.5" fill="#c92a2a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" font-weight="bold">battery +</text>
 <text transform="translate(1576.0,882.5) rotate(-60)" font-size="10.5" fill="#f08c00" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" font-weight="bold">5 V from IP5306</text>
 <text x="30" y="38" font-size="24" font-weight="bold">NexusAid kit wiring diagram</text>
-<text x="30" y="60" font-size="13" fill="#495057">NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7), design revision C2 (24 Dec 2026, Waveshare board). Drawn by hardware/diagram/make_diagram.py from hardware/design.toml.</text>
+<text x="30" y="60" font-size="13" fill="#495057">NexusAid kit, 7 inch hub (Waveshare ESP32-S3-Touch-LCD-7), design revision C3 (1 Jan 2027, Waveshare board, active buzzer). Drawn by hardware/diagram/make_diagram.py from hardware/design.toml.</text>
 <text x="30" y="84" font-size="12" fill="#343a40">Each coloured line is one wire net. A dot on a line means a joint. Lines that cross without a dot are not joined.</text>
 <text x="30" y="101" font-size="12" fill="#343a40">Pin order on your module may differ from this drawing. Match the pin names, not the positions.</text>
 <text x="30" y="118" font-size="12" fill="#343a40">The board has no GPIO header. Everything goes through its I2C plug and Sensor AD plug, using the leads that came with it.</text>
@@ -376,8 +376,8 @@
 <text x="30" y="152" font-size="12" fill="#343a40">microSD: use the board&#x27;s own TF slot. Nothing to wire.</text>
 <rect x="1354" y="16" width="530" height="98" rx="8" fill="#ebfbee" stroke="#69db7c"/>
 <text x="1366" y="36" font-size="13" font-weight="bold" fill="#2b8a3e">Checked in simulation</text>
-<text x="1366" y="55" font-size="11.5" fill="#2b8a3e">Wiring rule checks (check_design.py): 145 of 145 pass</text>
-<text x="1366" y="72" font-size="11.5" fill="#2b8a3e">Circuit simulation, ngspice (spice/RESULTS.md): 42 of 42 pass</text>
-<text x="1366" y="89" font-size="11.5" fill="#2b8a3e">Virtual bench, real drivers on this wiring (bench/RESULTS.md): 41 of 41 pass</text>
-<text x="1366" y="106" font-size="11.5" fill="#2b8a3e">Planted wiring mistakes caught by the bench: 21 of 21</text>
+<text x="1366" y="55" font-size="11.5" fill="#2b8a3e">Wiring rule checks (check_design.py): 146 of 146 pass</text>
+<text x="1366" y="72" font-size="11.5" fill="#2b8a3e">Circuit simulation, ngspice (spice/RESULTS.md): 32 of 32 pass</text>
+<text x="1366" y="89" font-size="11.5" fill="#2b8a3e">Virtual bench, real drivers on this wiring (bench/RESULTS.md): 43 of 43 pass</text>
+<text x="1366" y="106" font-size="11.5" fill="#2b8a3e">Planted wiring mistakes caught by the bench: 22 of 22</text>
 </svg>

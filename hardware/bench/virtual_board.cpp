@@ -705,26 +705,33 @@ BuzzerCheck Board::buzzer(int gpio) {
         }
         std::string col = q.has("C") ? node(q.net.at("C")) : "";
         const Part* bz = nullptr;
-        std::string rail;
         for (auto& z : parts_)
-          if ((z.model == "piezo" || z.model == "magnetic_buzzer") && z.has("+") && z.has("-")) {
-            if (node(z.net.at("-")) == col) rail = z.net.at("+"), bz = &z;
-            else if (node(z.net.at("+")) == col) rail = z.net.at("-"), bz = &z;
-          }
+          if ((z.model == "active_buzzer" || z.model == "piezo") && z.has("+") && z.has("-") &&
+              (node(z.net.at("-")) == col || node(z.net.at("+")) == col))
+            bz = &z;
         if (!bz) {
           c.why = "no buzzer on " + q.name + "'s collector";
           return c;
         }
-        double vr = volts(rail);
-        if (std::isnan(vr) || vr < 1) {
-          c.why = bz->name + " has no supply on its other leg";
+        if (bz->model == "piezo") {
+          c.why = bz->name + " is a passive piezo: it only clicks when switched on and off";
           return c;
         }
-        bool bleed = false;
+        if (node(bz->net.at("+")) == col) {
+          c.why = bz->name + " is in backwards: its red wire must go to the supply, its black wire to the transistor";
+          return c;
+        }
+        const std::string rail = bz->net.at("+");
+        double vr = volts(rail);
+        if (std::isnan(vr) || vr < 1) {
+          c.why = bz->name + " has no supply on its red wire";
+          return c;
+        }
+        double ic = bz->p("on_ma");
         for (auto& r3 : parts_)
           if (r3.model == "resistor" && r3.has("1") && r3.has("2")) {
             std::string x = node(r3.net.at("1")), y = node(r3.net.at("2"));
-            if ((x == col && y == node(rail)) || (y == col && x == node(rail))) bleed = true;
+            if ((x == col && y == node(rail)) || (y == col && x == node(rail))) ic += vr / r3.p("value_ohm") * 1000;
           }
         double cap_uf = 0;
         for (auto& cp : parts_)
@@ -733,18 +740,14 @@ BuzzerCheck Board::buzzer(int gpio) {
                 (node(cp.net.at("2")) == node(rail) && grounded(cp.net.at("1"))))
               cap_uf += cp.p("value_uf");
           }
-        c.piezo_vpp = (bz->model == "magnetic_buzzer" || bleed) ? vr : 0;
-        if (c.piezo_vpp < 1) {
-          c.why = bz->name + " has no resistor across it: it charges once and then stays silent";
-          return c;
-        }
-        double ic = vr / (bleed ? 1000.0 : 1e9) * 1000 + 10;  // mA: bleed current plus charge pulses
+        c.collector_ma = ic;
+        c.buzzer_v = vr - 0.2;  // transistor fully on
         if (c.base_ma * kHfeMin < ic) {
           c.why = fmt("base current %.2f mA is too small to switch the transistor fully", c.base_ma);
           return c;
         }
         if (cap_uf < 10) {
-          c.why = fmt("only %.1f uF from the buzzer supply to ground; the rail dips on every edge (need 10 uF)", cap_uf);
+          c.why = fmt("only %.1f uF from the buzzer supply to ground (the design has 10 uF)", cap_uf);
           return c;
         }
         c.audible = true;
@@ -756,20 +759,19 @@ BuzzerCheck Board::buzzer(int gpio) {
   return c;
 }
 
-void Board::pwm(int gpio, uint32_t hz, double duty) {
+void Board::drive(int gpio, bool on) {
   firmware_gpios.insert(gpio);
-  bool on = duty > 0.05 && hz > 0;
   bool audible = false;
   if (!hub_net(gpio).empty()) {
     BuzzerCheck c = buzzer(gpio);
     if (c.found && !c.boot_silent)
-      fault(fmt("Buzzer clicks at power-up: base sits at %.2f V while GPIO%.0f is not driven (needs a stronger pull-down)",
+      fault(fmt("Buzzer sounds at power-up: base sits at %.2f V while GPIO%.0f is not driven (needs a stronger pull-down)",
                 c.boot_base_v, gpio));
     if (c.gpio_ma > kGpioMaxMa) fault(fmt("GPIO%.0f would source %.1f mA (limit 20 mA)", gpio, c.gpio_ma));
     audible = on && c.audible;
-    if (on && !c.audible) fault("GPIO" + std::to_string(gpio) + " plays a tone but nothing sounds: " + c.why);
+    if (on && !c.audible) fault("GPIO" + std::to_string(gpio) + " is on but nothing sounds: " + c.why);
   }
-  tones_.push_back({now_us / 1000, gpio, on ? hz : 0, audible});
+  beeps_.push_back({now_us / 1000, gpio, on, audible});
 }
 
 // ---------------------------------------------------------------- SD
@@ -896,43 +898,55 @@ esp_err_t i2c_master_transmit_receive(i2c_master_dev_handle_t d, const uint8_t* 
   return vb::board().i2c_xfer(d->bus->sda, d->bus->scl, d->bus->pu, d->hz, d->addr, w, wn, r, rn);
 }
 
-namespace {
-struct {
-  uint32_t hz = 0;
-  int res = 10;
-} g_timer[4];
-struct {
-  int gpio = -1, timer = 0;
-  uint32_t duty = 0;
-  bool invert = false;
-} g_ch[4];
-}  // namespace
+// Plain output pins.
+esp_err_t gpio_config(const gpio_config_t*) { return ESP_OK; }
+esp_err_t gpio_set_level(gpio_num_t gpio, uint32_t level) {
+  vb::board().drive(gpio, level != 0);
+  return ESP_OK;
+}
 
-esp_err_t ledc_timer_config(const ledc_timer_config_t* t) {
-  g_timer[t->timer_num].hz = t->freq_hz;
-  g_timer[t->timer_num].res = t->duty_resolution;
+// One-shot timers, run by Board::advance_ms().
+struct vb_timer {
+  esp_timer_create_args_t args;
+  int64_t due_us = -1;  // -1 = not running
+};
+namespace {
+std::vector<vb_timer*> g_timers;
+}
+esp_err_t esp_timer_create(const esp_timer_create_args_t* a, esp_timer_handle_t* out) {
+  *out = new vb_timer{*a};
+  g_timers.push_back(*out);
   return ESP_OK;
 }
-esp_err_t ledc_channel_config(const ledc_channel_config_t* c) {
-  g_ch[c->channel] = {c->gpio_num, c->timer_sel, c->duty, c->flags.output_invert != 0};
-  ledc_update_duty(c->speed_mode, c->channel);
+esp_err_t esp_timer_start_once(esp_timer_handle_t t, uint64_t us) {
+  if (t->due_us >= 0) return ESP_ERR_INVALID_STATE;
+  t->due_us = vb::board().now_us + static_cast<int64_t>(us);
   return ESP_OK;
 }
-esp_err_t ledc_set_freq(ledc_mode_t, ledc_timer_t t, uint32_t hz) {
-  g_timer[t].hz = hz;
+esp_err_t esp_timer_stop(esp_timer_handle_t t) {
+  if (t->due_us < 0) return ESP_ERR_INVALID_STATE;
+  t->due_us = -1;
   return ESP_OK;
 }
-esp_err_t ledc_set_duty(ledc_mode_t, ledc_channel_t c, uint32_t duty) {
-  g_ch[c].duty = duty;
-  return ESP_OK;
+void vb::Board::advance_ms(int64_t ms) {
+  const int64_t end = now_us + ms * 1000;
+  for (;;) {
+    vb_timer* next = nullptr;
+    for (auto* t : g_timers)
+      if (t->due_us >= 0 && t->due_us <= end && (!next || t->due_us < next->due_us)) next = t;
+    if (!next) break;
+    if (next->due_us > now_us) now_us = next->due_us;
+    next->due_us = -1;
+    next->args.callback(next->args.arg);
+  }
+  now_us = end;
 }
-esp_err_t ledc_update_duty(ledc_mode_t, ledc_channel_t c) {
-  auto& ch = g_ch[c];
-  double duty = static_cast<double>(ch.duty) / (1u << g_timer[ch.timer].res);
-  if (ch.invert) duty = 1 - duty;
-  vb::board().pwm(ch.gpio, g_timer[ch.timer].hz, duty);
-  return ESP_OK;
-}
+
+// The backlight PWM class is compiled but not used on this board.
+esp_err_t ledc_timer_config(const ledc_timer_config_t*) { return ESP_OK; }
+esp_err_t ledc_channel_config(const ledc_channel_config_t*) { return ESP_OK; }
+esp_err_t ledc_set_duty(ledc_mode_t, ledc_channel_t, uint32_t) { return ESP_OK; }
+esp_err_t ledc_update_duty(ledc_mode_t, ledc_channel_t) { return ESP_OK; }
 
 namespace {
 sdmmc_card_t g_card = {{"VBSIM"}, {31116288, 512}};  // a 16 GB card

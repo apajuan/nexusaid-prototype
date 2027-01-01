@@ -220,84 +220,67 @@ def sim_i2c(d, R):
                 "only read while SCL is high.")
 
 
-# ---------------------------------------------------------------- piezo
+# ---------------------------------------------------------------- buzzer
 
-def piezo_deck(d, name, freq, rbz=True, local_cap=True, rpd=None, boot=False, cycles=6):
+def buzzer_deck(d, name, local_cap=True, rpd=None, boot=False):
+    """The active buzzer makes its own tone. Seen from the circuit it is a load
+    that is switched on for a whole beep, drawn here as a resistor."""
     parts = d["parts"]
-    rb = parts["R_BASE"]["value_ohm"]
     rpd = rpd or parts["R_BPD"]["value_ohm"]
-    cpz = parts["BZ1"]["capacitance_nf"]
-    T = 1.0 / freq
-    tstop = cycles * T
-    L = [f"* Piezo driver {name}", MODELS,
+    L = [f"* Buzzer driver {name}", MODELS,
          "Vreg reg 0 3.3",
          f"Rrail reg r1 {EST['rail_ohm']}", f"Lrail r1 r2 {EST['rail_nh']}n",
          "Vsr r2 v3 0",
          f"Rbase_pd b 0 {rpd}",
          "Vsb bb b 0",
-         f"Rb g bb {rb}",
+         f"Rb g bb {parts['R_BASE']['value_ohm']}",
          "Q1 cq b 0 Q2N5551", "Vsc c cq 0",
-         f"Cpz v3 c {cpz}n",
-         "Bpz pz 0 V=v(v3)-v(c)"]
-    if rbz:
-        L.append(f"Rbz v3 c {parts['R_BZ']['value_ohm']}")
+         f"Rbuz v3 c {3.3 / parts['BZ1']['on_ma'] * 1000:.0f}",
+         f"Rbz v3 c {parts['R_BZ']['value_ohm']}",
+         "Bbuz bz 0 V=v(v3)-v(c)"]
     if local_cap:
         L += ["Cl1 v3 0 10u", "Cl2 v3 0 100n"]
     if boot:
         # GPIO not driven yet; worst case the pin has its weak pull-up on.
+        L[L.index(next(x for x in L if x.startswith("Rbuz")))] = "* buzzer left out: all the leak goes through the 1k"
         L += [f"Rwpu reg g {EST['esp_wpu']}", ".tran 1u 2m",
               ".meas tran ic_boot FIND i(Vsc) AT=1.9m",
-              ".meas tran vb_boot FIND v(b) AT=1.9m"]
+              ".meas tran vb_boot FIND v(b) AT=1.9m",
+              ".meas tran vbuz_boot FIND v(bz) AT=1.9m"]
     else:
-        L += [f"Vg gs 0 PULSE(0 3.3 0 10n 10n {T/2} {T})", f"Rg gs g {EST['esp_ron']}",
-              f".tran 20n {tstop}",
-              f".meas tran ib_max MAX i(Vsb) FROM={T} TO={tstop}",
-              f".meas tran ic_peak MAX i(Vsc) FROM={T} TO={tstop}",
-              f".meas tran vce_on FIND v(c) AT={(cycles - 1) * T + T * 0.4}",
-              f".meas tran vpz_max MAX v(pz) FROM={(cycles - 1) * T} TO={tstop}",
-              f".meas tran vpz_min MIN v(pz) FROM={(cycles - 1) * T} TO={tstop}",
-              f".meas tran rail_min MIN v(v3) FROM={T} TO={tstop}",
-              f".meas tran i_avg AVG i(Vsr) FROM={(cycles - 2) * T} TO={tstop}"]
-    L += [".control", "run", f"wrdata piezo_{name} v(c) v(v3) i(Vsc)", ".endc", ".end"]
+        L += ["Vg gs 0 PULSE(0 3.3 0.2m 10n 10n 1m 4m)", f"Rg gs g {EST['esp_ron']}",
+              ".tran 20n 2m",
+              ".meas tran ib_max MAX i(Vsb)",
+              ".meas tran ic_on FIND i(Vsc) AT=1.1m",
+              ".meas tran vce_on FIND v(c) AT=1.1m",
+              ".meas tran vbuz_on FIND v(bz) AT=1.1m",
+              ".meas tran vbuz_off FIND v(bz) AT=1.9m",
+              ".meas tran rail_min MIN v(v3)"]
+    L += [".control", "run", f"wrdata buzzer_{name} v(c) v(v3) i(Vsc)", ".endc", ".end"]
     return "\n".join(L) + "\n"
 
 
-def sim_piezo(d, R):
-    sec = "Piezo buzzer driver (3.3 V)"
-    rows = []
-    for name, f, kw in (("medium_2700", 2700, {}), ("high_3100", 3100, {}), ("low_2200", 2200, {}),
-                        ("no_discharge_r", 2700, {"rbz": False}), ("no_local_cap", 2700, {"local_cap": False})):
-        v = run(f"piezo_{name}", piezo_deck(d, name, f, **kw))
-        swing = v["vpz_max"] - v["vpz_min"]
-        rows.append((name, f, v, swing))
-        if name == "no_discharge_r":
-            R.check(sec, swing < 1.0, f"without the 1k across the piezo the swing falls to {swing:.2f} V "
-                                      "(confirms the 1k is needed; this case is meant to look bad)")
-            continue
-        if name == "no_local_cap":
-            R.note(sec, f"Without the 10 uF + 100 nF at the driver, the 3V3 rail dips to {v['rail_min']:.2f} V "
-                        "on each edge. Keep the capacitors.")
-            continue
-        ib = v["ib_max"] * 1000
-        icp = v["ic_peak"] * 1000
-        R.check(sec, ib <= LIMITS["gpio_ma"], f"{f} Hz: {buz_gpio(d)} gives {ib:.1f} mA to the base (limit {LIMITS['gpio_ma']:.0f} mA)")
-        R.check(sec, icp <= LIMITS["q1_ic_ma"], f"{f} Hz: collector peak {icp:.0f} mA while the piezo charges (2N5551 max {LIMITS['q1_ic_ma']:.0f} mA)")
-        R.check(sec, v["vce_on"] <= 0.3, f"{f} Hz: transistor fully on, Vce {v['vce_on']*1000:.0f} mV")
-        R.check(sec, swing >= 3.0, f"{f} Hz: piezo sees {swing:.2f} V peak to peak each cycle")
-        R.check(sec, v["rail_min"] >= 3.2, f"{f} Hz: 3V3 rail stays above {v['rail_min']:.2f} V with the local capacitors")
-        R.note(sec, f"{f} Hz: average draw from 3V3 while sounding {v['i_avg']*1000:.1f} mA")
+def sim_buzzer(d, R):
+    sec = "Buzzer driver (3.3 V)"
+    gpio = buz_gpio(d)
+    v = run("buzzer_beep", buzzer_deck(d, "beep"))
+    R.check(sec, v["ib_max"] * 1000 <= LIMITS["gpio_ma"], f"{gpio} gives {v['ib_max']*1000:.1f} mA to the base (limit {LIMITS['gpio_ma']:.0f} mA)")
+    R.check(sec, v["ic_on"] * 1000 <= LIMITS["q1_ic_ma"], f"the transistor switches {v['ic_on']*1000:.0f} mA, buzzer at {d['parts']['BZ1']['on_ma']} mA [est] plus the 1k (2N5551 max {LIMITS['q1_ic_ma']:.0f} mA)")
+    R.check(sec, v["vce_on"] <= 0.3, f"transistor fully on, Vce {v['vce_on']*1000:.0f} mV")
+    R.check(sec, v["vbuz_on"] >= 3.0, f"the buzzer gets {v['vbuz_on']:.2f} V during a beep (it already sounds at 1.5 V)")
+    R.check(sec, v["vbuz_off"] <= 0.1, f"between beeps the buzzer gets {v['vbuz_off']:.2f} V (silent)")
+    R.check(sec, v["rail_min"] >= 3.2, f"3V3 rail stays above {v['rail_min']:.2f} V")
+    v = run("buzzer_no_local_cap", buzzer_deck(d, "no_local_cap", local_cap=False))
+    R.note(sec, f"Without the 10 uF + 100 nF at the driver, the 3V3 rail dips to {v['rail_min']:.2f} V when a beep starts.")
     for rpd in (d["parts"]["R_BPD"]["value_ohm"], 100000):
-        v = run(f"piezo_boot_{rpd//1000}k", piezo_deck(d, f"boot_{rpd//1000}k", 2700, rpd=rpd, boot=True))
-        ic = v["ic_boot"] * 1000
-        ok = ic < 0.05
-        txt = (f"boot, {buz_gpio(d)} not driven and (worst case) its weak pull-up on, {rpd//1000}k pull-down: "
-               f"base at {v['vb_boot']:.2f} V, collector current {ic:.3f} mA")
+        v = run(f"buzzer_boot_{rpd//1000}k", buzzer_deck(d, f"boot_{rpd//1000}k", rpd=rpd, boot=True))
+        txt = (f"boot, {gpio} not driven and (worst case) its weak pull-up on, {rpd//1000}k pull-down: base at {v['vb_boot']:.2f} V, "
+               f"leak {v['ic_boot']*1000:.3f} mA, {v['vbuz_boot']:.2f} V across the buzzer")
         if rpd == d["parts"]["R_BPD"]["value_ohm"]:
-            R.check(sec, ok, txt + " (silent)")
-        elif rpd != d["parts"]["R_BPD"]["value_ohm"]:
-            R.note(sec, txt + (" (silent)" if ok else ": the transistor turns on and the buzzer clicks at power-up, which is why the design uses "
-                                                     f"{d['parts']['R_BPD']['value_ohm']//1000}k"))
-    return rows
+            R.check(sec, v["vbuz_boot"] <= 0.1, txt + " (silent)")
+        else:
+            R.note(sec, txt + ": enough to sound at power-up, which is why the design uses "
+                              f"{d['parts']['R_BPD']['value_ohm']//1000}k" if v["vbuz_boot"] > 1 else txt + " (silent)")
 
 
 # ---------------------------------------------------------------- power path
@@ -512,13 +495,11 @@ def plots():
     ax.axhline(LIMITS["esp_vil"], color="grey", lw=0.8)
     ax.set_xlabel("time (us)"); ax.set_ylabel("volts"); ax.set_title("I2C sensor bus, 50 cm hinge cable")
     ax.legend(loc="center right"); figs.append((fig, "i2c.png"))
-    c = load("piezo_medium_2700")
-    c2 = load("piezo_no_discharge_r")
+    c = load("buzzer_beep")
     fig, ax = plt.subplots(figsize=(7, 3.2))
-    ax.plot([t * 1e3 for t in c[0]], [a - b for a, b in zip(c[3], c[1])], label="with 1k across the piezo")
-    ax.plot([t * 1e3 for t in c2[0]], [a - b for a, b in zip(c2[3], c2[1])], label="without it", linestyle="--")
-    ax.set_xlabel("time (ms)"); ax.set_ylabel("volts across piezo"); ax.set_title("Piezo drive at 2700 Hz, 3.3 V")
-    ax.legend(loc="lower right"); figs.append((fig, "piezo.png"))
+    ax.plot([t * 1e3 for t in c[0]], [a - b for a, b in zip(c[3], c[1])])
+    ax.set_xlabel("time (ms)"); ax.set_ylabel("volts across buzzer"); ax.set_title("Buzzer switched on and off, 3.3 V")
+    figs.append((fig, "buzzer.png"))
     fig, ax = plt.subplots(figsize=(7, 3.2))
     for name in ("screen_on", "screen_off", "peak"):
         c = load(f"power_{name}")
@@ -545,7 +526,7 @@ def main(argv=None):
     d = load_design()
     R = Results()
     sim_i2c(d, R)
-    sim_piezo(d, R)
+    sim_buzzer(d, R)
     sim_power(d, R)
     sim_coin(d, R)
     write_results(R, os.path.join(HERE, "RESULTS.md"))

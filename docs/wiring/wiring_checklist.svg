@@ -10,7 +10,7 @@
 <rect x="30" y="105" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
 <rect x="54" y="106" width="22" height="12" fill="#e03131"/>
 <text x="86" y="118" font-size="12.5" font-weight="bold">3V3</text>
-<text x="250" y="118" font-size="12">HUB I2C plug VCC (pads on 3V3)   ·   HUB Sensor AD plug 3V3   ·   RTC VCC   ·   BZ1 + leg   ·   R_BZ lead 1</text>
+<text x="250" y="118" font-size="12">HUB I2C plug VCC (pads on 3V3)   ·   HUB Sensor AD plug 3V3   ·   RTC VCC   ·   BZ1 red wire   ·   R_BZ lead 1</text>
 <text x="250" y="138" font-size="12">C_BZ1 + (long leg)   ·   C_BZ2 lead 1   ·   J1 pin 1 (lid end)</text>
 <line x1="30" y1="154" x2="1210" y2="154" stroke="#e9ecef"/>
 <rect x="30" y="153" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
@@ -42,7 +42,7 @@
 <rect x="30" y="313" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
 <rect x="54" y="314" width="22" height="12" fill="#0ca678"/>
 <text x="86" y="326" font-size="12.5" font-weight="bold">Q1 collector</text>
-<text x="250" y="326" font-size="12">Q1 C (right leg)   ·   BZ1 - leg   ·   R_BZ lead 2</text>
+<text x="250" y="326" font-size="12">Q1 C (right leg)   ·   BZ1 black wire   ·   R_BZ lead 2</text>
 <line x1="30" y1="342" x2="1210" y2="342" stroke="#e9ecef"/>
 <rect x="30" y="341" width="14" height="14" fill="none" stroke="#495057" stroke-width="1.3"/>
 <rect x="54" y="342" width="22" height="12" fill="#e03131"/>

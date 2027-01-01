@@ -58,7 +58,7 @@ TITLES = {
     "SHT31": ("SHT31", "GY-SHT31-D module"),
     "INA219": ("INA219", "GY-INA219 module"),
     "Q1": ("Q1", "2N5551 NPN"),
-    "BZ1": ("BZ1", "passive piezo, 12 mm"),
+    "BZ1": ("BZ1", "active buzzer, screw ears"),
     "BAT": ("BAT", "3 x 18650 in parallel"),
     "F1": ("F1", "T4A slow fuse"),
     "PWR": ("PWR", "IP5306 charge/boost"),
@@ -85,7 +85,7 @@ PIN_TEXT = {
     ("SD", "CLK"): "CLK (SCK)", ("SD", "CMD"): "CMD (DI)", ("SD", "D0"): "D0 (DO)", ("SD", "D3"): "D3 (CS)",
     ("Q1", "E"): "E (left leg)", ("Q1", "B"): "B (middle)", ("Q1", "C"): "C (right leg)",
     ("BAT", "+"): "+ (red)", ("BAT", "-"): "- (black)",
-    ("BZ1", "+"): "+ leg", ("BZ1", "-"): "- leg",
+    ("BZ1", "+"): "red wire", ("BZ1", "-"): "black wire",
     ("PWR", "VOUT"): "5V OUT", ("PWR", "BAT+"): "BAT+", ("PWR", "BAT-"): "BAT-",
     ("C_BZ1", "1"): "+ (long leg)", ("C_BZ1", "2"): "- (stripe)",
 }
@@ -167,7 +167,7 @@ class Drawing:
             what = p["what"]
             name = short_value(p) + " " + ("pull-down" if "pull-down" in what else "pull-up" if "pull-up" in what
                                            else "base resistor" if "base resistor" in what
-                                           else "across piezo" if "across the piezo" in what
+                                           else "across buzzer" if "across the buzzer" in what
                                            else "capacitor" if "value_uf" in p else "")
         sub = ""
         if key.startswith("R_SD"):
@@ -175,7 +175,7 @@ class Drawing:
         elif key == "Q1":
             sub = "flat side facing you, legs down: E B C"
         elif key == "BZ1":
-            sub = "+ mark (if any) to 3V3"
+            sub = "red wire to 3V3, black to Q1 collector"
         elif key == "RTC":
             sub = "remove the 200 ohm charge resistor first"
         elif key == "SHT31":

@@ -112,9 +112,9 @@ constexpr uint8_t kIna219Addr = 0x40;
 constexpr float kIna219ShuntOhm = 0.1f;
 
 // ---------------------------------------------------------------- buzzer
-// Passive piezo through a 2N5551 (GPIO -> 1k -> base). The only free GPIO with
+// Active buzzer (makes its own tone) through a 2N5551 (GPIO -> 1k -> base). The only free GPIO with
 // its own plug is the "Sensor AD" plug (3V3 GND AD), wired to GPIO6. [ws, ours]
-constexpr int kPiezoGpio = 6;
+constexpr int kBuzzerGpio = 6;
 
 // ---------------------------------------------------------------- SD card
 // The board has its own microSD (TF) slot in SPI mode: MOSI 11, SCK 12,

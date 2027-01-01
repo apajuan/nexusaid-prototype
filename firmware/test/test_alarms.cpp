@@ -1,6 +1,8 @@
 // U7 to U11: alarm order, glucose rules, temperature, silence, clock changes.
 #include "doctest.h"
 #include "fixture.h"
+#include "config_defaults.h"
+#include "sound_patterns.h"
 
 TEST_CASE("U7 alarm order: low glucose beats everything, including missed dose") {
   Rig r("2026-12-15 07:31:00");  // 7:00 dose is missed
@@ -273,4 +275,25 @@ TEST_CASE("No SD card is an info alert with no sound") {
   Rig r("2026-12-15 06:05:00", false);
   CHECK(r.has_alarm("NO_SD"));
   CHECK_FALSE(r.hub.alarms().any_sounding());
+}
+
+TEST_CASE("Beep patterns: the levels differ by rhythm alone (active buzzer, decision 9)") {
+  auto beeps = [](AlarmLevel l) {
+    int n = 0, on = 0;
+    const BeepStep* p = sound::pattern(l, n);
+    REQUIRE(n > 0);
+    CHECK(p[0].on);
+    CHECK(p[n - 1].on);
+    for (int i = 0; i < n; ++i) {
+      on += p[i].on;
+      if (i) CHECK(p[i].on != p[i - 1].on);  // a gap between every two beeps
+    }
+    return on;
+  };
+  CHECK(beeps(AlarmLevel::High) == 5);
+  CHECK(beeps(AlarmLevel::Medium) == 3);
+  CHECK(beeps(AlarmLevel::Low) == 1);
+  // A pattern must end before its next repeat, or it would be cut short.
+  CHECK(sound::pattern_ms(AlarmLevel::High) < cfg::kRepeatHighSec * 1000);
+  CHECK(sound::pattern_ms(AlarmLevel::Medium) < cfg::kMissedBurstRepeatMs);
 }

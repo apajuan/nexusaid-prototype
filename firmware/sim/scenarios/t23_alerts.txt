@@ -1,4 +1,4 @@
-# Testing plan 2.3, AS1 to AS6. No SMS (decision 6): the hub's piezo buzzer
+# Testing plan 2.3, AS1 to AS6. No SMS (decision 6): the hub's buzzer
 # sounds and the screen shows the alert.
 say AS1 low glucose from control solution needs test mode
 start 2026-12-15 09:00:00

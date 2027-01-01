@@ -47,16 +47,17 @@ Hold a finger on the screen while it starts to enter the self-test, or type
   7 inch schematic and fix `kSdMosi`, `kSdSck`, `kSdMiso`.)
 - "I2C 3V3 5V" pads beside the I2C plug: which way are they set? ______
   Apa's photo shows them on 3V3, but measure it anyway. Meter between the I2C plug's VCC and GND: 3.3 V? ______
-- Meter from the Sensor AD plug's AD pin to GND while the self-test plays a
-  tone: about 1.6 V average (a 50% square wave)? ______ If it reads 0 V or
-  a fixed level, the AD pin has a divider or filter on the board, and the
-  buzzer needs another pin.
+- Meter from the Sensor AD plug's AD pin to GND: 0 V when silent, and close
+  to 3.3 V during the long beep (`sound low` on the serial port)? ______ If it
+  stays at 0 V or sits in between, the AD pin has a divider or filter on the
+  board, and the buzzer needs another pin.
 - Board's own SDA/SCL pull-ups (power off, meter from SDA to VCC on the
   I2C plug): ______ ohm. The design assumes 2.2k [est]; it may be 4.7k,
   which is also fine. If it is lower than
   2k, cut the pull-ups on the DS3231 module (4.7k network) so the bus stays
   under 3 mA; re-run `python3 hardware/check_design.py` with the number.
-- Power-up with the buzzer driver fitted: does the buzzer click? ______
+- Power-up with the buzzer driver fitted: does the buzzer stay silent, also while
+  flashing? ______
 
 ## 2. Sensors one at a time
 
@@ -131,13 +132,17 @@ Self-test step 8 plays each level. Measure with a phone sound meter at 2 m.
 
 | Level | Lid open (dB) | Lid shut (dB) | Heard it? |
 | --- | --- | --- | --- |
-| High (3100 Hz) | ______ | ______ | ______ |
-| Medium (2700 Hz) | ______ | ______ | ______ |
-| Low (2200 Hz) | ______ | ______ | ______ |
+| High (3 + 2 fast beeps) | ______ | ______ | ______ |
+| Medium (3 beeps) | ______ | ______ | ______ |
+| Low (1 long beep) | ______ | ______ | ______ |
 
-The piezo runs from 3.3 V (no 5 V in the lid). If it is too quiet, try the
-other tones in `firmware/app/sound_patterns.h` near the piezo's printed
-resonance.
+The buzzer runs from 3.3 V (no 5 V in the lid) and makes its own tone, so the
+firmware cannot make it louder. If it is too quiet, check that the case has a
+hole over the buzzer. If beeps run together, make the gaps longer in
+`firmware/app/sound_patterns.h`.
+
+Measure the current of a steady beep with a multimeter in the red wire:
+______ mA [est 30]. Put it in `on_ma` in `hardware/design.toml`.
 
 ## 7. I2C pull-ups and bus speed
 

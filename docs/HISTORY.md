@@ -13,6 +13,7 @@ Apa's Waveshare board. The full list of versions is in the git log.
 | v0.2.7 | Back to one drawing thread | Chosen by Apa: steady matters more than smooth. |
 | v0.2.8, v0.2.9 | Waits for `on_frame_buf_complete` instead of VSYNC | Still flickers badly while scrolling (v0.2.9, 27 Dec 2026). |
 | v0.2.10 | Longer pause between frames (`kLcdVsyncFront` 4 to 28) | No flicker at any scrolling speed, seen by Apa on a test build with the same fix (27 Dec 2026). |
+| v0.2.11 | Beeps for the bought active buzzer instead of three pitches. First release file with the new screens | Not run on the board yet. |
 
 The cause of the flicker, measured on the board on 27 Dec 2026: the panel is
 fed 20 lines at a time by an interrupt that copies them out of PSRAM. A copy

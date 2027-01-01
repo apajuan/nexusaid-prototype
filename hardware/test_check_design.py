@@ -30,7 +30,7 @@ class RealDesign(unittest.TestCase):
         self.assertEqual(failures(), [])
 
     def test_firmware_file_was_read(self):
-        for key in ("kPiezoGpio", "kSensorSda", "kSensorScl", "kSdMode", "kTouchIntGpio", "kSensorsOnTouchBus"):
+        for key in ("kBuzzerGpio", "kSensorSda", "kSensorScl", "kSdMode", "kTouchIntGpio", "kSensorsOnTouchBus"):
             self.assertIn(key, FW)
 
 
@@ -61,8 +61,8 @@ class PlantedMistakes(unittest.TestCase):
         self.assertCaught(f, "base resistor")
 
     def test_firmware_pin_differs_from_wiring(self):
-        fw = dict(FW, kPiezoGpio=5)
-        self.assertCaught(failures(fw=fw), "GPIO6", "kPiezoGpio")
+        fw = dict(FW, kBuzzerGpio=5)
+        self.assertCaught(failures(fw=fw), "GPIO6", "kBuzzerGpio")
 
     def test_firmware_i2c_speed_differs(self):
         fw = dict(FW, kSensorI2cHz=400000)
@@ -84,7 +84,7 @@ class PlantedMistakes(unittest.TestCase):
         d = mutate()
         pins = d["parts"]["HUB"]["pins"]
         pins["GPIO4"] = pins.pop("GPIO6")
-        f = failures(d, dict(FW, kPiezoGpio=4))
+        f = failures(d, dict(FW, kBuzzerGpio=4))
         self.assertCaught(f, "GPIO4 is not used by the screen")
 
     def test_5v_on_hinge_spare(self):
@@ -96,21 +96,21 @@ class PlantedMistakes(unittest.TestCase):
         d = mutate()
         pins = d["parts"]["HUB"]["pins"]
         pins["GPIO0"] = pins.pop("GPIO6")
-        f = failures(d, dict(FW, kPiezoGpio=0))
+        f = failures(d, dict(FW, kBuzzerGpio=0))
         self.assertCaught(f, "GPIO0 is not a strapping pin")
 
     def test_buzzer_on_native_usb_pin(self):
         d = mutate()
         pins = d["parts"]["HUB"]["pins"]
         pins["GPIO19"] = pins.pop("GPIO6")
-        f = failures(d, dict(FW, kPiezoGpio=19))
+        f = failures(d, dict(FW, kBuzzerGpio=19))
         self.assertCaught(f, "GPIO19 is not used by native USB")
 
     def test_buzzer_on_screen_pin(self):
         d = mutate()
         pins = d["parts"]["HUB"]["pins"]
         pins["GPIO5"] = pins.pop("GPIO6")
-        f = failures(d, dict(FW, kPiezoGpio=5))
+        f = failures(d, dict(FW, kBuzzerGpio=5))
         self.assertCaught(f, "GPIO5 is not used by the screen")
 
     def test_two_parts_same_address(self):
@@ -153,15 +153,15 @@ class PlantedMistakes(unittest.TestCase):
         d["parts"]["SW1"]["pins"]["1"]["net"] = "VBAT_SENSED"
         self.assertCaught(failures(d), "switch on the 5 V side")
 
-    def test_piezo_without_discharge_resistor(self):
+    def test_buzzer_without_resistor(self):
         d = mutate()
         del d["parts"]["R_BZ"]
-        self.assertCaught(failures(d), "resistor across the piezo")
+        self.assertCaught(failures(d), "1k across the buzzer")
 
-    def test_magnetic_buzzer_without_diode(self):
+    def test_passive_buzzer(self):
         d = mutate()
-        d["parts"]["BZ1"]["type"] = "magnetic"
-        self.assertCaught(failures(d), "flyback diode")
+        d["parts"]["BZ1"]["type"] = "piezo"
+        self.assertCaught(failures(d), "active buzzer")
 
     def test_sensor_wire_skips_the_cable(self):
         d = mutate()

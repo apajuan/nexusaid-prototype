@@ -860,7 +860,7 @@ int main(int argc, char** argv) {
 #ifdef __EMSCRIPTEN__
 // ---------------------------------------------------------------- browser version
 // The page (release/web or the artifact) draws g_fb on a canvas, sends touches
-// and control lines, and plays the alarm tones with the same patterns as the hub.
+// and control lines, and plays the alarm beeps with the same patterns as the hub.
 #include <emscripten/emscripten.h>
 
 namespace {
@@ -924,7 +924,8 @@ EMSCRIPTEN_KEEPALIVE const char* web_status() {
   return g_out.c_str();
 }
 
-// New alarm sounds since the last call, as the hub's tone steps:
+// New alarm sounds since the last call, as the hub's beep steps (the
+// real pitch is the buzzer's own; 2700 Hz stands in for it):
 // "hz:ms,hz:ms;hz:ms,..." with one pattern per ';'.
 EMSCRIPTEN_KEEPALIVE const char* web_sounds() {
   auto& v = sim::world().sounds;
@@ -933,9 +934,9 @@ EMSCRIPTEN_KEEPALIVE const char* web_sounds() {
     const std::string& n = v[g_sound_seen];
     AlarmLevel l = n == "high" ? AlarmLevel::High : n == "medium" ? AlarmLevel::Medium : AlarmLevel::Low;
     int cnt = 0;
-    const ToneStep* p = sound::pattern(l, cnt);
+    const BeepStep* p = sound::pattern(l, cnt);
     if (!g_out.empty()) g_out += ';';
-    for (int i = 0; i < cnt; ++i) g_out += (i ? "," : "") + std::to_string(p[i].hz) + ":" + std::to_string(p[i].ms);
+    for (int i = 0; i < cnt; ++i) g_out += (i ? "," : "") + (p[i].on ? "2700" : "0") + ":" + std::to_string(p[i].ms);
   }
   return g_out.c_str();
 }

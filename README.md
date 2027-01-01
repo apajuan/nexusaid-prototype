@@ -6,7 +6,7 @@ collects glucose readings from an Accu-Chek Instant over Bluetooth, keeps the
 insulin dose schedule, watches the insulin pocket temperature and sounds
 alarms.
 
-Version 0.2.10. The screen, touch and menus run on the real board (v0.2.x).
+Version 0.2.11. The screen, touch and menus run on the real board (v0.2.x).
 Sensors, buzzer, battery parts and the meter have not been tried on it yet;
 `docs/BENCH_DAY.md` lists what to check. `docs/RECHECK_v0.2.8.md` lists the
 problems found in the full recheck of 24 Dec 2026.

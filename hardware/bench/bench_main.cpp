@@ -82,9 +82,9 @@ int main(int argc, char** argv) {
   // ---------------------------------------------------------------- buzzer at boot
   section("Buzzer at power-up (before the firmware drives the buzzer pin)");
   {
-    vb::BuzzerCheck c = B.buzzer(board::kPiezoGpio);
-    check(c.found, "GPIO" + std::to_string(board::kPiezoGpio) + " reaches a transistor stage");
-    check(c.boot_silent, f("with GPIO%.0f's weak pull-up on, the base sits at %.2f V (transistor stays off below 0.6 V)", board::kPiezoGpio, c.boot_base_v));
+    vb::BuzzerCheck c = B.buzzer(board::kBuzzerGpio);
+    check(c.found, "GPIO" + std::to_string(board::kBuzzerGpio) + " reaches a transistor stage");
+    check(c.boot_silent, f("with GPIO%.0f's weak pull-up on, the base sits at %.2f V (transistor stays off below 0.6 V)", board::kBuzzerGpio, c.boot_base_v));
   }
 
   // ---------------------------------------------------------------- bring-up, same calls as main/main.cpp
@@ -114,8 +114,8 @@ int main(int argc, char** argv) {
   sht.attach(sensor_bus, board::kSht31Addr);
   rtc.attach(sensor_bus, board::kDs3231Addr);
   ina.attach(sensor_bus, board::kIna219Addr, board::kIna219ShuntOhm);
-  PiezoSound piezo;
-  check(piezo.begin(board::kPiezoGpio), f("piezo PWM set up on GPIO%.0f", board::kPiezoGpio));
+  BuzzerSound buzzer;
+  check(buzzer.begin(board::kBuzzerGpio), f("buzzer output set up on GPIO%.0f", board::kBuzzerGpio));
   SdCard sd;
   sd.begin();
   faults_so_far();
@@ -202,35 +202,49 @@ int main(int argc, char** argv) {
   faults_so_far();
 
   // ---------------------------------------------------------------- buzzer
-  section("Piezo buzzer (driver: PiezoSound, LEDC on the Sensor AD plug)");
+  section("Active buzzer (driver: BuzzerSound on the Sensor AD plug)");
   {
-    vb::BuzzerCheck c = B.buzzer(board::kPiezoGpio);
-    check(c.audible, c.audible ? f("driver stage complete: the GPIO gives %.1f mA, base gets %.1f mA, piezo swings %.1f V", c.gpio_ma,
-                                   c.base_ma, c.piezo_vpp)
+    vb::BuzzerCheck c = B.buzzer(board::kBuzzerGpio);
+    check(c.audible, c.audible ? f("driver stage complete: the GPIO gives %.1f mA, the transistor switches %.0f mA [est], the buzzer gets %.1f V",
+                                   c.gpio_ma, c.collector_ma, c.buzzer_v)
                                : "driver stage: " + c.why);
-    for (AlarmLevel lvl : {AlarmLevel::High, AlarmLevel::Medium, AlarmLevel::Low}) {
-      B.clear_tones();
+    // True if the buzzer followed the pattern. Nothing but the timer runs
+    // meanwhile: the beeps must not depend on the main loop.
+    auto follows = [&](AlarmLevel lvl, int64_t t0) {
       int n = 0;
-      const ToneStep* steps = sound::pattern(lvl, n);
-      piezo.play(lvl);
-      int64_t t0 = B.now_us / 1000;
-      for (int ms = 0; ms <= sound::pattern_ms(lvl) + 50; ms += 1) {
-        piezo.poll(B.now_us / 1000);
-        B.advance_ms(1);
-      }
-      // Compare what the buzzer did with the pattern, step by step.
-      std::vector<vb::ToneEvent> ev;
-      for (auto& e : B.tones())
-        if (e.gpio == board::kPiezoGpio) ev.push_back(e);
-      bool ok = static_cast<int>(ev.size()) >= n;
-      int64_t expect_t = t0;
+      const BeepStep* steps = sound::pattern(lvl, n);
+      std::vector<vb::BeepEvent> ev;
+      for (auto& e : B.beeps())
+        if (e.gpio == board::kBuzzerGpio) ev.push_back(e);
+      bool ok = static_cast<int>(ev.size()) == n + 1;
       for (int i = 0; ok && i < n; ++i) {
-        ok = ev[i].hz == steps[i].hz && (steps[i].hz == 0 || ev[i].audible) && std::llabs(ev[i].t_ms - expect_t) <= 1;
-        expect_t += steps[i].ms;
+        ok = ev[i].on == steps[i].on && (!steps[i].on || ev[i].audible) && std::llabs(ev[i].t_ms - t0) <= 1;
+        t0 += steps[i].ms;
       }
-      ok = ok && ev.back().hz == 0;
-      check(ok, std::string(level_name(lvl)) + f(" alarm: buzzer plays all %.0f steps at the right pitch and timing, then stops", n));
+      return ok && !ev.back().on && std::llabs(ev.back().t_ms - t0) <= 1 && !buzzer.playing();
+    };
+    for (AlarmLevel lvl : {AlarmLevel::High, AlarmLevel::Medium, AlarmLevel::Low}) {
+      B.clear_beeps();
+      int64_t t0 = B.now_us / 1000;
+      buzzer.play(lvl);
+      B.advance_ms(3000);
+      int beeps = 0;
+      for (auto& e : B.beeps()) beeps += e.on;
+      check(follows(lvl, t0), std::string(level_name(lvl)) + f(" alarm: %.0f beep(s) with the right timing, then silence", beeps));
     }
+    buzzer.play(AlarmLevel::Low);
+    B.advance_ms(100);
+    B.clear_beeps();
+    int64_t t0 = B.now_us / 1000;
+    buzzer.play(AlarmLevel::High);
+    B.advance_ms(3000);
+    check(follows(AlarmLevel::High, t0), "a high alarm cuts into a low beep and plays in full");
+    buzzer.play(AlarmLevel::Low);
+    B.advance_ms(100);
+    B.clear_beeps();
+    buzzer.stop();
+    B.advance_ms(3000);
+    check(!buzzer.playing() && B.beeps().size() == 1 && !B.beeps()[0].on, "stop ends a beep at once, and it stays off");
   }
   faults_so_far();
 

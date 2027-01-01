@@ -53,6 +53,28 @@ esp_err_t i2c_master_receive(i2c_master_dev_handle_t d, uint8_t* r, size_t n, in
 esp_err_t i2c_master_transmit_receive(i2c_master_dev_handle_t d, const uint8_t* w, size_t wn, uint8_t* r,
                                       size_t rn, int timeout_ms);
 
+// ---------------------------------------------------------------- output pins
+typedef enum { GPIO_MODE_OUTPUT = 2 } gpio_mode_t;
+typedef struct {
+  uint64_t pin_bit_mask;
+  gpio_mode_t mode;
+  int pull_up_en, pull_down_en, intr_type;
+} gpio_config_t;
+esp_err_t gpio_config(const gpio_config_t* c);
+esp_err_t gpio_set_level(gpio_num_t gpio, uint32_t level);
+
+// ---------------------------------------------------------------- one-shot timers
+struct vb_timer;
+typedef vb_timer* esp_timer_handle_t;
+typedef struct {
+  void (*callback)(void* arg);
+  void* arg;
+  const char* name;
+} esp_timer_create_args_t;
+esp_err_t esp_timer_create(const esp_timer_create_args_t* a, esp_timer_handle_t* out);
+esp_err_t esp_timer_start_once(esp_timer_handle_t t, uint64_t us);
+esp_err_t esp_timer_stop(esp_timer_handle_t t);
+
 // ---------------------------------------------------------------- LEDC (PWM)
 typedef enum { LEDC_LOW_SPEED_MODE = 0 } ledc_mode_t;
 typedef enum { LEDC_TIMER_0 = 0, LEDC_TIMER_1, LEDC_TIMER_2, LEDC_TIMER_3 } ledc_timer_t;
