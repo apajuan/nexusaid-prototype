@@ -216,6 +216,18 @@ void Board::evaluate() {
   for (auto& p : parts_) {
     bool conductor = p.model == "fuse" || p.model == "shunt" || (p.model == "switch" && switch_on);
     if (conductor && p.has("1") && p.has("2")) join(uf_pnode_, p.net.at("1"), p.net.at("2"));
+    if (p.model == "protector" && p.has("B+") && p.has("OUT+") && p.has("B-") && p.has("OUT-")) {
+      // Cell at B+/B-, kit at OUT+/OUT-: the board then passes current both ways.
+      join(uf_pnode_, p.net.at("B+"), p.net.at("OUT+"));
+      join(uf_pnode_, p.net.at("B-"), p.net.at("OUT-"));
+      if (node(p.net.at("B-")) == node(p.net.at("OUT-")))
+        fault("Protection bypassed: " + p.name + " B- and OUT- are joined by a wire");
+      if (node(p.net.at("B+")) == node(p.net.at("OUT+")))
+        fault(p.name + " B+ and OUT+ are on the same wire");
+      for (auto* b : parts_of("battery"))
+        if (b->has("-") && node(b->net.at("-")) != node(p.net.at("B-")))
+          fault("Protection bypassed: cell minus is not on " + p.name + " B-");
+    }
   }
   v_.clear();
   hub_on_ = false;
@@ -497,10 +509,8 @@ void Board::rtc_store_time() {
 
 // ---- INA219 model
 double Board::pack_current_a() {
-  if (charging) {
-    for (auto* p : parts_of("ip5306")) return -p->p("charge_a", 2.1);
-    return 0;
-  }
+  // The blue board's charger feeds the cell before the INA219, so with the hub
+  // on the INA219 still reads the hub's load, charger plugged in or not.
   if (!hub_on_) return 0;
   double ihub = 0, eff = 0.88;
   for (auto* h : parts_of("esp32s3_board")) ihub = h->p("current_5v_ma." + load_case) / 1000.0;
@@ -508,7 +518,7 @@ double Board::pack_current_a() {
   return 5.1 * ihub / eff / pack_v;
 }
 
-// Voltage at a net on the battery's series path (battery -> fuse -> shunt ->
+// Voltage at a net on the battery's series path (cell -> fuse -> blue board -> shunt ->
 // IP5306) with current i_a flowing; NaN if the net is not on that path.
 double Board::path_volts(const std::string& net, double i_a) {
   const Part* bat = nullptr;
@@ -528,10 +538,12 @@ double Board::path_volts(const std::string& net, double i_a) {
     q.pop_front();
     if (a == goal) break;
     for (auto& p : parts_) {
-      if (!(p.model == "fuse" || p.model == "shunt") || !p.has("1") || !p.has("2")) continue;
-      double r = p.model == "fuse" ? p.p("resistance_ohm", 0.025) : p.p("value_ohm", 0.1);
+      const bool prot = p.model == "protector";
+      const std::string t1 = prot ? "B+" : "1", t2 = prot ? "OUT+" : "2";
+      if (!(prot || p.model == "fuse" || p.model == "shunt") || !p.has(t1) || !p.has(t2)) continue;
+      double r = prot ? p.p("fet_ohm", 0.05) : p.model == "fuse" ? p.p("resistance_ohm", 0.025) : p.p("value_ohm", 0.1);
       for (int k = 0; k < 2; ++k) {
-        std::string x = node(p.net.at(k ? "2" : "1")), y = node(p.net.at(k ? "1" : "2"));
+        std::string x = node(p.net.at(k ? t2 : t1)), y = node(p.net.at(k ? t1 : t2));
         if (x == a && !prev.count(y)) {
           prev[y] = {a, r};
           q.push_back(y);

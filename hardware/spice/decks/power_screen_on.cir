@@ -1,8 +1,9 @@
 * Power path, screen_on
 Vb cell 0 3.7
-Rint cell p1 0.023333333333333334
+Rint cell p1 0.05
 Rw p1 p2 0.02
-Rf p2 fused 0.025
+Rf p2 prot 0.04
+Rfet prot fused 0.05
 Rsh fused sensed 0.1
 Bin sensed 0 I = 3.0136363636363637 / max(v(sensed), 1.0)
 .dc Vb 2.8 4.2 0.002

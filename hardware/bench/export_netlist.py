@@ -41,8 +41,12 @@ def model_of(name, p):
         return "piezo"
     if "value_uf" in p:
         return "capacitor"
+    if "trip_v" in p:
+        return "protector"
     if "cells" in p:
         return "battery"
+    if "contact_ohm" in p:
+        return "switch"
     if "rating_a" in p:
         return "fuse"
     if "shunt" in what.lower() and "value_ohm" in p and "i2c" not in p:
@@ -51,8 +55,6 @@ def model_of(name, p):
         return "resistor"
     if "cutoff_ma" in p:
         return "ip5306"
-    if "contact_ohm" in p:
-        return "switch"
     return "unknown"
 
 

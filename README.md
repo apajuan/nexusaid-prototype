@@ -6,7 +6,7 @@ collects glucose readings from an Accu-Chek Instant over Bluetooth, keeps the
 insulin dose schedule, watches the insulin pocket temperature and sounds
 alarms.
 
-Version 0.2.12. The screen, touch and menus run on the real board (v0.2.x).
+Version 0.2.13. The screen, touch and menus run on the real board (v0.2.x).
 Sensors, buzzer, battery parts and the meter have not been tried on it yet;
 `docs/BENCH_DAY.md` lists what to check. `docs/RECHECK_v0.2.8.md` lists the
 problems found in the full recheck of 24 Dec 2026.
@@ -89,17 +89,17 @@ The same firmware also builds with plain ESP-IDF 6.1.1:
 cd firmware && idf.py set-target esp32s3 && idf.py build
 ```
 
-## Test results (0.2.12, 1 Jan 2027)
+## Test results (0.2.13, 1 Jan 2027)
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 54 test cases, 38,980 checks, all pass (also under AddressSanitizer) |
+| Unit tests | 56 test cases, 38,991 checks, all pass |
 | Simulator scenarios (testing plan 1.1 to 2.3, the six gaps, screens, recheck, every view, the last time) | 402 checks, all pass |
 | Hub firmware | builds, 1.69 MB, 60% of the app partition free |
 | Log tool | 8 tests pass |
-| Wiring checks | 145 pass |
-| Virtual bench (real drivers on the wiring) | 49 pass; 23 of 23 planted wiring mistakes are caught. Also passes with the SHT4x at 0x45 and 0x46, and with an SHT31 |
-| Circuit simulations | 34 pass; see `hardware/spice/RESULTS.md` |
+| Wiring checks | 164 pass |
+| Virtual bench (real drivers on the wiring) | 49 pass; 26 of 26 planted wiring mistakes are caught. Also passes with the SHT4x at 0x45 and 0x46, and with an SHT31 |
+| Circuit simulations | 36 pass; see `hardware/spice/RESULTS.md` |
 
 ## Documents
 
@@ -109,6 +109,7 @@ cd firmware && idf.py set-target esp32s3 && idf.py build
 - `docs/RECHECK_v0.2.8.md`: what the full recheck found and fixed.
 - `docs/HISTORY.md`: what was tried on the real board, and meter notes.
 - `docs/TOUCH_TEST.md`: first flash on a new board, with a backup.
+- `docs/BATTERY_CHECKLIST.md`: steps for the technician who wires the cell.
 - `docs/BENCH_DAY.md`: what to do when the parts arrive.
 - `hardware/spice/RESULTS.md`: circuit simulation results and the estimates used.
 

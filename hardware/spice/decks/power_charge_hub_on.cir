@@ -1,0 +1,16 @@
+* Power path, charge_hub_on
+Vb cell 0 3.7
+Rint cell p1 0.05
+Rw p1 p2 0.02
+Rf p2 prot 0.04
+Rfet prot fused 0.05
+Rsh fused sensed 0.1
+Ich 0 fused 1.0
+Bin sensed 0 I = 3.0136363636363637 / max(v(sensed), 1.0)
+.op
+.control
+op
+print i(Vb)
+print v(fused)-v(sensed)
+.endc
+.end

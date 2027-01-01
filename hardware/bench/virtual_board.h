@@ -70,7 +70,6 @@ class Board {
   std::set<std::string> unplugged;  // cable names
   double pack_v = 3.7;              // battery resting voltage
   std::string load_case = "screen_on";   // hub current case (design.toml current_5v_ma)
-  bool charging = false;
   double temp_c = 5.0, rh = 50.0;
 
   // ---- time

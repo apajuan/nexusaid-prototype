@@ -38,15 +38,15 @@ COLOURS = {
     "BUZ_DRV": "#2f9e44", "BUZ_B": "#66a80f", "BUZ_C": "#0ca678",
     "SD_CLK": "#ae3ec9", "SD_CMD": "#7048e8", "SD_D0": "#4263eb",
     "SD_D1": "#868e96", "SD_D2": "#868e96", "SD_D3": "#9c36b5",
-    "VBAT": "#c92a2a", "VBAT_FUSED": "#a61e4d", "VBAT_SENSED": "#862e9c",
+    "VBAT": "#c92a2a", "VBAT_FUSED": "#a61e4d", "VBAT_PROT": "#d6336c", "CELL_NEG": "#5f3dc4", "VBAT_SENSED": "#862e9c",
 }
 NET_TEXT = {
-    "+5V_HUB": "5 V into hub", "+5V_BASE": "5 V after switch", "+5V_SW_IN": "5 V from IP5306",
+    "+5V_HUB": "5 V into hub", "+5V_BASE": "5 V after switch", "+5V_SW_IN": "5 V from black board",
     "+3V3": "3V3", "+3V3_BASE": "3V3 (base)", "GND": "GND",
     "SDA_S": "SDA", "SDA_B": "SDA (base)", "SCL_S": "SCL", "SCL_B": "SCL (base)",
     "BUZ_DRV": "buzzer drive", "BUZ_B": "Q1 base", "BUZ_C": "Q1 collector",
     "SD_CLK": "SD CLK", "SD_CMD": "SD CMD", "SD_D0": "SD D0", "SD_D1": "SD D1", "SD_D2": "SD D2", "SD_D3": "SD D3",
-    "VBAT": "battery +", "VBAT_FUSED": "after fuse", "VBAT_SENSED": "after shunt",
+    "VBAT": "cell +", "VBAT_FUSED": "after fuse", "VBAT_PROT": "after blue board", "CELL_NEG": "cell - (not GND)", "VBAT_SENSED": "after shunt",
 }
 
 # Short titles and pin labels for each part. Pins are listed in the order the
@@ -59,9 +59,10 @@ TITLES = {
     "INA219": ("INA219", "GY-INA219 module"),
     "Q1": ("Q1", "2N5551 NPN"),
     "BZ1": ("BZ1", "active buzzer, screw ears"),
-    "BAT": ("BAT", "3 x 18650 in parallel"),
-    "F1": ("F1", "T4A slow fuse"),
-    "PWR": ("PWR", "IP5306 charge/boost"),
+    "BAT": ("BAT", "1 genuine 18650 cell"),
+    "F1": ("F1", "T3A slow fuse"),
+    "PROT": ("PROT", "blue board (03962A)"),
+    "PWR": ("PWR", "black 5V 2A board"),
     "SW1": ("SW1", "KCD11 rocker"),
 }
 PIN_ORDER = {
@@ -71,7 +72,8 @@ PIN_ORDER = {
     "SHT4X": ["VIN", "3Vo", "GND", "SCL", "SDA"],
     "INA219": ["VCC", "GND", "SCL", "SDA", "VIN-", "VIN+"],
     "Q1": ["E", "B", "C"],
-    "PWR": ["BAT+", "BAT-", "VOUT", "GND"],
+    "PROT": ["B+", "B-", "OUT-", "OUT+"],
+    "PWR": ["BAT+", "BAT-", "VOUT", "GND", "K"],
 }
 PIN_TEXT = {
     ("HUB", "VBUS"): "USB-C port \"USB\" (5 V in)",
@@ -84,9 +86,9 @@ PIN_TEXT = {
     ("HUB", "GPIO6"): "Sensor AD plug AD (GPIO6)",
     ("SD", "CLK"): "CLK (SCK)", ("SD", "CMD"): "CMD (DI)", ("SD", "D0"): "D0 (DO)", ("SD", "D3"): "D3 (CS)",
     ("Q1", "E"): "E (left leg)", ("Q1", "B"): "B (middle)", ("Q1", "C"): "C (right leg)",
-    ("BAT", "+"): "+ (red)", ("BAT", "-"): "- (black)",
+    ("BAT", "+"): "+ tab", ("BAT", "-"): "- tab",
     ("BZ1", "+"): "red wire", ("BZ1", "-"): "black wire",
-    ("PWR", "VOUT"): "5V OUT", ("PWR", "BAT+"): "BAT+", ("PWR", "BAT-"): "BAT-",
+    ("PWR", "VOUT"): "5V OUT", ("PWR", "BAT+"): "battery +", ("PWR", "BAT-"): "battery -", ("PWR", "K"): "K (button pad)",
     ("C_BZ1", "1"): "+ (long leg)", ("C_BZ1", "2"): "- (stripe)",
 }
 INTERNAL = {"SHUNT"}  # on the INA219 module itself; nothing to wire
@@ -94,7 +96,7 @@ INTERNAL = {"SHUNT"}  # on the INA219 module itself; nothing to wire
 LID_LEFT = ["HUB", "RTC", "C_BZ1", "C_BZ2"]
 LID_RIGHT = ["@HINGE", "@USBC_LEAD", "R_BASE", "R_BPD", "Q1", "BZ1", "R_BZ"]
 BASE_LEFT = ["@HINGE", "@USBC_LEAD"]
-BASE_RIGHT = ["SHT4X", "INA219", "BAT", "F1", "PWR", "SW1"]
+BASE_RIGHT = ["SHT4X", "INA219", "PWR", "SW1", "PROT", "F1", "BAT"]
 
 # ---------------------------------------------------------------- geometry
 # Box heights and gaps are whole multiples of PIN_H, and the two columns of a
@@ -159,7 +161,7 @@ class Drawing:
             c = self.d["cables"][key[1:]]
             if key == "@HINGE":
                 return ("J1", "JST-XH 6-pin, 50 cm cable", "lid end" if region == "lid" else "base end")
-            return ("J2", "USB-C to USB-C lead, 30 cm", "plugs into the hub port marked USB" if region == "lid"
+            return ("J2", "USB-C lead, 60 cm to 1 m", "plugs into the hub port marked USB" if region == "lid"
                     else "cut end: use only its 5 V and GND wires")
         p = self.d["parts"][key]
         ref, name = TITLES.get(key, (key, ""))
@@ -181,9 +183,15 @@ class Drawing:
         elif key == "SHT4X":
             sub = "3V3 goes to VIN. Leave 3Vo free. Never 5 V"
         elif key == "BAT":
-            sub = "all 3 cells at the same voltage before joining"
+            sub = "- tab goes only to B-, never to GND"
         elif key == "PWR":
-            sub = "its USB-C port is only for the charger"
+            sub = "cover its USB-C port: never charge here"
+        elif key == "PROT":
+            sub = "charge by its Micro-USB, switch off"
+        elif key == "F1":
+            sub = "right next to the cell's + tab"
+        elif key == "SW1":
+            sub = "off before charging"
         return (ref, name.strip(), sub)
 
     def item_height(self, region, key):
@@ -370,7 +378,7 @@ def diagram(d):
             col = COLOURS.get(net, "#adb5bd") if net != "NC" else "#ced4da"
             dash = ' stroke-dasharray="5 4"' if net == "NC" else ""
             bundles.append(f'<line x1="{lid_right_edge}" y1="{py}" x2="{bx}" y2="{py}" stroke="{col}" stroke-width="2.6"{dash}/>')
-        label = "6-core cable, 50 cm" if key == "@HINGE" else "USB-C lead, 30 cm"
+        label = "6-core cable, 50 cm" if key == "@HINGE" else "USB-C, 60 cm to 1 m"
         bundles.append(f'<text x="{(lid_right_edge + bx) / 2}" y="{cy0 - 4}" font-size="11" text-anchor="middle" fill="#d9480f" font-weight="bold">{label}</text>')
         y += h + GAP
 
@@ -396,7 +404,7 @@ def diagram(d):
         "Pin order on your module may differ from this drawing. Match the pin names, not the positions.",
         "The board has no GPIO header. Everything goes through its I2C plug and Sensor AD plug, using the leads that came with it.",
         "The I2C plug's VCC is set by the \"I2C 3V3 5V\" pads next to it. It must be on 3V3, or 5 V reaches GPIO8/9 and the sensors.",
-        "microSD: use the board's own TF slot. Nothing to wire.",
+        "microSD: use the board's own TF slot. Nothing to wire. Battery part: a technician wires it, and the cell goes in last.",
     ]
     for i, t in enumerate(notes):
         s.append(f'<text x="{margin}" y="{84 + i * 17}" font-size="12" fill="#343a40">{esc(t)}</text>')
@@ -437,7 +445,7 @@ def checklist(d):
             if base != "NC":
                 groups.setdefault(key(base, "base"), []).append(f"{ref} pin {n} (base end)")
     lid_nets = ["+5V_HUB", "+3V3", "GND@lid", "SDA_S", "SCL_S", "BUZ_DRV", "BUZ_B", "BUZ_C"]
-    base_nets = ["+3V3_BASE", "GND@base", "SDA_B", "SCL_B", "VBAT", "VBAT_FUSED", "VBAT_SENSED", "+5V_SW_IN", "+5V_BASE"]
+    base_nets = ["+3V3_BASE", "GND@base", "SDA_B", "SCL_B", "VBAT", "CELL_NEG", "VBAT_FUSED", "VBAT_PROT", "VBAT_SENSED", "+5V_SW_IN", "+5V_BASE"]
     order = lid_nets + base_nets + sorted(set(groups) - set(lid_nets) - set(base_nets))
     for net in order:
         if net in groups:
@@ -469,9 +477,9 @@ def checklist(d):
     tips = [
         "Before power: with a meter on beep mode, check that 3V3 and GND are not joined, and that 5 V and GND are not joined.",
         "Desolder the 200 ohm resistor (marked 201) next to the diode on the DS3231 module before fitting a CR2032.",
-        "Before joining the 3 cells in parallel, charge each one fully or check they read within 0.05 V of each other. A lower cell gets a very large current from the others.",
+        "Battery part: done by a technician, with docs/BATTERY_CHECKLIST.md. The cell goes in last. Its minus tab goes only to B- on the blue board, never to GND.",
         "USB-C lead, base end: cut it and use only the 5 V and GND wires (check with a meter, colours differ). Tape off the data and CC wires.",
-        "The hub lead never goes into the IP5306 board's own USB-C port. That port is only for the charger.",
+        "Charge only through the blue board's Micro-USB port, with the switch off. Keep the black board's USB-C port covered.",
         "Before plugging anything into the I2C plug, check the \"I2C 3V3 5V\" pads are set to 3V3 (meter: plug VCC to GND reads 3.3 V).",
         "First power-up: run the self-test from Settings. The I2C scan must show 0x40, 0x44, 0x57 and 0x68 (plus the board's own 0x23, 0x24, 0x26, 0x38 and 0x5D).",
         "The 1k and 10k resistors, Q1, BZ1, C_BZ1 and C_BZ2 sit together on the lid protoboard, close to the buzzer.",

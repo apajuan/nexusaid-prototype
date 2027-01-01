@@ -166,24 +166,22 @@ int main(int argc, char** argv) {
   {
     struct Case {
       const char* load;
-      bool charging;
+      bool charger;
       double pack;
     } cases[] = {{"screen_on", false, 3.7}, {"screen_dim", false, 3.7}, {"screen_off", false, 3.3}, {"screen_on", true, 3.9}};
     for (auto& k : cases) {
       B.load_case = k.load;
-      B.charging = k.charging;
       B.pack_v = k.pack;
       B.evaluate();
       double want_ma = B.pack_current_a() * 1000;
       float bus_v = 0, ma = 0;
       bool ok = ina.read(bus_v, ma);
-      std::string what = k.charging ? f("charging at %.1f A", -want_ma / 1000) : std::string(k.load) + f(", pack at %.1f V", k.pack);
+      std::string what = k.charger ? std::string("charger plugged into the blue board, hub left on") : std::string(k.load) + f(", pack at %.1f V", k.pack);
       check(ok && std::fabs(ma - want_ma) < std::max(5.0, std::fabs(want_ma) * 0.02) && ((ma > 0) == (want_ma > 0)),
-            what + f(": pack current %.0f mA, firmware reads %.0f mA (+ means discharging)", want_ma, ma));
+            what + f(": cell current %.0f mA, firmware reads %.0f mA (+ means discharging)", want_ma, ma));
       check(ok && std::fabs(bus_v - k.pack) < 0.35, what + f(": firmware reads the pack at %.3f V", bus_v));
     }
     B.load_case = "screen_on";
-    B.charging = false;
     B.pack_v = 3.7;
   }
   faults_so_far();

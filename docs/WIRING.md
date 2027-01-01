@@ -19,11 +19,12 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 | R_BZ | 1k across the buzzer: takes the transistor's small leak at power-up, so the buzzer stays silent | lid protoboard |
 | C_BZ1 | 10 uF ceramic or electrolytic, 3V3 to GND at the buzzer driver: steadies the supply when the buzzer switches | lid protoboard |
 | C_BZ2 | 100 nF ceramic, 3V3 to GND at the buzzer driver | lid protoboard |
-| BAT | 3 x 18650 protected cells in parallel (holder) | base floor |
-| F1 | T4A slow-blow fuse in an inline holder | base, on the battery lead |
+| BAT | One genuine 18650 cell with spot-welded tabs (Samsung INR18650-25R or similar) | base floor |
+| F1 | T3A slow-blow fuse in an inline holder (2 A to 4 A slow-blow also works) | base, on the cell's + tab, as close as possible |
+| PROT | Blue Micro-USB charger board with protection (03962A, TP4056 type) | base floor, Micro-USB port reachable from outside |
 | SHUNT | INA219 module shunt (0.1 ohm, on the INA219 board) | base, on the INA219 board |
-| PWR | IP5306 charge and boost module (USB-C in, 5 V out) | base floor |
-| SW1 | KCD11 rocker switch on the 5 V line (pack still charges when off) | base, side wall |
+| PWR | Black 5V 2A board (IP5306 type), used only to make 5 V; its USB-C port is covered | base floor |
+| SW1 | KCD11 rocker switch on the 5 V line (turn it off before charging) | base, side wall |
 
 ## Every connection
 
@@ -37,16 +38,18 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 | BUZ_B | R_BASE.2, R_BPD.1, Q1.B |
 | BUZ_C | Q1.C, BZ1.-, R_BZ.2 |
 | BUZ_DRV | HUB.GPIO6, R_BASE.1 |
-| GND | HUB.I2C_GND, HUB.AD_GND, RTC.GND, SHT4X.GND, INA219.GND, R_BPD.2, Q1.E, C_BZ1.2, C_BZ2.2, BAT.-, PWR.BAT-, PWR.GND |
+| CELL_NEG | BAT.-, PROT.B- |
+| GND | HUB.I2C_GND, HUB.AD_GND, RTC.GND, SHT4X.GND, INA219.GND, R_BPD.2, Q1.E, C_BZ1.2, C_BZ2.2, PROT.OUT-, PWR.BAT-, PWR.GND |
 | SCL_B | SHT4X.SCL, INA219.SCL |
 | SCL_S | HUB.GPIO9, RTC.SCL |
 | SDA_B | SHT4X.SDA, INA219.SDA |
 | SDA_S | HUB.GPIO8, RTC.SDA |
 | VBAT | BAT.+, F1.1 |
-| VBAT_FUSED | INA219.VIN+, F1.2, SHUNT.1 |
+| VBAT_FUSED | F1.2, PROT.B+ |
+| VBAT_PROT | INA219.VIN+, PROT.OUT+, SHUNT.1 |
 | VBAT_SENSED | INA219.VIN-, SHUNT.2, PWR.BAT+ |
 
-## USB-C to USB-C power lead through the hinge, 30 cm
+## USB-C to USB-C power lead through the hinge, 60 cm to 1 m
 
 | Pin | Signal | Lid side | Base side |
 | --- | --- | --- | --- |
@@ -70,6 +73,9 @@ Every sensor module runs from **3.3 V only**. Their pull-ups go to their own sup
 - The DS3231 module (ZS-042) has a 200 ohm resistor and diode that try to charge the coin cell. At 3.3 V no current flows into the cell (see hardware/spice/RESULTS.md), but removing that resistor is still the safe choice with a non-rechargeable CR2032.
 - microSD: use the board's own TF slot. No SD breakout.
 - The I2C plug's VCC is chosen by the "I2C 3V3 5V" pads on the board. It must be on 3V3.
-- Join the 3 cells in parallel only when they read within 0.05 V of each other.
-- USB-C lead: the lid end plugs into the port marked USB. The base end is cut, and only its 5 V and GND wires are used. It never goes into the IP5306 board's own USB-C port, which is only for the charger.
-- The switch is on the 5 V side: the battery keeps charging while the kit is switched off.
+- One cell only. Its minus tab goes only to B- on the blue board. The kit's ground starts at OUT-. Joining the two bypasses the protection.
+- Charge only through the Micro-USB port of the blue board, with the switch off. With the hub on, the cell barely charges and the charger never finishes.
+- The black board's USB-C port stays covered. It would charge at up to 2.1 A.
+- The steps for the technician are in docs/BATTERY_CHECKLIST.md.
+- USB-C lead: the lid end plugs into the port marked USB. The base end is cut, and only its 5 V and GND wires are used. It never goes into the black board's own USB-C port.
+- The switch is on the 5 V side, so the cell can charge while the kit is off.

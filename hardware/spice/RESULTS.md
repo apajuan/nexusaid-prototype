@@ -2,7 +2,7 @@
 
 Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 
-**34 of 34 checks pass.** Values marked [est] are estimates; docs/BENCH_DAY.md lists how to measure them.
+**36 of 36 checks pass.** Values marked [est] are estimates; docs/BENCH_DAY.md lists how to measure them.
 
 ## I2C sensor bus
 
@@ -36,24 +36,27 @@ Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 
 ## Power path
 
-- PASS: screen_on (520 mA at 5 V): hub gets 5.02 V after the switch and lead (USB minimum 4.75 V)
-- PASS: screen_on: INA219 shunt 85 mV at 3.7 V, 99 mV at 3.2 V (range 320 mV)
-- PASS: screen_dim (520 mA at 5 V): hub gets 5.02 V after the switch and lead (USB minimum 4.75 V)
-- PASS: screen_dim: INA219 shunt 85 mV at 3.7 V, 99 mV at 3.2 V (range 320 mV)
-- PASS: screen_off (170 mA at 5 V): hub gets 5.08 V after the switch and lead (USB minimum 4.75 V)
-- PASS: screen_off: INA219 shunt 27 mV at 3.7 V, 31 mV at 3.2 V (range 320 mV)
-- PASS: peak (650 mA at 5 V): hub gets 5.01 V after the switch and lead (USB minimum 4.75 V)
-- PASS: peak: INA219 shunt 107 mV at 3.7 V, 126 mV at 3.2 V (range 320 mV)
-- PASS: with the screen on, the kit shuts down at about 1%: below the 20% low battery alarm, so the alarm always comes first
-- PASS: charging at 2.1 A: shunt -210 mV, inside the INA219 range
+- PASS: screen_on (520 mA at 5 V): hub gets 4.87 V after the switch and lead (USB minimum 4.75 V)
+- PASS: screen_on: INA219 shunt 87 mV at 3.7 V, 103 mV at 3.2 V (range 320 mV)
+- PASS: screen_dim (520 mA at 5 V): hub gets 4.87 V after the switch and lead (USB minimum 4.75 V)
+- PASS: screen_dim: INA219 shunt 87 mV at 3.7 V, 103 mV at 3.2 V (range 320 mV)
+- PASS: screen_off (170 mA at 5 V): hub gets 5.03 V after the switch and lead (USB minimum 4.75 V)
+- PASS: screen_off: INA219 shunt 27 mV at 3.7 V, 32 mV at 3.2 V (range 320 mV)
+- PASS: peak (650 mA at 5 V): hub gets 4.81 V after the switch and lead (USB minimum 4.75 V)
+- PASS: peak: INA219 shunt 110 mV at 3.7 V, 132 mV at 3.2 V (range 320 mV)
+- PASS: with the screen on, the kit shuts down at about 2%: below the 20% low battery alarm, so the alarm always comes first
+- PASS: charging with the hub off: the cell gets 1000 mA
+- PASS: highest cell current 1.26 A (peak load, nearly empty cell); the protection trips at about 3.0 A [est]
 - PASS: IP5306 auto-off: hub draws about 170 mA with the screen off [est], 3.8 times the 45 mA cut-off. Measure on bench day
+- PASS: resistance from the cell to the INA219 bus pin is 0.26 ohm in this model; the firmware undoes the drop with kPackPathOhms = 0.26. Measure on bench day
 - PASS: 3V3 to the base over the hinge: 1.5 mA loses 0.14 mV
 - PASS: hold-up after unplug: 225 us (the firmware does not rely on any warning)
-- Note: screen_on: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.17 V, about 1% left in the pack (pack current 847 mA at 3.7 V)
-- Note: screen_dim: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.17 V, about 1% left in the pack (pack current 847 mA at 3.7 V)
-- Note: screen_off: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.06 V, about 0% left in the pack (pack current 270 mA at 3.7 V)
-- Note: peak: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.21 V, about 1% left in the pack (pack current 1070 mA at 3.7 V)
-- Note: Resistance from the cells to the INA219 bus pin is 0.168 ohm in this model; the firmware uses kPackPathOhms = 0.18 to undo the drop. Close enough; bench day can refine it.
+- Note: screen_on: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.26 V, about 2% left in the cell (cell current 867 mA at 3.7 V)
+- Note: screen_dim: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.26 V, about 2% left in the cell (cell current 867 mA at 3.7 V)
+- Note: screen_off: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.09 V, about 1% left in the cell (cell current 271 mA at 3.7 V)
+- Note: peak: the IP5306 stops at 3.0 V on its pin, which happens when the cells rest at 3.33 V, about 2% left in the cell (cell current 1104 mA at 3.7 V)
+- Note: Charging with the hub on: the cell gets only 173 mA at 3.7 V, because the hub takes the rest. The charger never sees its current drop to the 100 mA that ends a charge, so it never finishes. Switch the hub off first.
+- Note: The blue board turns the difference between 5 V and the cell into heat: about 1.3 W at 3.7 V. Keep it off the cell, and keep the lid open while charging.
 - Note: When the 5 V is pulled, the ESP32 has about 225 us before brown-out [est capacitors]. Far too short to finish a flash or SD write, which is why the log is written to LittleFS first (power-loss safe) and copied to the SD card later.
 
 ## DS3231 coin cell
@@ -64,10 +67,10 @@ Written by `hardware/spice/sim.py` (ngspice). Do not edit by hand.
 
 ## Battery runtime [est]
 
-- Note: screen on all the time: 9 hours
-- Note: screen dim all the time: 9 hours
-- Note: screen off all the time: 28 hours
-- Note: typical day (screen on 10%, dim 15%, off 75%): 19 hours per charge with 3 x 2600 mAh cells
+- Note: screen on all the time: 3 hours
+- Note: screen dim all the time: 3 hours
+- Note: screen off all the time: 9 hours
+- Note: typical day (screen on 10%, dim 15%, off 75%): 6 hours per charge with 1 x 2500 mAh cell(s)
 
 ## Estimates used
 

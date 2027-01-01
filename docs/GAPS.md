@@ -164,6 +164,13 @@ These were not asked for. Each one closes a hole found while writing tests.
    the chip what it is before it measures: the SHT31's measure command turns on
    the SHT4x's heater, so v0.2.11 and older must not be used with it. The
    bought DS18B20 probe is not used.
+11. **One cell instead of three** (Apa, 1 Jan 2027). The bought 3-slot holder is
+   almost surely wired in series (up to 12.6 V), so it is not used. One genuine
+   cell goes through a fuse and the bought blue Micro-USB board, which charges
+   it at 1 A and protects it. The black 5V 2A board only makes the 5 V, with its
+   USB-C port covered. The low battery alarm stays at 20%. Battery % needed a
+   new resistance value: with the old one it would read about 15 to 20 points
+   too low with the screen on. The hub has no charging mark with this wiring.
 
 ## Screen design (27 Dec 2026)
 

@@ -14,14 +14,14 @@ TEST_CASE("U14 battery % from the voltage table; charging detection") {
   for (float v = 3.0f; v < 4.2f; v += 0.01f) CHECK(percent_from_ocv(v) <= percent_from_ocv(v + 0.01f));
 
   BatteryMonitor b;
-  b.sample(true, 3.75f, 400, 0);  // 400 mA load: rest voltage 3.75 + 0.4 x 0.18 = 3.822
+  b.sample(true, 3.75f, 400, 0);  // 400 mA load: rest voltage 3.75 + 0.4 x 0.26 = 3.854
   CHECK_FALSE(b.charging());
-  CHECK(b.percent() == percent_from_ocv(3.822f));
+  CHECK(b.percent() == percent_from_ocv(3.854f));
   b.sample(true, 4.05f, -1500, 60000);  // charging at 1.5 A
   CHECK(b.charging());
   // Smoothing: one minute later it has moved most of the way, not all of it.
-  CHECK(b.percent() < percent_from_ocv(3.822f));
-  CHECK(b.percent() > percent_from_ocv(4.05f - 1.5f * 0.18f));
+  CHECK(b.percent() < percent_from_ocv(3.854f));
+  CHECK(b.percent() > percent_from_ocv(4.05f - 1.5f * 0.26f));
 
   // Low battery at 20 %, clears at 23 % or when charging (decision 5).
   BatteryMonitor c;

@@ -11,7 +11,7 @@ check only what needs the real parts. Values marked [est] in
 measure.
 
 You need: the hub, a USB-C cable to the PC, a multimeter, the sensor
-modules, the hinge cable, the battery pack with the IP5306 board, a phone
+modules, the hinge cable, the one-cell battery part (finished by the technician, `docs/BATTERY_CHECKLIST.md`), a phone
 with a sound meter app, and the Accu-Chek Instant with control solution.
 
 ## Before you start
@@ -20,8 +20,7 @@ with a sound meter app, and the Accu-Chek Instant with control solution.
   usually marked 201). It charges the CR2032, which is unsafe. See
   `docs/GAPS.md`.
 - Check that the buzzer base pull-down is 10k, not 100k.
-- Charge the three cells one by one, or check that they read within 0.05 V
-  of each other, before joining them in parallel.
+- The battery part is wired and signed off with `docs/BATTERY_CHECKLIST.md`.
 - USB-C power lead: at the base end only the 5 V and GND wires are used.
   Find them with a meter, because the colours differ between brands.
 
@@ -76,7 +75,7 @@ Turn off before each change. After each one, run `i2cscan`.
 
 ## 3. Current from the battery
 
-Run from the pack and IP5306 through the switch. Read the current with
+Run from the cell through the switch. Read the current with
 `status` on the serial port (INA219), or a multimeter in the 5 V lead.
 
 | State | Pack current (mA) | 5 V current (mA) [est 5 V] |
@@ -88,6 +87,10 @@ Run from the pack and IP5306 through the switch. Read the current with
 - Screen off draw must stay well above the IP5306 cut-off of 45 mA (at 5 V).
   Margin: ______ mA. If it is below about 90 mA, stop: the IP5306 may turn
   the 5 V off. Talk to Apa before going on.
+- Cell current with the screen on (est 870 mA, stop above 1500 mA): ______
+- Voltage at the cell's tabs minus the voltage the hub shows, divided by the
+  cell current: ______ ohm (est 0.2, without the cell's own resistance). Add
+  0.05 and put it in `kPackPathOhms`. Battery % depends on it.
 - Put the measured values into `current_5v_ma` in `hardware/design.toml` and
   run `python3 hardware/spice/sim.py` for a new runtime estimate.
 
@@ -159,19 +162,25 @@ The pull-ups of the board and of the three modules all add up in parallel.
 
 ## 8. Charger plug and unplug
 
-With the hub running from the pack, plug the charger into the IP5306 board,
-wait 10 s, unplug it. Do this 5 times.
+Normal use is hub off, then charge through the blue board's Micro-USB port.
+This test checks that a mistake does no harm: with the hub running from the
+cell, plug the charger into the Micro-USB port, wait 10 s, unplug it. Do this
+5 times.
 
 - Did the hub restart? ______ (A restart is acceptable; check that it comes
   back on its own with the right time and no lost records.)
-- Charging shown when plugged in? ______
+- The hub does not show a charging mark. The INA219 sits after the charger and
+  sees only what the hub uses. A charging mark means the charger is in the
+  black board's USB-C port: unplug it and cover that port.
 - Switch the kit off, wait 2 minutes, switch it on again. Does it start by
-  itself? ______ With no load the IP5306 turns its 5 V off after about 32 s.
-  Some IP5306 boards need a press on their button to start again. If yours
-  does, write it down: the button must then stay reachable.
-- INA219 current while charging (negative): ______ mA
+  itself? ______ With no load the black board turns its 5 V off after about
+  32 s. Some need a press on a button (pad K) to start again. If yours does,
+  write it down: the button must then stay reachable.
 
 ## 9. 24 hour run
+
+One cell lasts about 9 hours with the screen off (est), so run this test with
+the hub's USB port on a phone charger and the kit's own lead unplugged.
 
 Set a real schedule, leave the kit running for 24 h with the SD card in. Do
 some taps, readings and an alarm.
@@ -179,7 +188,6 @@ some taps, readings and an alarm.
 - Copy `events.csv` from the card and run
   `python3 tools/nexus_log.py events.csv --out results/`.
 - Any missing record numbers? ______
-- Battery left after 24 h: ______ %
 - Anything odd in `summary.txt`: ______
 
 ## After bench day
